@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Outfit", system-ui, sans-serif;
+
+  --color-background: #0f1115;
+  --color-surface: #1a1d24;
+  --color-surface-hover: #252a34;
+  --color-border: #2e3340;
+
+  --color-text-primary: #f3f4f6;
+  --color-text-secondary: #9ca3af;
+
+  --color-primary: #8b5cf6;
+  --color-primary-hover: #7c3aed;
+  --color-accent: #10b981;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-text-primary font-sans antialiased m-0 p-0 overflow-hidden h-screen w-screen;
+  }
+
+  math-field {
+    --smart-fence-color: rgba(139, 92, 246, 0.4);
+    --contains-highlight-background-color: transparent;
+  }
+
+  math-field::part(virtual-keyboard-toggle) {
+    display: none;
+  }
+}

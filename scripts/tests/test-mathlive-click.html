@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script type="module" src="https://unpkg.com/mathlive"></script>
+</head>
+<body>
+  <math-field id="mf1" style="font-size: 32px; margin: 20px;">
+  </math-field>
+  <script>
+    const mf = document.getElementById('mf1');
+    mf.inlineShortcuts = {
+        'int': '\\int_{\\placeholder{a}}^{\\placeholder{b}} \\placeholder{f} \\, d\\placeholder{x}',
+    };
+  </script>
+</body>
+</html>

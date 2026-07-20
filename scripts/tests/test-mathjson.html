@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://unpkg.com/mathlive"></script>
+</head>
+<body>
+  <math-field id="mf">\log_2(x)</math-field>
+  <script>
+    setTimeout(() => {
+      const mf = document.getElementById('mf');
+      console.log(mf.getValue('math-json'));
+    }, 1000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script type="module" src="https://unpkg.com/mathlive"></script>
+</head>
+<body>
+  <math-field id="mf1" style="font-size: 32px; margin: 20px;">
+    \manifoldInt{0}{1}{x}{x}
+  </math-field>
+  <script>
+    const mf = document.getElementById('mf1');
+    mf.macros = {
+        ...mf.macros,
+        manifoldInt: {
+          args: 4,
+          def: '\\int_{#1}^{#2} #3 \\, d#4',
+          captureSelection: false
+        },
+        manifoldIntCapture: {
+          args: 4,
+          def: '\\int_{#1}^{#2} #3 \\, d#4',
+          captureSelection: true
+        }
+    };
+  </script>
+</body>
+</html>
