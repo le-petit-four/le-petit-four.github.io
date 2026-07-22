@@ -5,5 +5,5 @@ const ce = new ComputeEngine();
 // Let's just log the properties of ce
 console.log("ce keys:", Object.keys(ce));
 // Actually Cortex uses a custom latex dictionary via `latexOptions.dictionary` or we can define a custom function.
-const latex = "\\mathrm{log}_2(x)";
+const _latex = "\\mathrm{log}_2(x)";
 console.log("latexOptions:", ce.latexOptions ? Object.keys(ce.latexOptions) : "none");

@@ -23,7 +23,18 @@
 
   math-field {
     --smart-fence-color: rgba(139, 92, 246, 0.4);
+    --placeholder-color: rgba(167, 139, 250, 0.85);
+    --placeholder-opacity: 1;
     --contains-highlight-background-color: transparent;
+  }
+
+  math-field::part(placeholder),
+  math-field::part(prompt) {
+    border: 1px dashed rgba(139, 92, 246, 0.6);
+    border-radius: 2px;
+    padding: 0 2px;
+    min-width: 10px;
+    min-height: 14px;
   }
 
   math-field::part(virtual-keyboard-toggle) {

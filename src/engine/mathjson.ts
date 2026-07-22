@@ -111,11 +111,11 @@ export function mathJSONToMathJS(json: any): string {
       let i = 0;
       while (i < args.length) {
         const argStr = args[i];
-        
+
         // Exact matches to prevent matching complex expressions that just happen to start with 'log'
         if (/^log(_.*)?$/.test(argStr)) {
           const baseStr = argStr.startsWith('log_') ? argStr.substring(4) : '10';
-          const base = baseStr.replace(/^{|}$/g, ''); 
+          const base = baseStr.replace(/^{|}$/g, '');
           if (i + 1 < args.length) {
             transformedArgs.push(`log(${args[i+1]}, ${base})`);
             i++; // Consume the next argument for the logarithm

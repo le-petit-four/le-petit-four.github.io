@@ -109,8 +109,8 @@ function is2x2Matrix(node: ManifoldNode): boolean {
 
 export function parseExpression(mathJSON: any): ParseResult {
   try {
-    if (!mathJSON) {
-      return { node: { type: 'Constant', value: 0 }, error: undefined };
+    if (!mathJSON || mathJSON === 'Nothing' || (Array.isArray(mathJSON) && mathJSON[0] === 'Nothing')) {
+      return { node: { type: 'Constant', value: 0 }, error: undefined }; // Treat as just an empty string for the UI, but we won't render it
     }
 
     // First, check if MathJSON itself is an Error node

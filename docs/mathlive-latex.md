@@ -1,0 +1,141 @@
+# MathLive & LaTeX Integration Architecture
+
+This document explains the technical design choices behind using [MathLive](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/src/components/MathInput.tsx) for interactive mathematical input, as well as the custom Web Component shadow DOM styling and keyboard event interception logic built into Manifold.
+
+---
+
+## 1. Why MathLive?
+
+Building an interactive mathematical scratchpad requires a field where users can type mathematical formulas fluidly (e.g. fractions, exponents, integrals, matrices) without requiring them to write raw code strings.
+
+| Option | Pros | Cons |
+| :--- | :--- | :--- |
+| **Plain Text Input** | Lightweight, simple | Clunky syntax (`x^2 / (sqrt(y + 1))`), error-prone |
+| **KaTeX / MathJax** | Excellent static math rendering | Read-only rendering engines; no native editing cursor |
+| **MathLive** | Native Web Component (`<math-field>`), WYSIWYG interactive cursor, virtual keyboard support, outputs clean LaTeX | Complex Shadow DOM internals, requires special event handling |
+
+Manifold adopts **MathLive** because it provides a true WYSIWYG editing experience while outputting standard LaTeX for symbolic compute engines.
+
+---
+
+## 2. React Web Component Wrapper (`MathInput.tsx`)
+
+MathLive is implemented as a Web Component (`<math-field>`). React 19 handles Web Components cleanly via `useRef` and event listeners.
+
+```typescript
+import 'mathlive';
+import type { MathfieldElement } from 'mathlive';
+
+export default function MathInput({ value, onChange, onEnter }: MathInputProps) {
+  const mfRef = useRef<MathfieldElement>(null);
+
+  // Configuration on mount
+  useEffect(() => {
+    const mf = mfRef.current;
+    if (!mf) return;
+
+    // Direct font assets to public directory
+    const baseUrl = import.meta.env.BASE_URL || '/';
+    (window as any).MathfieldElement.fontsDirectory = `${baseUrl}/fonts`;
+    (window as any).MathfieldElement.soundsDirectory = null;
+
+    // Define custom inline shortcuts
+    mf.inlineShortcuts = {
+      'in': { value: '\\in', after: 'space' },
+      'int': '\\int^{\\placeholder{}}_{\\placeholder{}}',
+      'sum': '\\sum^{\\placeholder{}}_{\\placeholder{}}',
+      'lim': '\\operatorname{lim}',
+      'log': '\\extoperator{log}',
+      'ln': '\\operatorname{ln}'
+    };
+  }, []);
+
+  return <math-field ref={mfRef} style={{ width: '100%' }} />;
+}
+```
+
+---
+
+## 3. Shadow DOM Styling Injection
+
+By default, when a subscript or superscript bound in MathLive is empty, the shadow DOM element renders with 0-pixel height or width, making it invisible or difficult to click on dark themes.
+
+To solve this, `injectShadowBoundsStyles` dynamically injects CSS directly into the Web Component's `shadowRoot`:
+
+```typescript
+function injectShadowBoundsStyles(mf: MathfieldElement) {
+  if (mf && mf.shadowRoot && !mf.shadowRoot.querySelector('style[data-empty-bounds-style]')) {
+    const style = document.createElement('style');
+    style.setAttribute('data-empty-bounds-style', 'true');
+    style.textContent = `
+      .ML__sub:empty,
+      .ML__sup:empty,
+      .ML__sub:not(:has(*)),
+      .ML__sup:not(:has(*)),
+      .ML__placeholder {
+        display: inline-block !important;
+        min-width: 10px !important;
+        min-height: 14px !important;
+        border: 1px dashed rgba(167, 139, 250, 0.7) !important;
+        border-radius: 2px !important;
+        vertical-align: middle !important;
+        box-sizing: border-box !important;
+      }
+    `;
+    mf.shadowRoot.appendChild(style);
+  }
+}
+```
+
+This guarantees that empty bounds display dashed violet placeholder boxes, ensuring visible affordance for user cursor placement.
+
+---
+
+## 4. Placeholder Normalization
+
+When MathLive emits LaTeX strings during live editing, empty braces like `_{}` or `^{}` can lose their interactive visual boxes. `normalizeLatexPlaceholders` automatically restores placeholder commands:
+
+```typescript
+function normalizeLatexPlaceholders(latex: string): string {
+  return latex
+    .replace(/_\{(\s*)\}/g, '_{\\placeholder{}}')
+    .replace(/\^\{(\s*)\}/g, '^{\\placeholder{}}')
+    .replace(/\\frac\{(\s*)\}/g, '\\frac{\\placeholder{}}');
+}
+```
+
+---
+
+## 5. Custom Backspace Event & Caret Navigation
+
+A major usability flaw in default MathLive editing is that pressing `Backspace` inside an empty limit of an integral (e.g., $\int_{\square}^{\square}$) can get stuck or accidentally delete the entire integral block.
+
+Manifold intercepts the `keydown` event to handle empty bound backspace navigation gracefully:
+
+```
+User focused inside empty limit: \int^{\placeholder{}}_{\placeholder{}}
+                          │
+                          ▼
+            [User presses Backspace]
+                          │
+                          ▼
+ [Intercept Event: Inspect Shadow DOM Caret Position]
+  Detects caret is inside `.ML__sup` or `.ML__sub`
+                          │
+                          ▼
+ [Cleanly strip empty limit while preserving integral body]
+```
+
+### Implementation Highlights (`MathInput.tsx`):
+1. **Caret Inspection**: Queries `mf.shadowRoot` for `.ML__caret` or `.ML__contains-caret`.
+2. **Container Match**: Checks if the caret is inside `.ML__sup` or `.ML__sub`.
+3. **Regex Extraction**: Matches integral signatures `\int_{sub}^{sup}` in the LaTeX string.
+4. **Selective Stripping**: Replaces the empty bound with a clean fallback, preventing structural breakdown of the math field.
+
+---
+
+## 6. Related Documentation
+
+- **[architecture.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/architecture.md)**: Overall application component hierarchy.
+- **[parser.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/parser.md)**: How LaTeX is converted to MathJSON and parsed by CortexJS.
+- **[react-vite.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/react-vite.md)**: Web application foundation and Web Component integration.

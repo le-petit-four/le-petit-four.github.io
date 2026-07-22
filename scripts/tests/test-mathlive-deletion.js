@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer';
 
 (async () => {
   const browser = await puppeteer.launch({
-    userDataDir: '/tmp/puppeteer_test_' + Math.random().toString(36).substring(7),
+    userDataDir: '/tmp/puppeteer_test_28795_' + Math.random().toString(36).substring(7),
     args: ['--no-sandbox']
   });
   const page = await browser.newPage();

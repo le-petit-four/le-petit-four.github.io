@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseExpression } from '../../src/engine/evaluator';
+import { compileToGLSL } from '../../src/engine/glsl-compiler';
 import type { ConstantNode, OperatorNode, AssignmentNode, EquationNode } from '../../src/engine/ast';
 
 describe('Manifold AST Evaluator', () => {
@@ -39,5 +40,32 @@ describe('Manifold AST Evaluator', () => {
     const eqNode = res as EquationNode;
     expect(eqNode.left.type).toBe('Operator');
     expect(eqNode.right.type).toBe('Constant');
+  });
+
+  it('detects 2x2 matrices', () => {
+    const mathJSON = ["Matrix", ["List", ["List", 0, -1], ["List", 1, 0]]];
+    const res = parseExpression(mathJSON);
+    expect(res.isMatrix).toBe(true);
+    expect(res.mathjsString).toBe('[[0, -1], [1, 0]]');
+  });
+
+  it('parses logarithms with base from MathJSON', () => {
+    const mathJSON = ["Multiply", "log_2", "x"];
+    const res = parseExpression(mathJSON);
+    expect(res.mathjsString).toBe('(log(x, 2))');
+  });
+});
+
+describe('GLSL Compiler', () => {
+  it('compiles log with base correctly', () => {
+    const res = parseExpression(["Multiply", "log_2", "x"]);
+    const glsl = compileToGLSL(res.node);
+    expect(glsl).toBe('(log(mathCoord.x) / log(2.0))');
+  });
+
+  it('compiles odd power with sign preservation', () => {
+    const res = parseExpression(["Power", "x", 3]);
+    const glsl = compileToGLSL(res.node);
+    expect(glsl).toBe('(sign(mathCoord.x) * pow(abs(mathCoord.x), 3.0))');
   });
 });

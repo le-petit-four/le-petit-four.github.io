@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Calculator, Triangle, Layers, Settings, Bug, X, Plus, Keyboard } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 
-import { drawGraph } from '../engine/grapher';
+import WebGLGraphCanvas from '../components/WebGLGraphCanvas';
 import { parseExpression } from '../engine/evaluator';
 import VisualAST from '../components/VisualAST';
 import ExpressionRow from '../components/ExpressionRow';
@@ -28,8 +28,8 @@ export default function ManifoldApp() {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   const [animatingMatrixId, setAnimatingMatrixId] = useState<string | null>(null);
+  const [animatingMatrixProgress, setAnimatingMatrixProgress] = useState<number>(0);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // DnD Sensors
@@ -50,56 +50,31 @@ export default function ManifoldApp() {
     return () => kv.removeEventListener('geometrychange', handleGeometryChange);
   }, []);
 
-  const redraw = useCallback((animId: string | null = null, progress: number = 0) => {
-    if (!canvasRef.current) return;
-    drawGraph(
-      canvasRef.current,
-      // Only graph expressions that are valid (no errors)
-      expressions.filter(e => !e.error).map(e => ({ evalString: e.evalString, plotType: e.plotType, color: e.color, visible: e.visible, id: e.id, isMatrix: e.isMatrix })),
-      { minX: -10, maxX: 10, minY: -10, maxY: 10 },
-      animId,
-      progress
-    );
-  }, [expressions]);
-
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-
-    const resizeObserver = new ResizeObserver(() => {
-      canvas.width = container.clientWidth;
-      canvas.height = container.clientHeight;
-      redraw();
-    });
-
-    resizeObserver.observe(container);
-    return () => resizeObserver.disconnect();
-  }, [showInspector, redraw]); // Re-measure if inspector opens/closes
-
-  useEffect(() => {
-    let animationId: number;
-    if (animatingMatrixId) {
-      // Very simple loop animating from 0 to 1
-      const duration = 2000;
-      const startTime = performance.now();
-
-      const animate = (time: number) => {
-        let p = (time - startTime) / duration;
-        if (p > 1) {
-          p = 1;
-          setAnimatingMatrixId(null);
-        }
-        redraw(animatingMatrixId, p);
-        if (p < 1) animationId = requestAnimationFrame(animate);
-      };
-      animationId = requestAnimationFrame(animate);
-    } else {
-      redraw(null, 0);
+    if (!animatingMatrixId) {
+      setAnimatingMatrixProgress(0);
+      return;
     }
 
-    return () => cancelAnimationFrame(animationId);
-  }, [animatingMatrixId, redraw]);
+    let animFrameId: number;
+    const startTime = performance.now();
+    const duration = 1500;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      setAnimatingMatrixProgress(progress);
+
+      if (progress < 1) {
+        animFrameId = requestAnimationFrame(tick);
+      }
+    };
+
+    animFrameId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(animFrameId);
+    };
+  }, [animatingMatrixId]);
 
 
 
@@ -205,9 +180,11 @@ export default function ManifoldApp() {
 
         {/* Canvas Area */}
         <div className={`relative w-full ${showInspector ? 'h-1/2 border-b border-border' : 'h-full'}`}>
-          <canvas
-            ref={canvasRef}
-            className="absolute inset-0 cursor-crosshair z-0"
+          <WebGLGraphCanvas
+            expressions={expressions}
+            animatingMatrixId={animatingMatrixId}
+            animatingMatrixProgress={animatingMatrixProgress}
+            className="absolute inset-0 cursor-crosshair z-0 w-full h-full"
           />
         </div>
 

@@ -58,7 +58,7 @@ export function drawVectorField(ctx: CanvasRenderingContext2D, compiled: any, sc
           ctx.fillStyle = color;
           ctx.fill();
         }
-      } catch(e) {
+      } catch {
         // quiet fail on points that can't be evaluated
       }
     }
@@ -124,61 +124,206 @@ export function drawTransformedGrid(ctx: CanvasRenderingContext2D, matrix: numbe
 }
 
 export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, width: number, height: number, minX: number, maxX: number, mapY: (y: number) => number) {
-  const step = 2; // Step by 2 pixels
-  let lastPy = 0;
-  let first = true;
-  for (let px = 0; px <= width; px += step) {
-    const mathX = minX + (px / width) * (maxX - minX);
+  const points: { px: number; py: number; mathY: number; valid: boolean }[] = [];
+  const maxDepth = 6;
+  const pixelTolerance = 0.5;
+
+  const evalMath = (mathX: number) => {
     try {
-      const mathY = compiled.evaluate({ x: mathX, e: Math.E, pi: Math.PI });
-      if (typeof mathY === 'number' && !isNaN(mathY) && isFinite(mathY)) {
-        const py = mapY(mathY);
-        if (first) {
-          ctx.moveTo(px, py);
-          first = false;
-        } else {
-          if (Math.abs(py - lastPy) > height / 2) {
-            ctx.moveTo(px, py);
-          } else {
-            ctx.lineTo(px, py);
-          }
-        }
-        lastPy = py;
-      } else {
-        first = true;
-      }
-    } catch (e) {
+      const val = compiled.evaluate({ x: mathX, e: Math.E, pi: Math.PI });
+      if (typeof val === 'number' && !isNaN(val) && isFinite(val)) return val;
+    } catch {
+      // ignore
+    }
+    return NaN;
+  };
+
+  const getPx = (mathX: number) => (mathX - minX) / (maxX - minX) * width;
+
+  const sample = (x0: number, y0: number, px0: number, py0: number, x1: number, y1: number, px1: number, py1: number, depth: number) => {
+    if (depth >= maxDepth) {
+      points.push({ px: px1, py: py1, mathY: y1, valid: !isNaN(y1) });
+      return;
+    }
+
+    const midX = (x0 + x1) / 2;
+    const midY = evalMath(midX);
+    const midPx = getPx(midX);
+    const midPy = isNaN(midY) ? NaN : mapY(midY);
+
+    if (isNaN(y0) || isNaN(y1) || isNaN(midY)) {
+      sample(x0, y0, px0, py0, midX, midY, midPx, midPy, depth + 1);
+      sample(midX, midY, midPx, midPy, x1, y1, px1, py1, depth + 1);
+      return;
+    }
+
+    const dx = px1 - px0;
+    const dy = py1 - py0;
+    const baseLen = Math.sqrt(dx * dx + dy * dy);
+
+    let dist = 0;
+    if (baseLen > 0) {
+      const area = Math.abs(px0 * (py1 - midPy) + px1 * (midPy - py0) + midPx * (py0 - py1));
+      dist = area / baseLen;
+    }
+
+    if (dist > pixelTolerance) {
+      sample(x0, y0, px0, py0, midX, midY, midPx, midPy, depth + 1);
+      sample(midX, midY, midPx, midPy, x1, y1, px1, py1, depth + 1);
+    } else {
+      points.push({ px: midPx, py: midPy, mathY: midY, valid: true });
+      points.push({ px: px1, py: py1, mathY: y1, valid: true });
+    }
+  };
+
+  const initialSteps = Math.max(10, Math.floor(width / 5)); // Initial coarse grid
+  let prevX = minX;
+  let prevY = evalMath(prevX);
+  let prevPx = getPx(prevX);
+  let prevPy = isNaN(prevY) ? NaN : mapY(prevY);
+
+  points.push({ px: prevPx, py: prevPy, mathY: prevY, valid: !isNaN(prevY) });
+
+  for (let i = 1; i <= initialSteps; i++) {
+    const nextX = minX + (i / initialSteps) * (maxX - minX);
+    const nextY = evalMath(nextX);
+    const nextPx = getPx(nextX);
+    const nextPy = isNaN(nextY) ? NaN : mapY(nextY);
+
+    sample(prevX, prevY, prevPx, prevPy, nextX, nextY, nextPx, nextPy, 0);
+
+    prevX = nextX;
+    prevY = nextY;
+    prevPx = nextPx;
+    prevPy = nextPy;
+  }
+
+  // Render the points
+  let first = true;
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    if (!pt.valid) {
       first = true;
+      continue;
+    }
+
+    if (first) {
+      ctx.moveTo(pt.px, pt.py);
+      first = false;
+    } else {
+      const prevPt = points[i - 1];
+      const dy = pt.py - prevPt.py;
+      const mathProduct = pt.mathY * prevPt.mathY;
+      const isAsymptote = mathProduct < 0 && Math.abs(dy) > height * 0.4;
+
+      if (isAsymptote) {
+        ctx.moveTo(pt.px, pt.py); // Break the line at vertical asymptote
+      } else {
+        ctx.lineTo(pt.px, pt.py);
+      }
     }
   }
 }
 
 export function plotExplicitX(ctx: CanvasRenderingContext2D, compiled: any, width: number, height: number, minY: number, maxY: number, scaleX: number, originX: number) {
-  const step = 2; // Step by 2 pixels
-  let lastPx = 0;
-  let first = true;
-  for (let py = 0; py <= height; py += step) {
-    const mathY = maxY - (py / height) * (maxY - minY);
+  const points: { px: number; py: number; mathX: number; valid: boolean }[] = [];
+  const maxDepth = 6;
+  const pixelTolerance = 0.5;
+
+  const evalMath = (mathY: number) => {
     try {
-      const mathX = compiled.evaluate({ y: mathY, e: Math.E, pi: Math.PI });
-      if (typeof mathX === 'number' && !isNaN(mathX) && isFinite(mathX)) {
-        const px = originX + mathX * scaleX;
-        if (first) {
-          ctx.moveTo(px, py);
-          first = false;
-        } else {
-          if (Math.abs(px - lastPx) > width / 2) {
-            ctx.moveTo(px, py);
-          } else {
-            ctx.lineTo(px, py);
-          }
-        }
-        lastPx = px;
-      } else {
-        first = true;
-      }
-    } catch (e) {
+      const val = compiled.evaluate({ y: mathY, e: Math.E, pi: Math.PI });
+      if (typeof val === 'number' && !isNaN(val) && isFinite(val)) return val;
+    } catch {
+      // ignore
+    }
+    return NaN;
+  };
+
+  const getPy = (mathY: number) => height - ((mathY - minY) / (maxY - minY) * height);
+  const getPx = (mathX: number) => originX + mathX * scaleX;
+
+  const sample = (y0: number, x0: number, py0: number, px0: number, y1: number, x1: number, py1: number, px1: number, depth: number) => {
+    if (depth >= maxDepth) {
+      points.push({ px: px1, py: py1, mathX: x1, valid: !isNaN(x1) });
+      return;
+    }
+
+    const midY = (y0 + y1) / 2;
+    const midX = evalMath(midY);
+    const midPy = getPy(midY);
+    const midPx = isNaN(midX) ? NaN : getPx(midX);
+
+    if (isNaN(x0) || isNaN(x1) || isNaN(midX)) {
+      sample(y0, x0, py0, px0, midY, midX, midPy, midPx, depth + 1);
+      sample(midY, midX, midPy, midPx, y1, x1, py1, px1, depth + 1);
+      return;
+    }
+
+    const dx = px1 - px0;
+    const dy = py1 - py0;
+    const baseLen = Math.sqrt(dx * dx + dy * dy);
+
+    let dist = 0;
+    if (baseLen > 0) {
+      const area = Math.abs(px0 * (py1 - midPy) + px1 * (midPy - py0) + midPx * (py0 - py1));
+      dist = area / baseLen;
+    }
+
+    if (dist > pixelTolerance) {
+      sample(y0, x0, py0, px0, midY, midX, midPy, midPx, depth + 1);
+      sample(midY, midX, midPy, midPx, y1, x1, py1, px1, depth + 1);
+    } else {
+      points.push({ px: midPx, py: midPy, mathX: midX, valid: true });
+      points.push({ px: px1, py: py1, mathX: x1, valid: true });
+    }
+  };
+
+  const initialSteps = Math.max(10, Math.floor(height / 5)); // Initial coarse grid
+  let prevY = minY;
+  let prevX = evalMath(prevY);
+  let prevPy = getPy(prevY);
+  let prevPx = isNaN(prevX) ? NaN : getPx(prevX);
+
+  points.push({ px: prevPx, py: prevPy, mathX: prevX, valid: !isNaN(prevX) });
+
+  for (let i = 1; i <= initialSteps; i++) {
+    const nextY = minY + (i / initialSteps) * (maxY - minY);
+    const nextX = evalMath(nextY);
+    const nextPy = getPy(nextY);
+    const nextPx = isNaN(nextX) ? NaN : getPx(nextX);
+
+    sample(prevY, prevX, prevPy, prevPx, nextY, nextX, nextPy, nextPx, 0);
+
+    prevY = nextY;
+    prevX = nextX;
+    prevPy = nextPy;
+    prevPx = nextPx;
+  }
+
+  // Render the points
+  let first = true;
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    if (!pt.valid) {
       first = true;
+      continue;
+    }
+
+    if (first) {
+      ctx.moveTo(pt.px, pt.py);
+      first = false;
+    } else {
+      const prevPt = points[i - 1];
+      const dx = pt.px - prevPt.px;
+      const mathProduct = pt.mathX * prevPt.mathX;
+      const isAsymptote = mathProduct < 0 && Math.abs(dx) > width * 0.4;
+
+      if (isAsymptote) {
+        ctx.moveTo(pt.px, pt.py); // Break the line at horizontal asymptote
+      } else {
+        ctx.lineTo(pt.px, pt.py);
+      }
     }
   }
 }
@@ -201,7 +346,7 @@ export function plotImplicit(ctx: CanvasRenderingContext2D, compiled: any, width
       try {
         const val = compiled.evaluate({ x: mathX, y: mathY, e: Math.E, pi: Math.PI });
         values[r * (cols + 1) + c] = (typeof val === 'number') ? val : NaN;
-      } catch (e) {
+      } catch {
         values[r * (cols + 1) + c] = NaN;
       }
     }

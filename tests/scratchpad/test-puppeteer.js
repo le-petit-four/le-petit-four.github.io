@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer';
 (async () => {
   const browser = await puppeteer.launch();
   const page = await browser.newPage();
-  
+
   await page.setContent(`
     <!DOCTYPE html>
     <html lang="en">
@@ -35,18 +35,18 @@ import puppeteer from 'puppeteer';
   // Type 'int'
   await page.focus('math-field');
   await page.keyboard.type('int');
-  
+
   // Wait a bit
   await new Promise(r => setTimeout(r, 500));
 
   // Get the value
   const value = await page.evaluate(() => window.mf.value);
   console.log("Value after typing int:", value);
-  
+
   // Press backspace
   await page.keyboard.press('Backspace');
   await new Promise(r => setTimeout(r, 500));
-  
+
   const value2 = await page.evaluate(() => window.mf.value);
   console.log("Value after backspace:", value2);
 

@@ -16,11 +16,11 @@ export function drawGridAndAxes(
 
   const rangeX = maxX - minX;
 
-  // Find a nice step size (1, 2, 5, 10, etc.)
-  const magnitude = Math.pow(10, Math.floor(Math.log10(rangeX / 5)));
+  // Find a nice step size 2x denser (1, 2, 5, 10, etc.)
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rangeX / 10)));
   let step = magnitude;
-  if (rangeX / step > 20) step *= 5;
-  else if (rangeX / step > 10) step *= 2;
+  if (rangeX / step > 40) step *= 5;
+  else if (rangeX / step > 20) step *= 2;
 
   // Draw Grid and Labels
   ctx.font = '12px var(--font-sans)';

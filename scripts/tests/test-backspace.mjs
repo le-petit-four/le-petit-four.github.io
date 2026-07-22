@@ -1,54 +1,70 @@
 import puppeteer from 'puppeteer';
 
 (async () => {
-  const browser = await puppeteer.launch();
+  const browser = await puppeteer.launch({
+    headless: true,
+    userDataDir: '/tmp/puppeteer_test_right_' + Math.random().toString(36).substring(2) + '_' + Date.now(),
+    args: ['--no-sandbox', '--disable-setuid-sandbox']
+  });
   const page = await browser.newPage();
 
   await page.setContent(`
     <!DOCTYPE html>
     <html>
     <head>
-      <script src="https://unpkg.com/@cortex-js/compute-engine"></script>
-      <script src="https://unpkg.com/mathlive"></script>
+      <script type="module" src="https://unpkg.com/mathlive"></script>
     </head>
     <body>
-      <math-field id="mf">\\log_2(x)</math-field>
-      <script>
-        const mf = document.getElementById('mf');
-        mf.smartMode = true;
-        mf.smartFence = true;
-        window.MathfieldElement.computeEngine = new window.ComputeEngine.ComputeEngine();
-      </script>
+      <math-field id="mf1">\\int^{\\placeholder{}}_{\\placeholder{}} x</math-field>
     </body>
     </html>
   `);
 
-  await page.waitForFunction('!!document.getElementById("mf").getValue');
-  await new Promise(r => setTimeout(r, 500));
+  await page.waitForFunction('!!document.getElementById("mf1").getValue');
+  await new Promise(r => setTimeout(r, 1000));
 
-  // Focus and press right arrow to go to the end, then left to enter the base
+  // Focus and move to end (after x)
   await page.evaluate(() => {
-    const mf = document.getElementById('mf');
+    const mf = document.getElementById('mf1');
     mf.focus();
+    mf.executeCommand('moveToMathFieldEnd');
   });
 
-  await page.keyboard.press('ArrowRight'); // End of field
-  await page.keyboard.press('ArrowLeft'); // Inside (x)
-  await page.keyboard.press('ArrowLeft'); // Before (x)
-  await page.keyboard.press('ArrowLeft'); // Inside base '2'
-
-  let val1 = await page.evaluate(() => document.getElementById('mf').value);
-  console.log("Initial:", val1);
-
+  // Backspace 1: deletes 'x'. Caret is now right after integral.
   await page.keyboard.press('Backspace');
 
-  let val2 = await page.evaluate(() => document.getElementById('mf').value);
-  console.log("After 1 Backspace:", val2);
+  // Inspect caret position in shadow DOM
+  const caretInfo = await page.evaluate(() => {
+    const mf = document.getElementById('mf1');
+    const shadow = mf.shadowRoot;
+    const caret = shadow.querySelector('.ML__caret, .ML__contains-caret');
+    return {
+      caretTag: caret ? caret.tagName : null,
+      caretClass: caret ? caret.className : null,
+      parentClass: caret && caret.parentElement ? caret.parentElement.className : null,
+      prevClass: caret && caret.previousElementSibling ? caret.previousElementSibling.className : null,
+      insideSup: caret ? !!caret.closest('.ML__sup') : false,
+      insideSub: caret ? !!caret.closest('.ML__sub') : false,
+    };
+  });
 
-  await page.keyboard.press('Backspace');
+  console.log("=== CARET POSITION AFTER DELETING X ===");
+  console.log(JSON.stringify(caretInfo, null, 2));
 
-  let val3 = await page.evaluate(() => document.getElementById('mf').value);
-  console.log("After 2 Backspaces:", val3);
+  // Test executing moveToSuperscript command
+  const testCmd = await page.evaluate(() => {
+    const mf = document.getElementById('mf1');
+    mf.executeCommand('moveToSuperscript');
+    const caret = mf.shadowRoot.querySelector('.ML__caret, .ML__contains-caret');
+    return {
+      insideSup: caret ? !!caret.closest('.ML__sup') : false,
+      insideSub: caret ? !!caret.closest('.ML__sub') : false,
+      value: mf.value
+    };
+  });
+
+  console.log("=== AFTER moveToSuperscript COMMAND ===");
+  console.log(JSON.stringify(testCmd, null, 2));
 
   await browser.close();
 })();

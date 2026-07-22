@@ -36,7 +36,7 @@ function getCompiledExpression(mathjsString: string) {
       if (firstKey) compileCache.delete(firstKey);
     }
     return compiled;
-  } catch (e) {
+  } catch {
     compileCache.set(mathjsString, null);
     return null;
   }
@@ -103,7 +103,7 @@ export function drawGraph(
       try {
         const rawVal = compiled.evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
         testVal = rawVal && rawVal.toArray ? rawVal.toArray() : rawVal;
-      } catch (e) {
+      } catch {
         // Quiet fail for equations that return boolean or fail at (1,1)
       }
 
@@ -146,7 +146,7 @@ export function drawGraph(
       }
 
       ctx.stroke();
-    } catch (e) {
+    } catch {
       // Quiet fail if expression is invalid during typing
     }
   }
