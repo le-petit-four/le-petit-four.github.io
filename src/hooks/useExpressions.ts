@@ -13,6 +13,7 @@ export interface ExpressionItem {
   isNew?: boolean;
   error?: string;
   isMatrix?: boolean;
+  isVector?: boolean;
 }
 
 export const GRAPH_COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#000000', '#f19e38'];
@@ -20,11 +21,12 @@ export const GRAPH_COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#00000
 export function useExpressions(initialExpressions?: ExpressionItem[]) {
   const [expressions, setExpressions] = useState<ExpressionItem[]>(initialExpressions || [
     { id: '1', latex: 'y = \\sin(x)', mathJSON: ["Equal", "y", ["Sin", "x"]], mathjsString: '(y == sin(x))', evalString: 'sin(x)', plotType: 'explicit-y', color: GRAPH_COLORS[0], visible: true },
-    { id: '2', latex: 'y = \\frac{x^2}{10}', mathJSON: ["Equal", "y", ["Divide", ["Power", "x", 2], 10]], mathjsString: '(y == ((x ^ 2) / 10))', evalString: '((x ^ 2) / 10)', plotType: 'explicit-y', color: GRAPH_COLORS[1], visible: true }
+    { id: '2', latex: 'y = \\frac{x^2}{10}', mathJSON: ["Equal", "y", ["Divide", ["Power", "x", 2], 10]], mathjsString: '(y == ((x ^ 2) / 10))', evalString: '((x ^ 2) / 10)', plotType: 'explicit-y', color: GRAPH_COLORS[1], visible: true },
+    { id: '3', latex: '\\begin{pmatrix} -y \\\\ -x \\end{pmatrix}', mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]], mathjsString: '[-y, -x]', evalString: '[-y, -x]', color: GRAPH_COLORS[2], visible: false, isVector: true }
   ]);
 
   const updateExpression = useCallback((id: string, latex: string, mathJSON: any) => {
-    const parseRes = parseExpression(mathJSON);
+    const parseRes = parseExpression(mathJSON, latex);
     setExpressions(prev => prev.map(e =>
       e.id === id ? {
         ...e,
@@ -34,7 +36,8 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
         evalString: parseRes.evalString,
         plotType: parseRes.plotType,
         error: parseRes.error,
-        isMatrix: parseRes.isMatrix
+        isMatrix: parseRes.isMatrix,
+        isVector: parseRes.isVector
       } : e
     ));
   }, []);
@@ -51,11 +54,33 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
     setExpressions(prev => prev.map(e => e.id === id ? { ...e, color } : e));
   }, []);
 
-  const addNewExpression = useCallback((insertAfterIndex?: number) => {
+  const addNewExpression = useCallback((insertAfterIndex?: number, initialLatex: string = '') => {
     setExpressions(prev => {
       const newId = Date.now().toString();
       const newColor = GRAPH_COLORS[prev.length % GRAPH_COLORS.length];
-      const newItem: ExpressionItem = { id: newId, latex: '', mathJSON: null, color: newColor, visible: true, isNew: true };
+
+      let isMatrix = false;
+      let isVector = false;
+      let plotType: 'explicit-y' | 'explicit-x' | 'implicit' | undefined = undefined;
+
+      if (initialLatex) {
+        const parseRes = parseExpression(null, initialLatex);
+        isMatrix = parseRes.isMatrix || false;
+        isVector = parseRes.isVector || false;
+        plotType = parseRes.plotType;
+      }
+
+      const newItem: ExpressionItem = {
+        id: newId,
+        latex: initialLatex,
+        mathJSON: null,
+        color: newColor,
+        visible: true,
+        isNew: true,
+        isMatrix,
+        isVector,
+        plotType
+      };
 
       if (insertAfterIndex !== undefined) {
         const newExprs = [...prev];

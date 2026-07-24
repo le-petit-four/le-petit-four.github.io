@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Calculator, Triangle, Layers, Settings, Bug, X, Plus, Keyboard } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -9,7 +10,10 @@ import { parseExpression } from '../engine/evaluator';
 import VisualAST from '../components/VisualAST';
 import ExpressionRow from '../components/ExpressionRow';
 import { useExpressions } from '../hooks/useExpressions';
-
+import { useVisualSettings } from '../hooks/useVisualSettings';
+import VisualSettingsDrawer from '../components/VisualSettingsDrawer';
+import ManifoldLogo from '../components/ManifoldLogo';
+import NewCellPopover from '../components/NewCellPopover';
 
 export default function ManifoldApp() {
   const [activeTab, setActiveTab] = useState<'algebra' | 'geometry' | 'sets'>('algebra');
@@ -21,14 +25,32 @@ export default function ManifoldApp() {
     deleteExpression,
     toggleVisibility,
     setColor,
-    addNewExpression
+    addNewExpression,
   } = useExpressions();
 
+  const { settings, updateSetting, resetToDefaults } = useVisualSettings();
+
   const [showInspector, setShowInspector] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'appearance' | 'animation' | 'grid' | 'vectors' | 'performance'>('appearance');
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
+  const handleOpenSettings = (tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => {
+    if (tab) setSettingsTab(tab);
+    setIsSettingsOpen(true);
+  };
+
   const [animatingMatrixId, setAnimatingMatrixId] = useState<string | null>(null);
-  const [animatingMatrixProgress, setAnimatingMatrixProgress] = useState<number>(0);
+
+  // Auto-reset matrix animation if active matrix is deleted, hidden, or invalid
+  useEffect(() => {
+    if (animatingMatrixId) {
+      const activeExpr = expressions.find((e) => e.id === animatingMatrixId);
+      if (!activeExpr || !activeExpr.visible || !activeExpr.isMatrix || activeExpr.error) {
+        setAnimatingMatrixId(null);
+      }
+    }
+  }, [expressions, animatingMatrixId]);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -40,43 +62,27 @@ export default function ManifoldApp() {
 
   useEffect(() => {
     const kv = (window as any).mathVirtualKeyboard;
-    if (!kv) return;
 
     const handleGeometryChange = () => {
-      setIsKeyboardOpen(kv.visible);
+      if (kv) setIsKeyboardOpen(kv.visible);
     };
 
-    kv.addEventListener('geometrychange', handleGeometryChange);
-    return () => kv.removeEventListener('geometrychange', handleGeometryChange);
-  }, []);
-
-  useEffect(() => {
-    if (!animatingMatrixId) {
-      setAnimatingMatrixProgress(0);
-      return;
-    }
-
-    let animFrameId: number;
-    const startTime = performance.now();
-    const duration = 1500;
-
-    const tick = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      setAnimatingMatrixProgress(progress);
-
-      if (progress < 1) {
-        animFrameId = requestAnimationFrame(tick);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (kv && kv.visible) {
+          kv.hide();
+        }
       }
     };
 
-    animFrameId = requestAnimationFrame(tick);
+    window.addEventListener('keydown', handleKeyDown);
+    if (kv) kv.addEventListener('geometrychange', handleGeometryChange);
+
     return () => {
-      cancelAnimationFrame(animFrameId);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (kv) kv.removeEventListener('geometrychange', handleGeometryChange);
     };
-  }, [animatingMatrixId]);
-
-
+  }, []);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -89,28 +95,96 @@ export default function ManifoldApp() {
     }
   };
 
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('manifold_sidebar_width');
+      if (saved) return Math.min(700, Math.max(320, Number(saved)));
+    } catch {}
+    return 420;
+  });
+
+  const isResizingRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('manifold_sidebar_width', sidebarWidth.toString());
+    } catch {}
+  }, [sidebarWidth]);
+
+  const handlePointerDownResize = (e: React.PointerEvent) => {
+    isResizingRef.current = true;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMoveResize = (e: React.PointerEvent) => {
+    if (!isResizingRef.current) return;
+    const newWidth = Math.min(700, Math.max(320, e.clientX));
+    setSidebarWidth(newWidth);
+  };
+
+  const handlePointerUpResize = (e: React.PointerEvent) => {
+    if (isResizingRef.current) {
+      isResizingRef.current = false;
+      try {
+        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {}
+    }
+  };
+
   return (
     <div className="flex h-screen w-full bg-background text-text-primary overflow-hidden">
       {/* Sidebar */}
-      <aside className="w-[420px] border-r border-border bg-surface flex flex-col z-10 shadow-xl relative shrink-0">
+      <aside
+        style={{ width: `${sidebarWidth}px` }}
+        className="border-r border-border bg-surface flex flex-col z-10 shadow-xl relative shrink-0"
+      >
+        {/* Resize Splitter Handle */}
+        <div
+          onPointerDown={handlePointerDownResize}
+          onPointerMove={handlePointerMoveResize}
+          onPointerUp={handlePointerUpResize}
+          onPointerCancel={handlePointerUpResize}
+          className="absolute top-0 right-0 w-2 h-full cursor-col-resize hover:bg-primary/40 active:bg-primary z-30 transition-colors"
+          title="Drag to resize sidebar"
+        />
+        {/* Brand Header */}
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-surface/90">
+          <Link to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
+            <ManifoldLogo
+              size={44}
+              showText
+              textClassName="text-xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-primary via-purple-300 to-accent"
+            />
+          </Link>
+          <span className="text-[11px] uppercase tracking-widest font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
+            Sandbox
+          </span>
+        </div>
+
         <div className="flex border-b border-border p-2 gap-2 bg-background/50 backdrop-blur-sm">
           <button
             onClick={() => setActiveTab('algebra')}
-            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors ${activeTab === 'algebra' ? 'bg-primary/20 text-primary' : 'text-text-secondary hover:bg-surface-hover'}`}
+            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors cursor-pointer ${
+              activeTab === 'algebra' ? 'bg-primary/20 text-primary font-semibold' : 'text-text-secondary hover:bg-surface-hover'
+            }`}
           >
             <Calculator size={20} />
             <span className="text-xs font-medium">Algebra</span>
           </button>
           <button
             onClick={() => setActiveTab('geometry')}
-            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors ${activeTab === 'geometry' ? 'bg-primary/20 text-primary' : 'text-text-secondary hover:bg-surface-hover'}`}
+            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors cursor-pointer ${
+              activeTab === 'geometry' ? 'bg-primary/20 text-primary font-semibold' : 'text-text-secondary hover:bg-surface-hover'
+            }`}
           >
             <Triangle size={20} />
             <span className="text-xs font-medium">Geometry</span>
           </button>
           <button
             onClick={() => setActiveTab('sets')}
-            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors ${activeTab === 'sets' ? 'bg-primary/20 text-primary' : 'text-text-secondary hover:bg-surface-hover'}`}
+            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors cursor-pointer ${
+              activeTab === 'sets' ? 'bg-primary/20 text-primary font-semibold' : 'text-text-secondary hover:bg-surface-hover'
+            }`}
           >
             <Layers size={20} />
             <span className="text-xs font-medium">Sets</span>
@@ -132,23 +206,31 @@ export default function ManifoldApp() {
                   onEnter={() => addNewExpression(i)}
                   onPlay={() => setAnimatingMatrixId(animatingMatrixId === expr.id ? null : expr.id)}
                   isAnimating={animatingMatrixId === expr.id}
+                  settings={settings}
+                  updateSetting={updateSetting}
+                  onOpenSettings={handleOpenSettings}
+                  sidebarWidth={sidebarWidth}
                 />
               ))}
             </SortableContext>
           </DndContext>
 
-          <button
-            className="w-full py-3 mt-4 flex items-center justify-center border-2 border-dashed border-border rounded-xl text-text-secondary hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors"
-            onClick={() => addNewExpression()}
-          >
-            <Plus size={24} />
-          </button>
+          {/* New Cell & Structure Template Popover */}
+          <div className="mt-4 pt-2 border-t border-border/40">
+            <NewCellPopover
+              onSelectTemplate={(latex) => addNewExpression(undefined, latex)}
+            />
+          </div>
         </div>
 
         {/* Bottom Toolbar */}
         <div className="h-14 border-t border-border flex items-center justify-between px-4 bg-surface shrink-0">
           <div className="flex items-center gap-2">
-            <button className="text-text-secondary hover:text-text-primary p-2 rounded-lg hover:bg-surface-hover transition-colors">
+            <button
+              onClick={() => handleOpenSettings()}
+              className="text-text-secondary hover:text-text-primary p-2 rounded-lg hover:bg-surface-hover transition-colors"
+              title="Visual Options & Settings"
+            >
               <Settings size={20} />
             </button>
             <button
@@ -160,6 +242,7 @@ export default function ManifoldApp() {
                 }
               }}
               className="text-text-secondary hover:text-primary p-2 rounded-lg hover:bg-primary/10 transition-colors"
+              title="Virtual Math Keyboard"
             >
               <Keyboard size={20} />
             </button>
@@ -167,7 +250,11 @@ export default function ManifoldApp() {
 
           <button
             onClick={() => setShowInspector(!showInspector)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm ${showInspector ? 'bg-primary/20 text-primary ring-1 ring-primary/50' : 'bg-surface-hover text-text-primary hover:bg-surface-hover/80'}`}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm ${
+              showInspector
+                ? 'bg-primary/20 text-primary ring-1 ring-primary/50'
+                : 'bg-surface-hover text-text-primary hover:bg-surface-hover/80'
+            }`}
           >
             <Bug size={16} />
             AST Explorer
@@ -177,13 +264,14 @@ export default function ManifoldApp() {
 
       {/* Main Area */}
       <main className="flex-1 relative bg-background flex flex-col min-w-0" ref={containerRef}>
-
         {/* Canvas Area */}
         <div className={`relative w-full ${showInspector ? 'h-1/2 border-b border-border' : 'h-full'}`}>
           <WebGLGraphCanvas
             expressions={expressions}
             animatingMatrixId={animatingMatrixId}
-            animatingMatrixProgress={animatingMatrixProgress}
+            settings={settings}
+            updateSetting={updateSetting}
+            onOpenSettings={handleOpenSettings}
             className="absolute inset-0 cursor-crosshair z-0 w-full h-full"
           />
         </div>
@@ -203,16 +291,21 @@ export default function ManifoldApp() {
 
             <div className="flex gap-12 overflow-x-auto pb-8 snap-x">
               {expressions.map((expr, i) => (
-                <div key={'ast-' + expr.id} className="min-w-fit snap-center flex flex-col gap-4 bg-background p-6 rounded-2xl border border-border shadow-lg">
+                <div
+                  key={'ast-' + expr.id}
+                  className="min-w-fit snap-center flex flex-col gap-4 bg-background p-6 rounded-2xl border border-border shadow-lg"
+                >
                   <div className="text-sm font-medium text-text-secondary flex items-center gap-2 border-b border-border pb-4">
-                    <span className="bg-primary/20 text-primary px-2 py-0.5 rounded text-xs">Expr {i+1}</span>
+                    <span className="bg-primary/20 text-primary px-2 py-0.5 rounded text-xs">Expr {i + 1}</span>
                     <span className="font-mono">{expr.mathjsString || '(empty)'}</span>
                   </div>
                   <div className="flex-1 flex items-center justify-center pt-4">
                     {expr.mathJSON && !expr.error ? (
                       <VisualAST node={parseExpression(expr.mathJSON).node} />
                     ) : (
-                      <span className="text-text-secondary/50 text-sm italic">{expr.error || 'Type an expression to see its AST'}</span>
+                      <span className="text-text-secondary/50 text-sm italic">
+                        {expr.error || 'Type an expression to see its AST'}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -229,12 +322,27 @@ export default function ManifoldApp() {
             const kv = (window as any).mathVirtualKeyboard;
             if (kv) kv.hide();
           }}
-          className="fixed left-4 z-[9999] bg-surface text-text-primary border-t border-l border-r border-border shadow-2xl rounded-t-xl px-6 py-2 flex items-center justify-center gap-2 font-medium hover:bg-surface-hover transition-all animate-in fade-in slide-in-from-bottom-4"
+          className="fixed left-4 z-[9999] bg-surface/95 backdrop-blur-md text-text-primary border border-border shadow-2xl rounded-t-xl px-5 py-2 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-4 cursor-pointer text-sm"
           style={{ bottom: 'var(--keyboard-height, 0px)' }}
+          title="Close Virtual Math Keyboard (Esc)"
         >
-          <X size={20} /> Close Keyboard
+          <X size={18} className="text-primary shrink-0" />
+          <span>Close Keyboard</span>
+          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 ml-1">
+            Esc
+          </span>
         </button>
       )}
+
+      {/* Visual Settings Drawer */}
+      <VisualSettingsDrawer
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        settings={settings}
+        updateSetting={updateSetting}
+        resetToDefaults={resetToDefaults}
+        initialTab={settingsTab}
+      />
     </div>
   );
 }

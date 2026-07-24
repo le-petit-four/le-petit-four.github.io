@@ -1,3 +1,5 @@
+import { formatNumber, type ScientificNotationOptions } from './numberFormatter';
+
 export function drawGridAndAxes(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -9,7 +11,8 @@ export function drawGridAndAxes(
   scaleX: number,
   scaleY: number,
   originX: number,
-  originY: number
+  originY: number,
+  formattingOptions?: ScientificNotationOptions
 ) {
   const mapX = (x: number) => originX + x * scaleX;
   const mapY = (y: number) => originY - y * scaleY;
@@ -44,7 +47,7 @@ export function drawGridAndAxes(
     // Draw label near X axis
     const yAxisPx = mapY(0);
     const labelY = (yAxisPx > 0 && yAxisPx < height - 20) ? yAxisPx + 5 : height - 20;
-    ctx.fillText(Number(x.toFixed(4)).toString(), px, labelY);
+    ctx.fillText(formatNumber(x, formattingOptions), px, labelY);
   }
 
   // Horizontal grid lines (Y-axis ticks)
@@ -60,7 +63,7 @@ export function drawGridAndAxes(
     // Draw label near Y axis
     const xAxisPx = mapX(0);
     const labelX = (xAxisPx > 30 && xAxisPx < width) ? xAxisPx - 8 : 30;
-    ctx.fillText(Number(y.toFixed(4)).toString(), labelX, py);
+    ctx.fillText(formatNumber(y, formattingOptions), labelX, py);
   }
   ctx.stroke();
 

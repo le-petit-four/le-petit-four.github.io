@@ -100,6 +100,12 @@ export function generateFragmentShader(compiledExpressions: CompiledExpression[]
     uniform vec2 u_viewMax;
     uniform float u_gridStep;
     uniform float u_dpr;
+    uniform vec3 u_bgColor;
+    uniform vec3 u_gridColor;
+    uniform vec3 u_axisColor;
+    uniform float u_gridOpacity;
+    uniform float u_showMajor;
+    uniform float u_showMinor;
 
     void main() {
       vec2 mathCoord = u_viewMin + (gl_FragCoord.xy / u_resolution) * (u_viewMax - u_viewMin);
@@ -107,24 +113,43 @@ export function generateFragmentShader(compiledExpressions: CompiledExpression[]
       float pixelSize = max(mathPerPixel.x, mathPerPixel.y);
       float thickness = pixelSize * 2.5;
 
-      vec4 finalColor = vec4(1.0, 1.0, 1.0, 1.0); // White background
+      vec4 finalColor = vec4(u_bgColor, 1.0);
       float d;
       float alpha;
 
-      // Dynamic Grid Lines
-      vec2 scaledCoord = mathCoord / u_gridStep;
-      vec2 gridDist = abs(fract(scaledCoord + 0.5) - 0.5) * u_gridStep;
+      float halfPixel = pixelSize * 0.75;
 
-      // Minor Grid (Light gray, thinner)
-      float gridThickness = pixelSize * 1.0;
-      if (gridDist.x < gridThickness || gridDist.y < gridThickness) {
-        finalColor = vec4(0.9, 0.9, 0.9, 1.0);
+      // 1. Major Grid Lines (at u_gridStep)
+      float majorAlpha = 0.0;
+      if (u_showMajor > 0.5) {
+        vec2 scaledMajor = mathCoord / u_gridStep;
+        vec2 gridDistMajor = abs(fract(scaledMajor + 0.5) - 0.5) * u_gridStep;
+        float distMajor = min(gridDistMajor.x, gridDistMajor.y);
+        float majorThickness = pixelSize * 1.2;
+        majorAlpha = (1.0 - smoothstep(majorThickness - halfPixel, majorThickness + halfPixel, distMajor)) * clamp(u_gridOpacity, 0.0, 1.0);
       }
 
-      // Major Axes (Dark gray, slightly thinner)
+      // 2. Minor Grid Lines (at 1/4x u_gridStep)
+      float minorAlpha = 0.0;
+      if (u_showMinor > 0.5) {
+        float minorStep = u_gridStep * 0.25;
+        vec2 scaledMinor = mathCoord / minorStep;
+        vec2 gridDistMinor = abs(fract(scaledMinor + 0.5) - 0.5) * minorStep;
+        float distMinor = min(gridDistMinor.x, gridDistMinor.y);
+        float minorThickness = pixelSize * 0.85;
+        float minorOpacity = u_gridOpacity * 0.35;
+        minorAlpha = (1.0 - smoothstep(minorThickness - halfPixel, minorThickness + halfPixel, distMinor)) * clamp(minorOpacity, 0.0, 1.0);
+      }
+
+      float combinedGridAlpha = max(majorAlpha, minorAlpha);
+      if (combinedGridAlpha > 0.0) {
+        finalColor = vec4(mix(finalColor.rgb, u_gridColor, combinedGridAlpha), 1.0);
+      }
+
+      // Major Axes
       float axisThickness = pixelSize * 1.5;
       if (abs(mathCoord.x) < axisThickness || abs(mathCoord.y) < axisThickness) {
-        finalColor = vec4(0.3, 0.3, 0.3, 1.0);
+        finalColor = vec4(u_axisColor, 1.0);
       }
   `;
 

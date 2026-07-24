@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseExpression } from '../../src/engine/evaluator';
 import { compileToGLSL } from '../../src/engine/glsl-compiler';
+import { materializeGhostFences } from '../../src/engine/latexUtils';
 import type { ConstantNode, OperatorNode, AssignmentNode, EquationNode } from '../../src/engine/ast';
 
 describe('Manifold AST Evaluator', () => {
@@ -54,6 +55,28 @@ describe('Manifold AST Evaluator', () => {
     const res = parseExpression(mathJSON);
     expect(res.mathjsString).toBe('(log(x, 2))');
   });
+
+  it('returns error message when latex is non-empty but mathJSON is null', () => {
+    const res = parseExpression(null, '[[1, 2, [3, 4]]');
+    expect(res.error).toBe('Unbalanced or missing closing brackets');
+  });
+
+  it('detects incomplete expressions containing Nothing argument nodes', () => {
+    const mathJSON = ["Equal", "y", ["Sin", "Nothing"]];
+    const res = parseExpression(mathJSON, 'y = \\sin(x)');
+    expect(res.error).toBe('Incomplete expression or missing argument');
+  });
+
+  it('detects unbalanced brackets in latex even if ComputeEngine auto-closed mathJSON', () => {
+    const mathJSON = ["List", 1, 2];
+    const res = parseExpression(mathJSON, '[1, 2');
+    expect(res.error).toBe('Unbalanced or missing closing brackets');
+  });
+
+  it('returns no error when both mathJSON and latex are empty', () => {
+    const res = parseExpression(null, '');
+    expect(res.error).toBeUndefined();
+  });
 });
 
 describe('GLSL Compiler', () => {
@@ -69,3 +92,26 @@ describe('GLSL Compiler', () => {
     expect(glsl).toBe('(sign(mathCoord.x) * pow(abs(mathCoord.x), 3.0))');
   });
 });
+
+describe('Ghost Bracket Cleaning', () => {
+  it('strips null right ghost fence placeholders while preserving unclosed left brackets as-is', () => {
+    const raw = '\\left(x + 1\\right.';
+    expect(materializeGhostFences(raw)).toBe('\\left(x + 1');
+  });
+
+  it('preserves unfinished nested square brackets as-is without force autocompleting', () => {
+    const raw = '\\left[ \\left[ 1, 2, \\left[ 3, 4 \\right] \\right]\\right.';
+    expect(materializeGhostFences(raw)).toBe('\\left[ \\left[ 1, 2, \\left[ 3, 4 \\right] \\right]');
+  });
+
+  it('preserves plain unfinished nested square brackets as-is', () => {
+    const raw = '[[1, 2, [3, 4]]';
+    expect(materializeGhostFences(raw)).toBe('[[1, 2, [3, 4]]');
+  });
+
+  it('preserves completed balanced fences untouched', () => {
+    const raw = '\\left(x + 1\\right)';
+    expect(materializeGhostFences(raw)).toBe('\\left(x + 1\\right)');
+  });
+});
+

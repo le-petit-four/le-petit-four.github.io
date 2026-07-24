@@ -92,9 +92,13 @@ Whenever changes are pushed to `main` or `master`, the workflow automatically ru
 
 ---
 
-## 📌 Future Roadmap & TODOs
+## 📌 Future Roadmap & Architecture Notes
 
-- [ ] **Custom Viewport & Grid Density**: User-configurable settings panel for custom label density (1x, 2x, 4x step toggles) and custom axis unit lengths.
+- [ ] **WebGL Context & Render Engine Hook Decoupling**: Decouple WebGL context initialization and shader compilation into isolated custom hooks (`useWebGLContext`, `useGLSLPipeline`). Deferred to subsequent major feature cycles to preserve current render loop stability while allowing independent unit testing of GLSL compilation logic.
+- [ ] **Custom Viewport & Grid Density**: Fine-grained user-configurable steps for axis unit lengths and custom grid line multipliers.
+- [ ] **Per-Expression Vector Overrides**: Support per-expression vector color mapping (e.g. magnitude heatmap per vector field vs global canvas setting) if multi-vector field rendering is expanded in the future.
+- [ ] **Symbolic Evaluation & Interactive Simplification**: Interactive step-by-step evaluation and algebraic simplification pipeline for expression rows.
+- [ ] **Editing & Viewing Keyboard Shortcuts**: Customizable shortcut shortcuts for expression editing, math symbol insertion palettes, and visual option toggles.
 - [ ] **GLSL Matrix Transpilation**: Transpile 2x2 matrix grid transformations natively into fragment shaders for GPU execution.
 - [ ] **Calculus Support**: Symbolic derivative calculations and numeric integration plotting.
 - [ ] **Export Capabilities**: High-resolution PNG image export and vector SVG export for rendered formulas and graphs.

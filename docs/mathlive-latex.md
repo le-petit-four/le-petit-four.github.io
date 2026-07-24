@@ -134,8 +134,29 @@ User focused inside empty limit: \int^{\placeholder{}}_{\placeholder{}}
 
 ---
 
-## 6. Related Documentation
+## 6. Ghost Fence Materialization (`latexUtils.ts`)
+
+When typing unfinished bracket structures (e.g. nested matrices or vectors like `[[1, 2, [3, 4]]`), MathLive inserts null ghost delimiters (`\right.`, `\left.`) into emitted LaTeX.
+
+To prevent MathLive from force-autocompleting or rendering synthetic trailing faint brackets, `materializeGhostFences` in [`src/engine/latexUtils.ts`](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/src/engine/latexUtils.ts) strips null delimiters:
+
+```typescript
+export function materializeGhostFences(latex: string): string {
+  if (!latex) return latex;
+
+  return latex
+    .replace(/\\right\./g, '')
+    .replace(/\\left\./g, '');
+}
+```
+
+This keeps all brackets 100% visible and consistent in solid text color without breaking the live evaluation pipeline.
+
+---
+
+## 7. Related Documentation
 
 - **[architecture.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/architecture.md)**: Overall application component hierarchy.
 - **[parser.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/parser.md)**: How LaTeX is converted to MathJSON and parsed by CortexJS.
 - **[react-vite.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/react-vite.md)**: Web application foundation and Web Component integration.
+

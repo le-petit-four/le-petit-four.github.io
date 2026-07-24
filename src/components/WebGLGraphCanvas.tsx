@@ -1,10 +1,13 @@
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { ZoomIn, ZoomOut, Home } from 'lucide-react';
+import { ZoomIn, ZoomOut, Home, Compass, Flame, Sliders, Settings, Maximize2 } from 'lucide-react';
 import { compile } from 'mathjs';
 import type { ExpressionItem } from '../hooks/useExpressions';
+import type { VisualSettings } from '../hooks/useVisualSettings';
 import { parseExpression } from '../engine/evaluator';
 import { compileToGLSL, generateFragmentShader } from '../engine/glsl-compiler';
 import { plotExplicitY, plotExplicitX, drawTransformedGrid } from '../engine/plotters';
+
+import { formatNumber } from '../engine/numberFormatter';
 
 const VS_SOURCE = `
   attribute vec2 a_position;
@@ -20,7 +23,9 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(num >> 16) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
 }
 
-function easeInOutCubic(t: number): number {
+function calculateEasing(t: number, mode: 'cubic' | 'linear' | 'smoothstep' = 'cubic'): number {
+  if (mode === 'linear') return t;
+  if (mode === 'smoothstep') return t * t * (3 - 2 * t);
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
@@ -28,14 +33,18 @@ interface WebGLGraphCanvasProps {
   expressions: ExpressionItem[];
   className?: string;
   animatingMatrixId?: string | null;
-  animatingMatrixProgress?: number;
+  settings?: VisualSettings;
+  updateSetting?: <K extends keyof VisualSettings>(key: K, value: VisualSettings[K]) => void;
+  onOpenSettings?: (tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => void;
 }
 
 export default function WebGLGraphCanvas({
   expressions,
   className,
   animatingMatrixId = null,
-  animatingMatrixProgress = 0
+  settings,
+  updateSetting,
+  onOpenSettings,
 }: WebGLGraphCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -50,10 +59,15 @@ export default function WebGLGraphCanvas({
   const lastMousePos = useRef({ x: 0, y: 0 });
   const animRef = useRef<number | null>(null);
 
-  const updateView = () => forceRender(n => n + 1);
+  const animProgressRef = useRef<number>(0);
+  const animFrameIdRef = useRef<number | null>(null);
 
-  // Fix aspect ratio based on canvas dimensions
-  const fixAspectRatio = () => {
+  const updateView = () => forceRender((n) => n + 1);
+
+  // Fix aspect ratio based on canvas dimensions & settings
+  const fixAspectRatio = useCallback(() => {
+    if (settings?.aspectRatioMode === 'free') return;
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const w = canvas.clientWidth;
@@ -68,7 +82,7 @@ export default function WebGLGraphCanvas({
     viewMinRef.current = { x: cx - widthUnits / 2, y: cy - heightUnits / 2 };
     viewMaxRef.current = { x: cx + widthUnits / 2, y: cy + heightUnits / 2 };
     updateView();
-  };
+  }, [settings?.aspectRatioMode]);
 
   const interruptAnimation = () => {
     if (animRef.current !== null) {
@@ -77,7 +91,7 @@ export default function WebGLGraphCanvas({
     }
   };
 
-  const animateTo = (targetMin: {x: number, y: number}, targetMax: {x: number, y: number}) => {
+  const animateTo = (targetMin: { x: number; y: number }, targetMax: { x: number; y: number }) => {
     interruptAnimation();
 
     const startMin = { ...viewMinRef.current };
@@ -92,11 +106,11 @@ export default function WebGLGraphCanvas({
 
       viewMinRef.current = {
         x: startMin.x + (targetMin.x - startMin.x) * t,
-        y: startMin.y + (targetMin.y - startMin.y) * t
+        y: startMin.y + (targetMin.y - startMin.y) * t,
       };
       viewMaxRef.current = {
         x: startMax.x + (targetMax.x - startMax.x) * t,
-        y: startMax.y + (targetMax.y - startMax.y) * t
+        y: startMax.y + (targetMax.y - startMax.y) * t,
       };
 
       updateView();
@@ -114,33 +128,38 @@ export default function WebGLGraphCanvas({
     const matrixList: any[] = [];
     const explicitList: any[] = [];
 
-    expressions.forEach(e => {
+    expressions.forEach((e) => {
       if (!e.visible || e.error || !e.mathJSON) return;
       if (e.mathJSON === 'Nothing' || (Array.isArray(e.mathJSON) && (e.mathJSON.length === 0 || e.mathJSON[0] === 'Nothing'))) return;
 
-      const parsed = parseExpression(e.mathJSON);
+      const parsed = parseExpression(e.mathJSON, e.latex);
       if (parsed.error || !parsed.node) return;
 
       if (parsed.isMatrix && parsed.mathjsString) {
         try {
           const compiledEval = compile(parsed.mathjsString);
-          const rawVal = compiledEval.evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
-          const val = rawVal && rawVal.toArray ? rawVal.toArray() : rawVal;
+          const rawRes = compiledEval.evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
+          const val = rawRes && typeof rawRes.toArray === 'function' ? rawRes.toArray() : rawRes?.valueOf ? rawRes.valueOf() : rawRes;
 
           if (Array.isArray(val) && val.length === 2 && Array.isArray(val[0]) && val[0].length === 2) {
             matrixList.push({
               id: e.id,
               matrix: val,
-              color: e.color
-            });
-          } else {
-            vectorList.push({
-              id: e.id,
-              evaluate: compiledEval,
-              color: e.color
+              color: e.color,
             });
           }
-        } catch { /* ignore invalid mathjs */ }
+        } catch {
+          /* ignore invalid mathjs */
+        }
+      } else if (parsed.isVector && parsed.mathjsString) {
+        try {
+          const compiledEval = compile(parsed.mathjsString);
+          vectorList.push({
+            id: e.id,
+            evaluate: compiledEval,
+            color: e.color,
+          });
+        } catch {}
       } else if (parsed.plotType === 'explicit-y' || parsed.plotType === 'explicit-x') {
         try {
           const compiledEval = compile(parsed.evalString || parsed.mathjsString || '');
@@ -148,9 +167,9 @@ export default function WebGLGraphCanvas({
             id: e.id,
             evaluate: compiledEval,
             color: e.color,
-            type: parsed.plotType
+            type: parsed.plotType,
           });
-        } catch { }
+        } catch {}
       } else {
         try {
           const glsl = compileToGLSL(parsed.node);
@@ -170,7 +189,7 @@ export default function WebGLGraphCanvas({
 
     let gl = glRef.current;
     if (!gl) {
-      gl = canvas.getContext('webgl', { antialias: false });
+      gl = canvas.getContext('webgl', { antialias: settings?.antiAliasing ?? true });
       if (!gl) return;
       glRef.current = gl;
 
@@ -228,7 +247,7 @@ export default function WebGLGraphCanvas({
     gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
     updateView();
-  }, [glslCompiled]);
+  }, [glslCompiled, settings?.antiAliasing]);
 
   // Main Render Loop (WebGL + Canvas2D Overlay)
   const renderCanvas = useCallback(() => {
@@ -239,7 +258,8 @@ export default function WebGLGraphCanvas({
 
     if (!gl || !prog || !canvas || !overlay) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const baseDpr = window.devicePixelRatio || 1;
+    const dpr = baseDpr * (settings?.resolutionScale ?? 1.0);
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
 
@@ -253,16 +273,48 @@ export default function WebGLGraphCanvas({
     const { x: xMin, y: yMin } = viewMinRef.current;
     const { x: xMax, y: yMax } = viewMaxRef.current;
 
-    // Compute dynamic grid step size (2x denser: step=1 at default [-10, 10] scope)
+    // Compute dynamic grid step size with user density multiplier
     const rangeX = xMax - xMin;
     const magnitude = Math.pow(10, Math.floor(Math.log10(rangeX / 10)));
-    let gridStep = magnitude;
-    if (rangeX / gridStep > 40) gridStep *= 5;
-    else if (rangeX / gridStep > 20) gridStep *= 2;
+    let baseGridStep = magnitude;
+    if (rangeX / baseGridStep > 40) baseGridStep *= 5;
+    else if (rangeX / baseGridStep > 20) baseGridStep *= 2;
+
+    const density = settings?.gridDensity ?? 'normal';
+    const densityMult = density === 'dense' ? 0.5 : density === 'subdued' ? 2.0 : 1.0;
+    const gridStep = baseGridStep * densityMult;
+
+    // Determine color theme RGB values for WebGL Shader
+    const theme = settings?.theme ?? 'dark';
+    const highContrast = settings?.highContrast ?? false;
+
+    let bgRGB: [number, number, number] = [0.06, 0.07, 0.08];
+    let gridRGB: [number, number, number] = [0.30, 0.34, 0.42];
+    let axisRGB: [number, number, number] = [0.6, 0.65, 0.75];
+
+    if (theme === 'light') {
+      bgRGB = [0.97, 0.98, 0.99];
+      gridRGB = [0.70, 0.75, 0.82];
+      axisRGB = [0.2, 0.25, 0.3];
+    } else if (theme === 'oled') {
+      bgRGB = [0.0, 0.0, 0.0];
+      gridRGB = [0.26, 0.28, 0.34];
+      axisRGB = [0.7, 0.7, 0.75];
+    }
+
+    if (highContrast) {
+      gridRGB = theme === 'light' ? [0.5, 0.55, 0.6] : [0.50, 0.55, 0.65];
+      axisRGB = theme === 'light' ? [0.0, 0.0, 0.0] : [1.0, 1.0, 1.0];
+    }
+
+    const gridOpacity = (settings?.gridOpacity ?? 0.85) * (highContrast ? 1.2 : 1.0);
+    const gridMode = settings?.gridMode ?? 'both';
+    const showMajor = gridMode === 'both' || gridMode === 'major' ? 1.0 : 0.0;
+    const showMinor = gridMode === 'both' || gridMode === 'minor' ? 1.0 : 0.0;
 
     // --- WebGL Render (Curves, Dynamic Grid, Axes) ---
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(1.0, 1.0, 1.0, 1.0);
+    gl.clearColor(bgRGB[0], bgRGB[1], bgRGB[2], 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(prog);
 
@@ -271,12 +323,25 @@ export default function WebGLGraphCanvas({
     const uMax = gl.getUniformLocation(prog, 'u_viewMax');
     const uGridStep = gl.getUniformLocation(prog, 'u_gridStep');
     const uDpr = gl.getUniformLocation(prog, 'u_dpr');
+    const uBgColor = gl.getUniformLocation(prog, 'u_bgColor');
+    const uGridColor = gl.getUniformLocation(prog, 'u_gridColor');
+    const uAxisColor = gl.getUniformLocation(prog, 'u_axisColor');
+    const uGridOpacity = gl.getUniformLocation(prog, 'u_gridOpacity');
+    const uShowMajor = gl.getUniformLocation(prog, 'u_showMajor');
+    const uShowMinor = gl.getUniformLocation(prog, 'u_showMinor');
 
     gl.uniform2f(uRes, canvas.width, canvas.height);
     gl.uniform2f(uMin, xMin, yMin);
     gl.uniform2f(uMax, xMax, yMax);
     if (uGridStep) gl.uniform1f(uGridStep, gridStep);
     if (uDpr) gl.uniform1f(uDpr, dpr);
+    if (uBgColor) gl.uniform3f(uBgColor, bgRGB[0], bgRGB[1], bgRGB[2]);
+    if (uGridColor) gl.uniform3f(uGridColor, gridRGB[0], gridRGB[1], gridRGB[2]);
+    if (uAxisColor) gl.uniform3f(uAxisColor, axisRGB[0], axisRGB[1], axisRGB[2]);
+    if (uGridOpacity) gl.uniform1f(uGridOpacity, gridOpacity);
+    if (uShowMajor) gl.uniform1f(uShowMajor, showMajor);
+    if (uShowMinor) gl.uniform1f(uShowMinor, showMinor);
+
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
     // --- Canvas2D Render (Matrix transformations, Vector Fields and Explicit Functions) ---
@@ -294,16 +359,22 @@ export default function WebGLGraphCanvas({
 
     // Render Matrix Transformed Grids
     if (cpuMatrices && cpuMatrices.length > 0) {
+      const gridOpts = {
+        gridOpacity: settings?.matrixGridOpacity ?? 0.5,
+        subdivisions: settings?.matrixGridSubdivisions ?? 'normal',
+        showBasisVectors: settings?.matrixShowBasisVectors ?? false,
+      };
+
       for (const mItem of cpuMatrices) {
         let displayMatrix = mItem.matrix;
         if (mItem.id === animatingMatrixId) {
-          const t = easeInOutCubic(animatingMatrixProgress);
+          const t = calculateEasing(animProgressRef.current, settings?.matrixEasing);
           displayMatrix = [
             [1 + (mItem.matrix[0][0] - 1) * t, (mItem.matrix[0][1] - 0) * t],
-            [(mItem.matrix[1][0] - 0) * t, 1 + (mItem.matrix[1][1] - 1) * t]
+            [(mItem.matrix[1][0] - 0) * t, 1 + (mItem.matrix[1][1] - 1) * t],
           ];
         }
-        drawTransformedGrid(ctx, displayMatrix, scaleX, scaleY, originX, originY, xMin, xMax, yMin, yMax, mItem.color);
+        drawTransformedGrid(ctx, displayMatrix, scaleX, scaleY, originX, originY, xMin, xMax, yMin, yMax, mItem.color, gridStep, gridOpts);
       }
     }
 
@@ -317,40 +388,107 @@ export default function WebGLGraphCanvas({
         ctx.beginPath();
 
         if (expr.type === 'explicit-y') {
-           plotExplicitY(ctx, expr.evaluate, overlay.width, overlay.height, xMin, xMax, mathToPxY);
+          plotExplicitY(ctx, expr.evaluate, overlay.width, overlay.height, xMin, xMax, mathToPxY);
         } else if (expr.type === 'explicit-x') {
-           plotExplicitX(ctx, expr.evaluate, overlay.width, overlay.height, yMin, yMax, scaleX, originX);
+          plotExplicitX(ctx, expr.evaluate, overlay.width, overlay.height, yMin, yMax, scaleX, originX);
         }
         ctx.stroke();
       }
     }
 
-    // Render Vectors / Vector Fields
+    // Render Vectors / Vector Fields with Dynamic Zoom Step & User Settings
     if (cpuVectors && cpuVectors.length > 0) {
-      const startX = Math.ceil(xMin);
-      const endX = Math.floor(xMax);
-      const startY = Math.ceil(yMin);
-      const endY = Math.floor(yMax);
+      const vectorStepMult = settings?.vectorGridStep ?? 1.0;
+      const vStep = Math.max(0.0001, baseGridStep * vectorStepMult);
+      const vLenScale = settings?.vectorLengthScale ?? 0.2;
+      const vNormalize = settings?.vectorNormalize ?? false;
+      const vLenMode = settings?.vectorLengthMode ?? 'grid-relative';
+      const colorMode = settings?.vectorColorMode ?? 'monochrome';
+
+      const pad = 1;
+      const startX = (Math.ceil(xMin / vStep) - pad) * vStep;
+      const endX = (Math.floor(xMax / vStep) + pad) * vStep;
+      const startY = (Math.ceil(yMin / vStep) - pad) * vStep;
+      const endY = (Math.floor(yMax / vStep) + pad) * vStep;
 
       for (const vec of cpuVectors) {
-        ctx.strokeStyle = vec.color;
-        ctx.fillStyle = vec.color;
-        ctx.lineWidth = 1.5 * dpr;
+        ctx.lineWidth = 2.2 * dpr;
 
-        for (let x = startX; x <= endX; x++) {
-          for (let y = startY; y <= endY; y++) {
+        // In magnitude heatmap mode, find max magnitude in visible region for dynamic gradient mapping
+        let maxVisibleMag = 0.0001;
+        if (colorMode === 'magnitude') {
+          for (let x = startX; x <= endX; x += vStep) {
+            for (let y = startY; y <= endY; y += vStep) {
+              try {
+                const res = vec.evaluate.evaluate({ x, y });
+                const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
+                const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
+                if (Array.isArray(val) && val.length >= 2) {
+                  const vx = Array.isArray(val[0]) ? val[0][0] : val[0];
+                  const vy = Array.isArray(val[1]) ? val[1][0] : val[1];
+                  if (typeof vx === 'number' && typeof vy === 'number' && !isNaN(vx) && !isNaN(vy)) {
+                    const m = Math.hypot(vx, vy);
+                    if (m > maxVisibleMag) maxVisibleMag = m;
+                  }
+                }
+              } catch {}
+            }
+          }
+        }
+
+        const headLen = 9 * dpr;
+
+        for (let x = startX; x <= endX; x += vStep) {
+          for (let y = startY; y <= endY; y += vStep) {
             try {
               const res = vec.evaluate.evaluate({ x, y });
-              const val = res?.valueOf();
+              const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
+              const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
+
               if (Array.isArray(val) && val.length >= 2) {
-                const vx = Array.isArray(val[0]) ? val[0][0] : val[0];
-                const vy = Array.isArray(val[1]) ? val[1][0] : val[1];
-                if (typeof vx !== 'number' || typeof vy !== 'number') continue;
+                let vx = Array.isArray(val[0]) ? val[0][0] : val[0];
+                let vy = Array.isArray(val[1]) ? val[1][0] : val[1];
+                if (typeof vx !== 'number' || typeof vy !== 'number' || isNaN(vx) || isNaN(vy)) continue;
+
+                const mag = Math.hypot(vx, vy);
+
+                if (vNormalize) {
+                  if (mag > 1e-6) {
+                    vx = (vx / mag) * 0.8 * vStep;
+                    vy = (vy / mag) * 0.8 * vStep;
+                  }
+                } else if (vLenMode === 'grid-relative') {
+                  vx *= vLenScale * vStep;
+                  vy *= vLenScale * vStep;
+                } else {
+                  vx *= vLenScale;
+                  vy *= vLenScale;
+                }
 
                 const px1 = mathToPxX(x);
                 const py1 = mathToPxY(y);
                 const px2 = mathToPxX(x + vx);
                 const py2 = mathToPxY(y + vy);
+
+                const minPxX = Math.min(px1, px2) - headLen;
+                const maxPxX = Math.max(px1, px2) + headLen;
+                const minPxY = Math.min(py1, py2) - headLen;
+                const maxPxY = Math.max(py1, py2) + headLen;
+
+                // Screen bounding-box intersection check
+                if (maxPxX < 0 || minPxX > overlay.width || maxPxY < 0 || minPxY > overlay.height) {
+                  continue;
+                }
+
+                let arrowColor = vec.color;
+                if (colorMode === 'magnitude') {
+                  const normRatio = Math.min(1.0, Math.max(0.0, mag / maxVisibleMag));
+                  const hue = (1.0 - normRatio) * 240; // 240=Blue (slow/min), 120=Green, 0=Red (fast/max)
+                  arrowColor = `hsl(${hue.toFixed(1)}, 90%, 55%)`;
+                }
+
+                ctx.strokeStyle = arrowColor;
+                ctx.fillStyle = arrowColor;
 
                 ctx.beginPath();
                 ctx.moveTo(px1, py1);
@@ -358,19 +496,58 @@ export default function WebGLGraphCanvas({
                 ctx.stroke();
 
                 const angle = Math.atan2(py2 - py1, px2 - px1);
-                const headLen = 6 * dpr;
                 ctx.beginPath();
                 ctx.moveTo(px2, py2);
-                ctx.lineTo(px2 - headLen * Math.cos(angle - Math.PI / 6), py2 - headLen * Math.sin(angle - Math.PI / 6));
-                ctx.lineTo(px2 - headLen * Math.cos(angle + Math.PI / 6), py2 - headLen * Math.sin(angle + Math.PI / 6));
+                ctx.lineTo(px2 - headLen * Math.cos(angle - Math.PI / 5), py2 - headLen * Math.sin(angle - Math.PI / 5));
+                ctx.lineTo(px2 - headLen * Math.cos(angle + Math.PI / 5), py2 - headLen * Math.sin(angle + Math.PI / 5));
+                ctx.closePath();
                 ctx.fill();
               }
-            } catch { /* ignore math err */ }
+            } catch {
+              /* ignore math err */
+            }
           }
         }
       }
     }
-  }, [cpuVectors, cpuMatrices, cpuExplicit, animatingMatrixId, animatingMatrixProgress]);
+  }, [cpuVectors, cpuMatrices, cpuExplicit, animatingMatrixId, settings]);
+
+  // Internal matrix animation loop
+  useEffect(() => {
+    if (!animatingMatrixId) {
+      animProgressRef.current = 0;
+      if (animFrameIdRef.current !== null) {
+        cancelAnimationFrame(animFrameIdRef.current);
+        animFrameIdRef.current = null;
+      }
+      renderCanvas();
+      return;
+    }
+
+    const duration = settings?.matrixAnimationDuration ?? 1500;
+    const startTime = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      animProgressRef.current = progress;
+      renderCanvas();
+
+      if (progress < 1) {
+        animFrameIdRef.current = requestAnimationFrame(tick);
+      } else {
+        animFrameIdRef.current = null;
+      }
+    };
+
+    animFrameIdRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (animFrameIdRef.current !== null) {
+        cancelAnimationFrame(animFrameIdRef.current);
+        animFrameIdRef.current = null;
+      }
+    };
+  }, [animatingMatrixId, settings?.matrixAnimationDuration, renderCanvas]);
 
   // Hook into render loop when bounds or animations change
   useEffect(() => renderCanvas());
@@ -386,7 +563,7 @@ export default function WebGLGraphCanvas({
     });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [renderCanvas]);
+  }, [renderCanvas, fixAspectRatio]);
 
   // Interactive Handlers
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -470,30 +647,56 @@ export default function WebGLGraphCanvas({
     animateTo({ x: -10, y: -10 * aspect }, { x: 10, y: 10 * aspect });
   };
 
-  // Generate HTML axis labels directly during render to prevent stale refs
+  // Generate HTML axis labels directly during render
   const renderLabels = () => {
+    const labelMode = settings?.labelDensity ?? 'default';
+    if (labelMode === 'none') return [];
+
     const arr = [];
     const { x: xMin, y: yMin } = viewMinRef.current;
     const { x: xMax, y: yMax } = viewMaxRef.current;
     const rangeX = xMax - xMin;
 
-    // 2x denser label density (unit step=1 at default [-10, 10] scope)
     const magnitude = Math.pow(10, Math.floor(Math.log10(rangeX / 10)));
     let step = magnitude;
     if (rangeX / step > 40) step *= 5;
     else if (rangeX / step > 20) step *= 2;
 
+    if (labelMode === 'sparse') {
+      step *= 2;
+    }
+
     const startX = Math.ceil(xMin / step) * step;
     const endX = Math.floor(xMax / step) * step;
 
+    const isLight = settings?.theme === 'light';
+    const labelColor = isLight ? '#0f172a' : '#f8fafc';
+    const shadowColor = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.9)';
+
+    const formatOptions = {
+      enableScientificNotation: settings?.enableScientificNotation ?? true,
+      scientificNotationThreshold: settings?.scientificNotationThreshold ?? 1000,
+    };
+
     if (yMin <= 0 && yMax >= 0) {
-      const yPos = (yMax) / (yMax - yMin) * 100;
+      const yPos = (yMax / (yMax - yMin)) * 100;
       for (let x = startX; x <= endX; x += step) {
         if (Math.abs(x) < 1e-9 || x > xMax || x < xMin) continue;
-        const xPos = (x - xMin) / (xMax - xMin) * 100;
-        const formattedX = Number(x.toFixed(4)).toString();
+        const xPos = ((x - xMin) / (xMax - xMin)) * 100;
+        const formattedX = formatNumber(x, formatOptions);
         arr.push(
-          <div key={`x-${x}`} className="absolute -translate-x-1/2 mt-1 pointer-events-none select-none" style={{ left: `${xPos}%`, top: `${yPos}%`, textShadow: '0 0 3px white, 0 0 4px white', color: '#1a1a1a', fontSize: '12px', fontWeight: 600 }}>
+          <div
+            key={`x-${x}`}
+            className="absolute -translate-x-1/2 mt-1 pointer-events-none select-none transition-colors"
+            style={{
+              left: `${xPos}%`,
+              top: `${yPos}%`,
+              textShadow: `0 0 4px ${shadowColor}`,
+              color: labelColor,
+              fontSize: '12px',
+              fontWeight: 600,
+            }}
+          >
             {formattedX}
           </div>
         );
@@ -504,21 +707,43 @@ export default function WebGLGraphCanvas({
     const endY = Math.floor(yMax / step) * step;
 
     if (xMin <= 0 && xMax >= 0) {
-      const xPos = (0 - xMin) / (xMax - xMin) * 100;
+      const xPos = ((0 - xMin) / (xMax - xMin)) * 100;
       for (let y = startY; y <= endY; y += step) {
         if (Math.abs(y) < 1e-9 || y > yMax || y < yMin) continue;
-        const yPos = (yMax - y) / (yMax - yMin) * 100;
-        const formattedY = Number(y.toFixed(4)).toString();
+        const yPos = ((yMax - y) / (yMax - yMin)) * 100;
+        const formattedY = formatNumber(y, formatOptions);
         arr.push(
-          <div key={`y-${y}`} className="absolute -translate-y-1/2 ml-1 pointer-events-none select-none" style={{ left: `${xPos}%`, top: `${yPos}%`, textShadow: '0 0 3px white, 0 0 4px white', color: '#1a1a1a', fontSize: '12px', fontWeight: 600 }}>
+          <div
+            key={`y-${y}`}
+            className="absolute -translate-y-1/2 ml-1 pointer-events-none select-none transition-colors"
+            style={{
+              left: `${xPos}%`,
+              top: `${yPos}%`,
+              textShadow: `0 0 4px ${shadowColor}`,
+              color: labelColor,
+              fontSize: '12px',
+              fontWeight: 600,
+            }}
+          >
             {formattedY}
           </div>
         );
       }
 
-      const originYPos = (yMax) / (yMax - yMin) * 100;
+      const originYPos = (yMax / (yMax - yMin)) * 100;
       arr.push(
-        <div key="origin" className="absolute ml-1 mt-1 pointer-events-none select-none" style={{ left: `${xPos}%`, top: `${originYPos}%`, textShadow: '0 0 3px white, 0 0 4px white', color: '#1a1a1a', fontSize: '12px', fontWeight: 600 }}>
+        <div
+          key="origin"
+          className="absolute ml-1 mt-1 pointer-events-none select-none transition-colors"
+          style={{
+            left: `${xPos}%`,
+            top: `${originYPos}%`,
+            textShadow: `0 0 4px ${shadowColor}`,
+            color: labelColor,
+            fontSize: '12px',
+            fontWeight: 600,
+          }}
+        >
           0
         </div>
       );
@@ -526,9 +751,10 @@ export default function WebGLGraphCanvas({
     return arr;
   };
 
-  // Force renderLabels evaluation on render counter change
   const labels = renderLabels();
   void renderCount;
+
+  const hasActiveVectorField = expressions.some((e) => e.visible && e.isVector);
 
   return (
     <div className={`relative overflow-hidden ${className || ''}`}>
@@ -544,10 +770,113 @@ export default function WebGLGraphCanvas({
         style={{ touchAction: 'none' }}
       />
       <div className="absolute inset-0 pointer-events-none">{labels}</div>
+
+      {/* Floating Canvas Quick Controls Bar (Vector Field active) */}
+      {hasActiveVectorField && settings && updateSetting && (
+        <div className="absolute bottom-4 left-4 z-10 pointer-events-auto flex items-center gap-2 bg-surface/85 backdrop-blur-md border border-border px-3 py-1.5 rounded-xl shadow-lg text-xs animate-in fade-in slide-in-from-bottom-2">
+          <div className="flex items-center gap-1.5 font-semibold text-text-primary pr-2 border-r border-border/60">
+            <Compass size={14} className="text-primary" />
+            <span className="hidden sm:inline">Vector Field</span>
+          </div>
+
+          {/* Heatmap Toggle Button */}
+          <button
+            onClick={() =>
+              updateSetting('vectorColorMode', settings.vectorColorMode === 'magnitude' ? 'monochrome' : 'magnitude')
+            }
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
+              settings.vectorColorMode === 'magnitude'
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs'
+                : 'bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent'
+            }`}
+            title="Toggle Vector Magnitude Heatmap"
+          >
+            <Flame
+              size={13}
+              className={settings.vectorColorMode === 'magnitude' ? 'text-amber-400 animate-pulse' : 'text-text-secondary'}
+            />
+            <span>Heatmap: {settings.vectorColorMode === 'magnitude' ? 'ON' : 'OFF'}</span>
+          </button>
+
+          {/* Normalization Toggle Button */}
+          <button
+            onClick={() => updateSetting('vectorNormalize', !settings.vectorNormalize)}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
+              settings.vectorNormalize
+                ? 'bg-primary/20 text-primary border border-primary/40 shadow-xs'
+                : 'bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent'
+            }`}
+            title="Toggle Vector Length Normalization (Uniform Arrow Lengths)"
+          >
+            <Maximize2
+              size={13}
+              className={settings.vectorNormalize ? 'text-primary' : 'text-text-secondary'}
+            />
+            <span>Normalize: {settings.vectorNormalize ? 'ON' : 'OFF'}</span>
+          </button>
+
+          {/* Scale Cycle Button */}
+          <button
+            onClick={() => {
+              const scales = [0.1, 0.2, 0.5, 1.0, 1.5];
+              const curr = settings.vectorLengthScale;
+              let currIdx = scales.findIndex((s) => Math.abs(s - curr) < 0.05);
+              if (currIdx === -1) {
+                let minDiff = Infinity;
+                scales.forEach((s, idx) => {
+                  const diff = Math.abs(s - curr);
+                  if (diff < minDiff) {
+                    minDiff = diff;
+                    currIdx = idx;
+                  }
+                });
+              }
+              const nextIdx = (currIdx + 1) % scales.length;
+              updateSetting('vectorLengthScale', scales[nextIdx]);
+            }}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent transition-all"
+            title="Cycle Vector Length Scale (0.1x -> 0.2x -> 0.5x -> 1.0x -> 1.5x)"
+          >
+            <Sliders size={13} />
+            <span>Scale: {settings.vectorLengthScale.toFixed(2)}x</span>
+          </button>
+
+          {/* Settings Drawer Deep Link */}
+          {onOpenSettings && (
+            <button
+              onClick={() => onOpenSettings('vectors')}
+              className="p-1 text-text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-colors ml-0.5"
+              title="Open All Vector Preferences"
+            >
+              <Settings size={15} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Navigation Zoom Controls */}
       <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-10 pointer-events-auto">
-        <button onClick={handleZoomIn} className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm" title="Zoom In"><ZoomIn size={20} /></button>
-        <button onClick={handleHome} className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm" title="Home Scope"><Home size={20} /></button>
-        <button onClick={handleZoomOut} className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm" title="Zoom Out"><ZoomOut size={20} /></button>
+        <button
+          onClick={handleZoomIn}
+          className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
+          title="Zoom In"
+        >
+          <ZoomIn size={20} />
+        </button>
+        <button
+          onClick={handleHome}
+          className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
+          title="Home Scope"
+        >
+          <Home size={20} />
+        </button>
+        <button
+          onClick={handleZoomOut}
+          className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
+          title="Zoom Out"
+        >
+          <ZoomOut size={20} />
+        </button>
       </div>
     </div>
   );

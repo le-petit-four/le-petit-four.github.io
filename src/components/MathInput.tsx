@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import 'mathlive';
 import type { MathfieldElement } from 'mathlive';
+import { hasUnbalancedLatexBrackets } from '../engine/evaluator';
+import { materializeGhostFences } from '../engine/latexUtils';
 
 interface MathInputProps {
   value: string;
@@ -36,7 +38,8 @@ function normalizeLatexPlaceholders(latex: string): string {
 }
 
 /**
- * Injects CSS fallbacks into MathLive shadowRoot for empty subscript/superscript bounds.
+ * Injects CSS fallbacks into MathLive shadowRoot for empty subscript/superscript bounds
+ * and forces ALL brackets/fences to render in solid, 100% opacity text color.
  */
 function injectShadowBoundsStyles(mf: MathfieldElement) {
   if (mf && mf.shadowRoot && !mf.shadowRoot.querySelector('style[data-empty-bounds-style]')) {
@@ -56,10 +59,48 @@ function injectShadowBoundsStyles(mf: MathfieldElement) {
         vertical-align: middle !important;
         box-sizing: border-box !important;
       }
+      .ML__menu-toggle,
+      .ML__menu-toggle-button,
+      button[aria-label*="menu" i],
+      button[title*="menu" i] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      /* Force ALL brackets, delimiters, and smart fences to match regular text color with 100% opacity */
+      .ML__fence,
+      .ML__smart-fence,
+      .ML__open,
+      .ML__close,
+      .ML__delim,
+      .ML__left,
+      .ML__right,
+      [data-atom-type="fence"],
+      [data-atom-type="leftright"] {
+        color: inherit !important;
+        opacity: 1 !important;
+        filter: none !important;
+      }
+
+      .ML__smart-fence {
+        --smart-fence-color: inherit !important;
+        color: inherit !important;
+        opacity: 1 !important;
+      }
+
+      svg.ML__delim-svg path {
+        fill: currentColor !important;
+        stroke: currentColor !important;
+        opacity: 1 !important;
+      }
     `;
     mf.shadowRoot.appendChild(style);
   }
 }
+
+
 
 export default function MathInput({ value, onChange, onEnter, autoFocus }: MathInputProps) {
   const mfRef = useRef<MathfieldElement>(null);
@@ -102,14 +143,178 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
       'prod': '\\prod^{\\placeholder{}}_{\\placeholder{}}',
       'lim': '\\operatorname{lim}',
       'log': '\\extoperator{log}',
-      'ln': '\\operatorname{ln}'
+      'ln': '\\extoperator{ln}'
     };
 
     mf.smartFence = true;
     mf.smartMode = true;
+    (mf as any).menuToggle = 'hidden';
 
     injectShadowBoundsStyles(mf);
     const styleTimer = window.setTimeout(() => injectShadowBoundsStyles(mf), 100);
+
+    // Custom virtual keyboard layouts (Linear Algebra & Calculus)
+    if (typeof window !== 'undefined' && (window as any).mathVirtualKeyboard) {
+      const kv = (window as any).mathVirtualKeyboard;
+      try {
+        kv.layouts = [
+          'numeric',
+          'symbols',
+          {
+            id: 'linear-algebra',
+            label: 'Lin Alg',
+            tooltip: 'Linear Algebra & Matrices',
+            rows: [
+              [
+                {
+                  latex: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}',
+                  insert: '\\begin{pmatrix} 0 & -1 \\\\ 1 & 0 \\end{pmatrix}',
+                  tooltip: '2×2 Transformation Matrix',
+                  aside: '2×2 Matrix',
+                  width: 1.5,
+                  class: 'matrix-keycap small'
+                },
+                {
+                  latex: '\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}',
+                  insert: '\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}',
+                  tooltip: '2×2 Identity Matrix',
+                  aside: 'Identity',
+                  width: 1.5,
+                  class: 'matrix-keycap small'
+                },
+                {
+                  latex: '\\begin{pmatrix} v_x \\\\ v_y \\end{pmatrix}',
+                  insert: '\\begin{pmatrix} -y \\\\ x \\end{pmatrix}',
+                  tooltip: '2D Vector Field',
+                  aside: 'Vector Field',
+                  width: 1.5,
+                  class: 'matrix-keycap small'
+                },
+                {
+                  latex: '\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}',
+                  insert: '\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}',
+                  tooltip: 'Matrix Determinant',
+                  aside: 'Determinant',
+                  width: 1.5,
+                  class: 'matrix-keycap small'
+                },
+              ],
+              [
+                {
+                  latex: '\\begin{pmatrix} a & b & c \\\\ d & e & f \\\\ g & h & i \\end{pmatrix}',
+                  insert: '\\begin{pmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{pmatrix}',
+                  tooltip: '3×3 Matrix',
+                  aside: '3×3 Matrix',
+                  width: 2.0,
+                  class: 'matrix-keycap small'
+                },
+                {
+                  latex: '\\begin{pmatrix} x \\\\ y \\\\ z \\end{pmatrix}',
+                  insert: '\\begin{pmatrix} x \\\\ y \\\\ z \\end{pmatrix}',
+                  tooltip: '3D Vector',
+                  aside: '3D Vector',
+                  width: 1.75,
+                  class: 'matrix-keycap small'
+                },
+                {
+                  latex: '\\vec{a} \\cdot \\vec{b}',
+                  insert: '\\cdot',
+                  tooltip: 'Dot Product (·)',
+                  aside: 'Dot Product',
+                  width: 1.5,
+                  class: 'small'
+                },
+                {
+                  latex: '\\vec{a} \\times \\vec{b}',
+                  insert: '\\times',
+                  tooltip: 'Cross Product (×)',
+                  aside: 'Cross Product',
+                  width: 1.5,
+                  class: 'small'
+                },
+              ]
+            ]
+          },
+          {
+            id: 'calculus',
+            label: 'Calculus',
+            tooltip: 'Calculus & Analysis',
+            rows: [
+              [
+                {
+                  latex: '\\int_{a}^{b}',
+                  insert: '\\int_{#?}^{#?} #? \\, d#?',
+                  tooltip: 'Definite Integral (with limits)',
+                  aside: 'Definite Integral',
+                  width: 1.5,
+                  class: 'small'
+                },
+                {
+                  latex: '\\int',
+                  insert: '\\int #? \\, d#?',
+                  tooltip: 'Indefinite Integral',
+                  aside: 'Indefinite Integral',
+                  width: 1.5,
+                  class: 'small'
+                },
+                {
+                  latex: '\\frac{d}{dx}',
+                  insert: '\\frac{d}{d#?} #?',
+                  tooltip: 'Derivative (d/dx)',
+                  aside: 'Derivative',
+                  width: 1.5,
+                  class: 'small'
+                },
+                {
+                  latex: '\\frac{\\partial}{\\partial x}',
+                  insert: '\\frac{\\partial}{\\partial #?} #?',
+                  tooltip: 'Partial Derivative (∂/∂x)',
+                  aside: 'Partial Derivative',
+                  width: 1.5,
+                  class: 'small'
+                },
+              ],
+              [
+                {
+                  latex: '\\lim_{x \\to x_0}',
+                  insert: '\\lim_{#? \\to #?} #?',
+                  tooltip: 'Limit (lim x→x₀)',
+                  aside: 'Limit',
+                  width: 1.5,
+                  class: 'small'
+                },
+                {
+                  latex: '\\sum_{i=1}^{n}',
+                  insert: '\\sum_{#?=#?}^{#?} #?',
+                  tooltip: 'Summation Series (∑)',
+                  aside: 'Summation',
+                  width: 1.5,
+                  class: 'small'
+                },
+                {
+                  latex: '\\prod_{i=1}^{n}',
+                  insert: '\\prod_{#?=#?}^{#?} #?',
+                  tooltip: 'Product Series (∏)',
+                  aside: 'Product',
+                  width: 1.5,
+                  class: 'small'
+                },
+                {
+                  latex: '\\infty',
+                  insert: '\\infty',
+                  tooltip: 'Infinity (∞)',
+                  aside: 'Infinity',
+                  width: 1.5,
+                  class: 'small'
+                },
+              ]
+            ]
+          },
+          'alphabetic',
+          'greek'
+        ];
+      } catch {}
+    }
 
     if (typeof window !== 'undefined' && (window as any).MathfieldElement && !(window as any).MathfieldElement.computeEngine) {
       import('@cortex-js/compute-engine').then(({ ComputeEngine }) => {
@@ -131,6 +336,17 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
 
     let debounceTimer: number | null = null;
 
+    const materializeCurrentValue = () => {
+      const latex = mf.value;
+      const materialized = materializeGhostFences(latex);
+      if (materialized !== latex) {
+        mf.value = materialized;
+        const latexExpanded = mf.getValue('latex-expanded') || materialized;
+        const mathJSON = parseLatexToMathJSON(latexExpanded);
+        onChange(materialized, mathJSON);
+      }
+    };
+
     const handleInput = () => {
       let latex = mf.value;
       const normalized = normalizeLatexPlaceholders(latex);
@@ -151,7 +367,8 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
       }
 
       debounceTimer = window.setTimeout(() => {
-        const mathJSON = parseLatexToMathJSON(latexExpanded);
+        const isUnbalanced = hasUnbalancedLatexBrackets(latex);
+        const mathJSON = isUnbalanced ? null : parseLatexToMathJSON(latexExpanded);
         onChange(latex, mathJSON);
       }, 300);
     };
@@ -159,6 +376,7 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
     const handleKeydown = (ev: Event) => {
       const e = ev as KeyboardEvent;
       if (e.key === 'Enter') {
+        materializeCurrentValue();
         if (onEnter) onEnter();
       } else if (e.key === 'Backspace') {
         if (mf && mf.shadowRoot) {
@@ -232,8 +450,14 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
       }
     };
 
+    const handleBlur = () => {
+      materializeCurrentValue();
+    };
+
     mf.addEventListener('input', handleInput);
     mf.addEventListener('keydown', handleKeydown);
+    mf.addEventListener('blur', handleBlur);
+    mf.addEventListener('focusout', handleBlur);
 
     return () => {
       if (debounceTimer !== null) {
@@ -241,6 +465,8 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
       }
       mf.removeEventListener('input', handleInput);
       mf.removeEventListener('keydown', handleKeydown);
+      mf.removeEventListener('blur', handleBlur);
+      mf.removeEventListener('focusout', handleBlur);
     };
   }, [onChange, onEnter, autoFocus]);
 

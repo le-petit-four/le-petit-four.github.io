@@ -65,7 +65,63 @@ export function drawVectorField(ctx: CanvasRenderingContext2D, compiled: any, sc
   }
 }
 
-export function drawTransformedGrid(ctx: CanvasRenderingContext2D, matrix: number[][], scaleX: number, scaleY: number, originX: number, originY: number, minX: number, maxX: number, minY: number, maxY: number, color: string) {
+function drawBasisVector(
+  ctx: CanvasRenderingContext2D,
+  vx: number,
+  vy: number,
+  scaleX: number,
+  scaleY: number,
+  originX: number,
+  originY: number,
+  color: string,
+  label: string
+) {
+  const endX = originX + vx * scaleX;
+  const endY = originY - vy * scaleY;
+
+  ctx.globalAlpha = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(endX, endY);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  // Arrow head
+  const angle = Math.atan2(-(endY - originY), endX - originX);
+  const headlen = 10;
+  ctx.beginPath();
+  ctx.moveTo(endX, endY);
+  ctx.lineTo(endX - headlen * Math.cos(angle - Math.PI / 6), endY + headlen * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(endX - headlen * Math.cos(angle + Math.PI / 6), endY + headlen * Math.sin(angle + Math.PI / 6));
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  // Label
+  ctx.fillStyle = color;
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText(label, endX + 8, endY - 8);
+}
+
+export function drawTransformedGrid(
+  ctx: CanvasRenderingContext2D,
+  matrix: number[][],
+  scaleX: number,
+  scaleY: number,
+  originX: number,
+  originY: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  color: string,
+  gridStep: number = 1,
+  options?: {
+    gridOpacity?: number;
+    subdivisions?: 'normal' | 'dense' | 'sparse';
+    showBasisVectors?: boolean;
+  }
+) {
   const m11 = matrix[0][0];
   const m12 = matrix[0][1];
   const m21 = matrix[1][0];
@@ -73,7 +129,10 @@ export function drawTransformedGrid(ctx: CanvasRenderingContext2D, matrix: numbe
 
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.5;
-  ctx.globalAlpha = 0.5;
+  ctx.globalAlpha = options?.gridOpacity ?? 0.5;
+
+  const subMult = options?.subdivisions === 'dense' ? 0.5 : options?.subdivisions === 'sparse' ? 2.0 : 1.0;
+  const step = Math.max(0.1, (gridStep > 0 ? gridStep : 1) * subMult);
 
   const transformPoint = (x: number, y: number) => {
     const nx = m11 * x + m12 * y;
@@ -84,12 +143,14 @@ export function drawTransformedGrid(ctx: CanvasRenderingContext2D, matrix: numbe
     };
   };
 
-  // Draw grid lines
-  const step = 1;
-  const extent = Math.max(Math.abs(minX), Math.abs(maxX), Math.abs(minY), Math.abs(maxY)) * 2;
+  // Draw grid lines matching viewport gridStep scale
+  const maxVal = Math.max(Math.abs(minX), Math.abs(maxX), Math.abs(minY), Math.abs(maxY)) * 2;
+  const extent = Math.ceil(maxVal / step) * step;
+  const count = Math.round(extent / step);
 
   // Transformed vertical lines (x = c)
-  for (let x = -extent; x <= extent; x += step) {
+  for (let i = -count; i <= count; i++) {
+    const x = i * step;
     const p1 = transformPoint(x, -extent);
     const p2 = transformPoint(x, extent);
     ctx.beginPath();
@@ -99,7 +160,8 @@ export function drawTransformedGrid(ctx: CanvasRenderingContext2D, matrix: numbe
   }
 
   // Transformed horizontal lines (y = c)
-  for (let y = -extent; y <= extent; y += step) {
+  for (let i = -count; i <= count; i++) {
+    const y = i * step;
     const p1 = transformPoint(-extent, y);
     const p2 = transformPoint(extent, y);
     ctx.beginPath();
@@ -109,7 +171,7 @@ export function drawTransformedGrid(ctx: CanvasRenderingContext2D, matrix: numbe
   }
 
   // Highlight transformed axes
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = Math.min(1.0, (options?.gridOpacity ?? 0.5) * 1.6);
   ctx.lineWidth = 2.5;
 
   // Transformed X axis
@@ -121,6 +183,12 @@ export function drawTransformedGrid(ctx: CanvasRenderingContext2D, matrix: numbe
   p1 = transformPoint(0, -extent);
   p2 = transformPoint(0, extent);
   ctx.beginPath(); ctx.moveTo(p1.cx, p1.cy); ctx.lineTo(p2.cx, p2.cy); ctx.stroke();
+
+  // Draw Basis Vectors i-hat (transformed (1,0)) and j-hat (transformed (0,1))
+  if (options?.showBasisVectors) {
+    drawBasisVector(ctx, m11, m21, scaleX, scaleY, originX, originY, '#10b981', 'î'); // Green i-hat
+    drawBasisVector(ctx, m12, m22, scaleX, scaleY, originX, originY, '#8b5cf6', 'ĵ'); // Purple j-hat
+  }
 }
 
 export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, width: number, height: number, minX: number, maxX: number, mapY: (y: number) => number) {

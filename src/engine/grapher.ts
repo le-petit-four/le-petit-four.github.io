@@ -129,7 +129,13 @@ export function drawGraph(
               [(testVal[1][0] - 0) * t, 1 + (testVal[1][1] - 1) * t]
             ];
           }
-          drawTransformedGrid(ctx, displayMatrix, scaleX, scaleY, originX, originY, minX, maxX, minY, maxY, expr.color);
+          const rangeX = maxX - minX;
+          const magnitude = Math.pow(10, Math.floor(Math.log10(rangeX / 10)));
+          let gridStep = magnitude;
+          if (rangeX / gridStep > 40) gridStep *= 5;
+          else if (rangeX / gridStep > 20) gridStep *= 2;
+
+          drawTransformedGrid(ctx, displayMatrix, scaleX, scaleY, originX, originY, minX, maxX, minY, maxY, expr.color, gridStep);
           continue;
         }
       }
