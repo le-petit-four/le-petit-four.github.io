@@ -22,7 +22,7 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
   const [expressions, setExpressions] = useState<ExpressionItem[]>(initialExpressions || [
     { id: '1', latex: 'y = \\sin(x)', mathJSON: ["Equal", "y", ["Sin", "x"]], mathjsString: '(y == sin(x))', evalString: 'sin(x)', plotType: 'explicit-y', color: GRAPH_COLORS[0], visible: true },
     { id: '2', latex: 'y = \\frac{x^2}{10}', mathJSON: ["Equal", "y", ["Divide", ["Power", "x", 2], 10]], mathjsString: '(y == ((x ^ 2) / 10))', evalString: '((x ^ 2) / 10)', plotType: 'explicit-y', color: GRAPH_COLORS[1], visible: true },
-    { id: '3', latex: '\\begin{pmatrix} -y \\\\ -x \\end{pmatrix}', mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]], mathjsString: '[-y, -x]', evalString: '[-y, -x]', color: GRAPH_COLORS[2], visible: false, isVector: true }
+    { id: '3', latex: '\\begin{bmatrix} -y \\\\ -x \\end{bmatrix}', mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]], mathjsString: '[-y, -x]', evalString: '[-y, -x]', color: GRAPH_COLORS[2], visible: false, isVector: true }
   ]);
 
   const updateExpression = useCallback((id: string, latex: string, mathJSON: any) => {
@@ -31,7 +31,7 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
       e.id === id ? {
         ...e,
         latex,
-        mathJSON,
+        mathJSON: mathJSON || parseRes.mathJSON || null,
         mathjsString: parseRes.mathjsString,
         evalString: parseRes.evalString,
         plotType: parseRes.plotType,
@@ -62,24 +62,35 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
       let isMatrix = false;
       let isVector = false;
       let plotType: 'explicit-y' | 'explicit-x' | 'implicit' | undefined = undefined;
+      let mathjsString: string | undefined = undefined;
+      let evalString: string | undefined = undefined;
+      let error: string | undefined = undefined;
+      let mathJSON: any = null;
 
       if (initialLatex) {
         const parseRes = parseExpression(null, initialLatex);
+        mathJSON = parseRes.mathJSON || null;
+        mathjsString = parseRes.mathjsString;
+        evalString = parseRes.evalString;
         isMatrix = parseRes.isMatrix || false;
         isVector = parseRes.isVector || false;
         plotType = parseRes.plotType;
+        error = parseRes.error;
       }
 
       const newItem: ExpressionItem = {
         id: newId,
         latex: initialLatex,
-        mathJSON: null,
+        mathJSON,
+        mathjsString,
+        evalString,
         color: newColor,
         visible: true,
         isNew: true,
         isMatrix,
         isVector,
-        plotType
+        plotType,
+        error
       };
 
       if (insertAfterIndex !== undefined) {

@@ -129,7 +129,7 @@ export default function WebGLGraphCanvas({
     const explicitList: any[] = [];
 
     expressions.forEach((e) => {
-      if (!e.visible || e.error || !e.mathJSON) return;
+      if (!e.visible || e.error || (!e.mathJSON && !e.latex)) return;
       if (e.mathJSON === 'Nothing' || (Array.isArray(e.mathJSON) && (e.mathJSON.length === 0 || e.mathJSON[0] === 'Nothing'))) return;
 
       const parsed = parseExpression(e.mathJSON, e.latex);

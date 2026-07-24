@@ -1,29 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import 'mathlive';
 import type { MathfieldElement } from 'mathlive';
-import { hasUnbalancedLatexBrackets } from '../engine/evaluator';
-import { materializeGhostFences } from '../engine/latexUtils';
+import { hasUnbalancedLatexBrackets, parseLatexToMathJSON } from '../engine/evaluator';
+import { materializeGhostFences, convertVectorOrMatrixToBmatrix } from '../engine/latexUtils';
 
 interface MathInputProps {
   value: string;
   onChange: (latex: string, mathJSON: any) => void;
   onEnter?: () => void;
   autoFocus?: boolean;
-}
-
-/**
- * Pure helper to parse LaTeX into MathJSON using Cortex ComputeEngine if available.
- */
-function parseLatexToMathJSON(latex: string): any {
-  try {
-    if (typeof window !== 'undefined' && (window as any).MathfieldElement && (window as any).MathfieldElement.computeEngine) {
-      const ce = (window as any).MathfieldElement.computeEngine;
-      return ce.parse(latex).json;
-    }
-  } catch {
-    // Ignore parse errors or invalid math
-  }
-  return null;
 }
 
 /**
@@ -167,24 +152,24 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
             rows: [
               [
                 {
-                  latex: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}',
-                  insert: '\\begin{pmatrix} 0 & -1 \\\\ 1 & 0 \\end{pmatrix}',
+                  latex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}',
+                  insert: '\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}',
                   tooltip: '2×2 Transformation Matrix',
                   aside: '2×2 Matrix',
                   width: 1.5,
                   class: 'matrix-keycap small'
                 },
                 {
-                  latex: '\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}',
-                  insert: '\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}',
+                  latex: '\\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\end{bmatrix}',
+                  insert: '\\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\end{bmatrix}',
                   tooltip: '2×2 Identity Matrix',
                   aside: 'Identity',
                   width: 1.5,
                   class: 'matrix-keycap small'
                 },
                 {
-                  latex: '\\begin{pmatrix} v_x \\\\ v_y \\end{pmatrix}',
-                  insert: '\\begin{pmatrix} -y \\\\ x \\end{pmatrix}',
+                  latex: '\\begin{bmatrix} v_x \\\\ v_y \\end{bmatrix}',
+                  insert: '\\begin{bmatrix} -y \\\\ x \\end{bmatrix}',
                   tooltip: '2D Vector Field',
                   aside: 'Vector Field',
                   width: 1.5,
@@ -201,16 +186,16 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
               ],
               [
                 {
-                  latex: '\\begin{pmatrix} a & b & c \\\\ d & e & f \\\\ g & h & i \\end{pmatrix}',
-                  insert: '\\begin{pmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{pmatrix}',
+                  latex: '\\begin{bmatrix} a & b & c \\\\ d & e & f \\\\ g & h & i \\end{bmatrix}',
+                  insert: '\\begin{bmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{bmatrix}',
                   tooltip: '3×3 Matrix',
                   aside: '3×3 Matrix',
                   width: 2.0,
                   class: 'matrix-keycap small'
                 },
                 {
-                  latex: '\\begin{pmatrix} x \\\\ y \\\\ z \\end{pmatrix}',
-                  insert: '\\begin{pmatrix} x \\\\ y \\\\ z \\end{pmatrix}',
+                  latex: '\\begin{bmatrix} x \\\\ y \\\\ z \\end{bmatrix}',
+                  insert: '\\begin{bmatrix} x \\\\ y \\\\ z \\end{bmatrix}',
                   tooltip: '3D Vector',
                   aside: '3D Vector',
                   width: 1.75,
@@ -338,7 +323,8 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
 
     const materializeCurrentValue = () => {
       const latex = mf.value;
-      const materialized = materializeGhostFences(latex);
+      let materialized = materializeGhostFences(latex);
+      materialized = convertVectorOrMatrixToBmatrix(materialized);
       if (materialized !== latex) {
         mf.value = materialized;
         const latexExpanded = mf.getValue('latex-expanded') || materialized;
@@ -458,6 +444,7 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
     mf.addEventListener('keydown', handleKeydown);
     mf.addEventListener('blur', handleBlur);
     mf.addEventListener('focusout', handleBlur);
+    mf.addEventListener('change', handleBlur);
 
     return () => {
       if (debounceTimer !== null) {
@@ -467,6 +454,7 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
       mf.removeEventListener('keydown', handleKeydown);
       mf.removeEventListener('blur', handleBlur);
       mf.removeEventListener('focusout', handleBlur);
+      mf.removeEventListener('change', handleBlur);
     };
   }, [onChange, onEnter, autoFocus]);
 

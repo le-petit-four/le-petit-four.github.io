@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { materializeGhostFences } from '../../src/engine/latexUtils';
+import { materializeGhostFences, convertVectorOrMatrixToBmatrix } from '../../src/engine/latexUtils';
 
 describe('latexUtils', () => {
   describe('materializeGhostFences', () => {
@@ -23,4 +23,39 @@ describe('latexUtils', () => {
       expect(materializeGhostFences(input)).toBe(expected);
     });
   });
+
+  describe('convertVectorOrMatrixToBmatrix', () => {
+    it('converts pmatrix environment to bmatrix', () => {
+      expect(convertVectorOrMatrixToBmatrix('\\begin{pmatrix} -y \\\\ x \\end{pmatrix}'))
+        .toBe('\\begin{bmatrix} -y \\\\ x \\end{bmatrix}');
+    });
+
+    it('converts flat bracketed 1D vector [x, y] to stacked bmatrix', () => {
+      expect(convertVectorOrMatrixToBmatrix('[x, y]'))
+        .toBe('\\begin{bmatrix} x \\\\ y \\end{bmatrix}');
+      expect(convertVectorOrMatrixToBmatrix('\\left[ -y, x \\right]'))
+        .toBe('\\begin{bmatrix} -y \\\\ x \\end{bmatrix}');
+      expect(convertVectorOrMatrixToBmatrix('\\left\\lbrack x, y \\right\\rbrack'))
+        .toBe('\\begin{bmatrix} x \\\\ y \\end{bmatrix}');
+      expect(convertVectorOrMatrixToBmatrix('\\left[ \\begin{matrix} x, y \\end{matrix} \\right]'))
+        .toBe('\\begin{bmatrix} x \\\\ y \\end{bmatrix}');
+      expect(convertVectorOrMatrixToBmatrix('[x, y, z]'))
+        .toBe('\\begin{bmatrix} x \\\\ y \\\\ z \\end{bmatrix}');
+    });
+
+    it('converts flat 2D matrix [[1, 2], [3, 4]] to bmatrix', () => {
+      expect(convertVectorOrMatrixToBmatrix('[[1, 2], [3, 4]]'))
+        .toBe('\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}');
+      expect(convertVectorOrMatrixToBmatrix('\\left[ \\left[ 1, 2 \\right], \\left[ 3, 4 \\right] \\right]'))
+        .toBe('\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}');
+      expect(convertVectorOrMatrixToBmatrix('\\left[ \\begin{matrix} \\left[ 1, 2 \\right], \\left[ 3, 4 \\right] \\end{matrix} \\right]'))
+        .toBe('\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}');
+    });
+
+    it('leaves scalar expressions untouched', () => {
+      expect(convertVectorOrMatrixToBmatrix('y = \\sin(x)')).toBe('y = \\sin(x)');
+      expect(convertVectorOrMatrixToBmatrix('x^2 + y^2')).toBe('x^2 + y^2');
+    });
+  });
 });
+

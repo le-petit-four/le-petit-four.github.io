@@ -11,9 +11,10 @@ interface TemplateOption {
 
 const TEMPLATE_OPTIONS: TemplateOption[] = [
   // Matrices & Linear Algebra
-  { id: 'mat-2x2', title: '2×2 Matrix', latex: '\\begin{pmatrix} 0 & -1 \\\\ 1 & 0 \\end{pmatrix}', category: 'matrix' },
-  { id: 'vec-2d', title: '2D Vector Field', latex: '\\begin{pmatrix} -y \\\\ x \\end{pmatrix}', category: 'matrix' },
-  { id: 'mat-3x3', title: '3×3 Matrix', latex: '\\begin{pmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{pmatrix}', category: 'matrix' },
+  { id: 'mat-2x2', title: '2×2 Matrix', latex: '\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}', category: 'matrix' },
+  { id: 'vec-2d', title: '2D Vector Field', latex: '\\begin{bmatrix} -y \\\\ x \\end{bmatrix}', category: 'matrix' },
+  { id: 'vec-3d', title: '3D Vector', latex: '\\begin{bmatrix} x \\\\ y \\\\ z \\end{bmatrix}', category: 'matrix' },
+  { id: 'mat-3x3', title: '3×3 Matrix', latex: '\\begin{bmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{bmatrix}', category: 'matrix' },
   { id: 'det', title: 'Determinant', latex: '\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}', category: 'matrix' },
 
   // Calculus & Analysis
@@ -31,7 +32,7 @@ const TEMPLATE_OPTIONS: TemplateOption[] = [
   { id: 'exp', title: 'Exponential Bell Curve', latex: 'y = e^{-x^2}', category: 'algebra' },
 
   // Geometry & Implicit
-  { id: 'vec-flow', title: 'Saddle Vector Flow', latex: '\\begin{pmatrix} \\sin(y) \\\\ \\cos(x) \\end{pmatrix}', category: 'geometry' },
+  { id: 'vec-flow', title: 'Saddle Vector Flow', latex: '\\begin{bmatrix} \\sin(y) \\\\ \\cos(x) \\end{bmatrix}', category: 'geometry' },
   { id: 'circle', title: 'Implicit Circle', latex: 'x^2 + y^2 = 9', category: 'geometry' },
   { id: 'ellipse', title: 'Implicit Ellipse', latex: '\\frac{x^2}{4} + \\frac{y^2}{9} = 1', category: 'geometry' }
 ];
@@ -47,18 +48,33 @@ function MathTemplateCard({ tpl, onSelect }: { tpl: TemplateOption; onSelect: ()
   const mfRef = useRef<any>(null);
 
   useEffect(() => {
-    if (mfRef.current) {
-      mfRef.current.value = tpl.latex;
-      mfRef.current.readOnly = true;
+    const mf = mfRef.current;
+    if (mf) {
+      mf.value = tpl.latex;
+      mf.readOnly = true;
+
+      // Inject shadow root style to ensure math-field children don't capture pointer events
+      if (mf.shadowRoot && !mf.shadowRoot.querySelector('style[data-preview-pointer-style]')) {
+        const style = document.createElement('style');
+        style.setAttribute('data-preview-pointer-style', 'true');
+        style.textContent = `
+          * {
+            pointer-events: none !important;
+            user-select: none !important;
+          }
+        `;
+        mf.shadowRoot.appendChild(style);
+      }
     }
   }, [tpl.latex]);
 
   return (
     <button
+      type="button"
       onClick={onSelect}
       className="group flex flex-col items-start gap-1.5 p-3 bg-background hover:bg-primary/10 border border-border/80 hover:border-primary/50 rounded-xl transition-all hover:shadow-md cursor-pointer text-left w-full relative overflow-hidden"
     >
-      <div className="flex items-center justify-between w-full">
+      <div className="flex items-center justify-between w-full pointer-events-none">
         <span className="text-xs font-semibold text-text-primary group-hover:text-primary transition-colors">
           {tpl.title}
         </span>
@@ -69,13 +85,17 @@ function MathTemplateCard({ tpl, onSelect }: { tpl: TemplateOption; onSelect: ()
         {React.createElement('math-field', {
           ref: mfRef,
           'read-only': true,
+          tabIndex: -1,
+          'aria-hidden': true,
           style: {
             backgroundColor: 'transparent',
             border: 'none',
             outline: 'none',
             fontSize: '15px',
             color: 'inherit',
-            cursor: 'pointer'
+            cursor: 'pointer',
+            pointerEvents: 'none',
+            userSelect: 'none'
           }
         })}
       </div>
@@ -107,6 +127,7 @@ export default function NewCellPopover({ onSelectTemplate }: NewCellPopoverProps
       {/* Trigger Row */}
       <div className="flex items-center gap-2">
         <button
+          type="button"
           onClick={() => addNewBlankCell(onSelectTemplate)}
           className="flex-1 py-3 border border-border bg-surface hover:bg-surface-hover rounded-xl text-text-primary font-medium text-sm flex items-center justify-center gap-2 transition-colors shadow-2xs cursor-pointer"
         >
@@ -115,6 +136,7 @@ export default function NewCellPopover({ onSelectTemplate }: NewCellPopoverProps
         </button>
 
         <button
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
           className={`py-3 px-4 border rounded-xl font-medium text-sm flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer ${
             isOpen
@@ -137,6 +159,7 @@ export default function NewCellPopover({ onSelectTemplate }: NewCellPopoverProps
               <span>Insert Structure Template</span>
             </div>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
               className="p-1 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer"
             >
@@ -147,6 +170,7 @@ export default function NewCellPopover({ onSelectTemplate }: NewCellPopoverProps
           {/* Category Selector Tabs */}
           <div className="grid grid-cols-4 gap-1 p-1 bg-background/60 rounded-xl border border-border/60">
             <button
+              type="button"
               onClick={() => setCategoryTab('matrix')}
               className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-all ${
                 categoryTab === 'matrix' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'
@@ -155,6 +179,7 @@ export default function NewCellPopover({ onSelectTemplate }: NewCellPopoverProps
               <Grid2X2 size={13} /> Matrices
             </button>
             <button
+              type="button"
               onClick={() => setCategoryTab('calculus')}
               className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-all ${
                 categoryTab === 'calculus' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'
@@ -163,6 +188,7 @@ export default function NewCellPopover({ onSelectTemplate }: NewCellPopoverProps
               <Sigma size={13} /> Calculus
             </button>
             <button
+              type="button"
               onClick={() => setCategoryTab('algebra')}
               className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-all ${
                 categoryTab === 'algebra' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'
@@ -171,6 +197,7 @@ export default function NewCellPopover({ onSelectTemplate }: NewCellPopoverProps
               <Calculator size={13} /> Algebra
             </button>
             <button
+              type="button"
               onClick={() => setCategoryTab('geometry')}
               className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-all ${
                 categoryTab === 'geometry' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'

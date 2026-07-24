@@ -77,6 +77,15 @@ describe('Manifold AST Evaluator', () => {
     const res = parseExpression(null, '');
     expect(res.error).toBeUndefined();
   });
+
+  it('parses matrix LaTeX directly when mathJSON is null', () => {
+    const res = parseExpression(null, '\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}');
+    expect(res.isMatrix).toBe(true);
+    expect(res.mathjsString).toBe('[[0, -1], [1, 0]]');
+    expect(res.mathJSON[0]).toBe('Matrix');
+    expect(res.mathJSON[1]).toEqual(["List", ["List", 0, -1], ["List", 1, 0]]);
+    expect(res.error).toBeUndefined();
+  });
 });
 
 describe('GLSL Compiler', () => {
