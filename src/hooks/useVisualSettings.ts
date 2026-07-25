@@ -29,6 +29,8 @@ export interface VisualSettings {
   vectorNormalize: boolean;
   vectorLengthMode: 'grid-relative' | 'absolute'; // Adaptive to grid step vs absolute math coordinate units
   vectorColorMode: 'monochrome' | 'magnitude'; // Color by magnitude heatmap vs expression color
+  constantVectorMode: 'origin' | 'field'; // Display constant vectors as singular vector from origin vs field
+  showVectorLabels: boolean; // Display coordinate label at vector tip for singular vectors
 
   // Engine Performance
   antiAliasing: boolean;
@@ -55,8 +57,10 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   vectorNormalize: false,
   vectorLengthMode: 'grid-relative',
   vectorColorMode: 'monochrome',
+  constantVectorMode: 'origin',
+  showVectorLabels: true,
   antiAliasing: true,
-  resolutionScale: 1.0,
+  resolutionScale: 2.0,
 };
 
 const SETTINGS_STORAGE_KEY = 'manifold_visual_settings_v1';

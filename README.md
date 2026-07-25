@@ -17,7 +17,9 @@ This repository is a Single-Page Application (SPA) built with React 19, TypeScri
     - **Canvas 2D Fallback (CPU)**: Implements Adaptive Recursive Subdivision for explicit functions and Marching Squares for implicit equations.
   - **Advanced Math Plotting**:
     - Explicit 2D curves ($y = f(x)$, $x = g(y)$) and implicit equations ($f(x, y) = 0$).
-    - Vector field visualizations $\vec{V}(x, y) = \langle P(x,y), Q(x,y) \rangle$ with Signed Distance Field (SDF) arrow rendering.
+    - Singular origin position vectors $[v_x, v_y]$ rendered at 1:1 scale with bracket tip labels `[v_x, v_y]` and origin anchor markers.
+    - Vector field visualizations $\vec{V}(x, y) = \langle P(x,y), Q(x,y) \rangle$ with 100% linear average-anchored magnitude scaling ($\bar{M} = 1.0 \cdot vStep$).
+    - Per-cell vector controls: Single vs Field, Arrow Length Scale slider, Normalize switch (vector field mode), and Color Mapping mode (Expression Color vs Heatmap).
     - 2x2 matrix linear transformations visualizing spatial shearing, rotation, and scaling.
   - **Scope Resolution**: Real-time evaluation of variable dependencies across formula rows (e.g., $a = 5$, $y = a \cdot \sin(x)$).
   - **Formula Drag-and-Drop**: Interactive block re-ordering using `@dnd-kit`.
@@ -42,6 +44,7 @@ Detailed technical architecture and design documents are available in the `docs/
 
 - **[architecture.md](./docs/architecture.md)**: High-level overview of Manifold system design, React state flow, variable scope resolution, and dual-rendering orchestration.
 - **[engine.md](./docs/engine.md)**: In-depth engine mechanics including WebGL GLSL shader compilation, adaptive subdivision, marching squares, vector fields, matrix grid transforms, and asymptote handling heuristics.
+- **[linear-algebra-and-vector-fields.md](./docs/linear-algebra-and-vector-fields.md)**: Dedicated technical guide covering constant vectors, singular origin rendering, 2x2 matrix grid transformations, 100% linear average-anchored vector scaling, and per-cell vector controls.
 - **[parser.md](./docs/parser.md)**: Math parsing pipeline from raw LaTeX $\rightarrow$ CortexJS MathJSON $\rightarrow$ MathJS AST $\rightarrow$ GLSL float strings, including custom logarithm and error handling.
 - **[mathlive-latex.md](./docs/mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS injection (`injectShadowBoundsStyles`), placeholder normalization, and caret backspace deletion event handling.
 - **[react-vite.md](./docs/react-vite.md)**: Web application tech stack, Vite ESM build architecture, Tailwind CSS v4, and `HashRouter` single-page application routing.
@@ -92,16 +95,29 @@ Whenever changes are pushed to `main` or `master`, the workflow automatically ru
 
 ---
 
-## 📌 Future Roadmap & Architecture Notes
+## 📌 Roadmap & Future Vision
 
-- [ ] **WebGL Context & Render Engine Hook Decoupling**: Decouple WebGL context initialization and shader compilation into isolated custom hooks (`useWebGLContext`, `useGLSLPipeline`). Deferred to subsequent major feature cycles to preserve current render loop stability while allowing independent unit testing of GLSL compilation logic.
-- [ ] **Custom Viewport & Grid Density**: Fine-grained user-configurable steps for axis unit lengths and custom grid line multipliers.
-- [ ] **Per-Expression Vector Overrides**: Support per-expression vector color mapping (e.g. magnitude heatmap per vector field vs global canvas setting) if multi-vector field rendering is expanded in the future.
-- [ ] **Symbolic Evaluation & Interactive Simplification**: Interactive step-by-step evaluation and algebraic simplification pipeline for expression rows.
-- [ ] **Editing & Viewing Keyboard Shortcuts**: Customizable shortcut shortcuts for expression editing, math symbol insertion palettes, and visual option toggles.
-- [ ] **GLSL Matrix Transpilation**: Transpile 2x2 matrix grid transformations natively into fragment shaders for GPU execution.
-- [ ] **Calculus Support**: Symbolic derivative calculations and numeric integration plotting.
-- [ ] **Export Capabilities**: High-resolution PNG image export and vector SVG export for rendered formulas and graphs.
+### Recently Completed Capabilities
+- [x] **Constant 2D Vector & Singular Origin Display**: Automatic constant vector detection, singular origin vectors $(0,0) \to (v_x, v_y)$, 1:1 scale, and bracketed tip labels `[v_x, v_y]`.
+- [x] **Per-Cell Vector Controls**: Individual cell popovers for Single vs Field, Arrow Length Scale, Per-Cell Normalization (vector field mode), and Color Mapping (Expression Color vs Heatmap).
+- [x] **100% Linear Average-Anchored Vector Scaling**: Exact 1:1 magnitude linearity preservation anchored to viewport average magnitude $\bar{M} \implies 1.0 \cdot vStep$.
+- [x] **Dynamic Contrast Color Resolution**: Theme-aware `resolveVisibleColor` mapping dark/black colors (`#000000`) to white (`#ffffff`) on dark and OLED themes.
+- [x] **WebGL 2x HiDPI Engine Default**: Default `resolutionScale: 2.0` for hardware-accelerated, tack-sharp curve and text rendering.
+
+### Future TODO Backlog (Abstract High-Level Goals)
+- [ ] **Rich Text & Markdown Cells**: Mix explanatory Markdown notes and text formatting blocks alongside formula rows.
+- [ ] **Linear Algebra Operations & Variable Assignment**: Native matrix arithmetic, vector combinations (addition, dot/cross products), and matrix/vector variable scope binding.
+- [ ] **Enhanced Implicit Graphing Solver**: Improved numerical stability and contour resolution for complex implicit equations (e.g. $e^{x \cdot y} = e \cdot x$).
+- [ ] **Inequalities & Area Shading**: Graphing shaded region inequalities ($y \le f(x)$, $f(x,y) > 0$).
+- [ ] **Angle Modes (Degrees & Radians)**: Global and per-cell angle unit toggles with automatic trigonometric conversions.
+- [ ] **Interactive Curve Point Tracing**: Hover and drag along plotted curves to inspect exact $(x, y)$ coordinate values in real time.
+- [ ] **Data Tables & Regression Curve Fitting**: Input data tables with multi-optimization best-fit line and curve fitting (linear, polynomial, exponential).
+- [ ] **Interactive Objects & Canvas Controls**: Draggable geometric handles, dynamic control points, and interactive visual elements.
+- [ ] **Physically Interactive AST Rendering**: Interactive, draggable AST tree node layouts with physics-based node arrangements.
+- [ ] **Complex Plane Mode**: Complex number graphing ($z = x + i y$), domain coloring, and conformal mappings.
+- [ ] **3D Surface & Spatial Rendering**: 3D surface plotting $z = f(x, y)$, 3D vector fields, and 3D camera navigation.
+- [ ] **Geometry & Set Theory Tools**: Interactive Euclidean geometric constructions (points, lines, circles) and set operations.
+- [ ] **Workspace Persistence & Cloud Sharing**: Save/load graph collections via local files (JSON), browser session storage, or shareable online links.
 
 ---
 

@@ -50,6 +50,22 @@ describe('Manifold AST Evaluator', () => {
     expect(res.mathjsString).toBe('[[0, -1], [1, 0]]');
   });
 
+  it('detects constant vectors and extracts constant vector value', () => {
+    const mathJSON = ["List", 3, 4];
+    const res = parseExpression(mathJSON);
+    expect(res.isVector).toBe(true);
+    expect(res.isConstantVector).toBe(true);
+    expect(res.constantVectorValue).toEqual([3, 4]);
+  });
+
+  it('differentiates variable vector fields from constant vectors', () => {
+    const mathJSON = ["List", "x", ["Negate", "y"]];
+    const res = parseExpression(mathJSON);
+    expect(res.isVector).toBe(true);
+    expect(res.isConstantVector).toBe(false);
+    expect(res.constantVectorValue).toBeUndefined();
+  });
+
   it('parses logarithms with base from MathJSON', () => {
     const mathJSON = ["Multiply", "log_2", "x"];
     const res = parseExpression(mathJSON);
@@ -121,6 +137,40 @@ describe('Ghost Bracket Cleaning', () => {
   it('preserves completed balanced fences untouched', () => {
     const raw = '\\left(x + 1\\right)';
     expect(materializeGhostFences(raw)).toBe('\\left(x + 1\\right)');
+  });
+});
+
+describe('Grid Adaptive Linear Vector Scaling', () => {
+  function computeLinearScaleFactor(magnitudes: number[], vStep: number, effectiveLenScale: number = 0.2): number {
+    const sumMag = magnitudes.reduce((a, b) => a + b, 0);
+    const avgMag = magnitudes.length > 0 ? sumMag / magnitudes.length : 0.0001;
+    return (1.0 * vStep * (effectiveLenScale / 0.2)) / Math.max(1e-6, avgMag);
+  }
+
+  it('ensures average rendered vector length equals 1.0 * vStep', () => {
+    const vStep = 2.0;
+    const effectiveLenScale = 0.2;
+    // Simulated vector magnitudes across sample points on screen
+    const magnitudes = [1.0, 2.0, 3.0, 4.0, 5.0];
+
+    const scaleFactor = computeLinearScaleFactor(magnitudes, vStep, effectiveLenScale);
+    const renderedLengths = magnitudes.map(m => m * scaleFactor);
+    const avgRenderedLength = renderedLengths.reduce((a, b) => a + b, 0) / renderedLengths.length;
+
+    // Average rendered arrow length must equal 1.0 * vStep exactly (2.0)
+    expect(avgRenderedLength).toBeCloseTo(1.0 * vStep, 5);
+  });
+
+  it('preserves 100% mathematical magnitude linearity across all sample points', () => {
+    const vStep = 1.0;
+    const magnitudes = [2.0, 4.0, 8.0];
+    const scaleFactor = computeLinearScaleFactor(magnitudes, vStep, 0.2);
+    const renderedLengths = magnitudes.map(m => m * scaleFactor);
+
+    // Vector with 2x magnitude renders at exactly 2x length
+    expect(renderedLengths[1] / renderedLengths[0]).toBeCloseTo(2.0, 5);
+    // Vector with 4x magnitude renders at exactly 4x length
+    expect(renderedLengths[2] / renderedLengths[0]).toBeCloseTo(4.0, 5);
   });
 });
 

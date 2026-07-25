@@ -8,6 +8,7 @@ import { compileToGLSL, generateFragmentShader } from '../engine/glsl-compiler';
 import { plotExplicitY, plotExplicitX, drawTransformedGrid } from '../engine/plotters';
 
 import { formatNumber } from '../engine/numberFormatter';
+import { resolveVisibleColor } from '../engine/colorUtils';
 
 const VS_SOURCE = `
   attribute vec2 a_position;
@@ -135,6 +136,8 @@ export default function WebGLGraphCanvas({
       const parsed = parseExpression(e.mathJSON, e.latex);
       if (parsed.error || !parsed.node) return;
 
+      const itemColor = resolveVisibleColor(e.color, settings?.theme);
+
       if (parsed.isMatrix && parsed.mathjsString) {
         try {
           const compiledEval = compile(parsed.mathjsString);
@@ -145,7 +148,7 @@ export default function WebGLGraphCanvas({
             matrixList.push({
               id: e.id,
               matrix: val,
-              color: e.color,
+              color: itemColor,
             });
           }
         } catch {
@@ -157,7 +160,14 @@ export default function WebGLGraphCanvas({
           vectorList.push({
             id: e.id,
             evaluate: compiledEval,
-            color: e.color,
+            color: itemColor,
+            isConstantVector: parsed.isConstantVector,
+            constantVectorValue: parsed.constantVectorValue,
+            vectorRenderMode: e.vectorRenderMode,
+            vectorLengthScale: e.vectorLengthScale,
+            vectorColorMode: e.vectorColorMode,
+            vectorLengthMode: e.vectorLengthMode,
+            vectorNormalize: e.vectorNormalize,
           });
         } catch {}
       } else if (parsed.plotType === 'explicit-y' || parsed.plotType === 'explicit-x') {
@@ -166,14 +176,14 @@ export default function WebGLGraphCanvas({
           explicitList.push({
             id: e.id,
             evaluate: compiledEval,
-            color: e.color,
+            color: itemColor,
             type: parsed.plotType,
           });
         } catch {}
       } else {
         try {
           const glsl = compileToGLSL(parsed.node);
-          glslList.push({ id: e.id, glsl, color: hexToRgb(e.color) });
+          glslList.push({ id: e.id, glsl, color: hexToRgb(itemColor) });
         } catch {
           // Skip unrecognized expressions
         }
@@ -181,7 +191,7 @@ export default function WebGLGraphCanvas({
     });
 
     return { glslCompiled: glslList, cpuVectors: vectorList, cpuMatrices: matrixList, cpuExplicit: explicitList };
-  }, [expressions]);
+  }, [expressions, settings?.theme]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -404,6 +414,8 @@ export default function WebGLGraphCanvas({
       const vNormalize = settings?.vectorNormalize ?? false;
       const vLenMode = settings?.vectorLengthMode ?? 'grid-relative';
       const colorMode = settings?.vectorColorMode ?? 'monochrome';
+      const constVecMode = settings?.constantVectorMode ?? 'origin';
+      const showVecLabels = settings?.showVectorLabels ?? true;
 
       const pad = 1;
       const startX = (Math.ceil(xMin / vStep) - pad) * vStep;
@@ -412,30 +424,112 @@ export default function WebGLGraphCanvas({
       const endY = (Math.floor(yMax / vStep) + pad) * vStep;
 
       for (const vec of cpuVectors) {
-        ctx.lineWidth = 2.2 * dpr;
+        const effectiveRenderMode = vec.vectorRenderMode || (vec.isConstantVector ? (constVecMode === 'field' ? 'field' : 'single') : 'field');
+        const effectiveLenScale = vec.vectorLengthScale ?? vLenScale;
 
-        // In magnitude heatmap mode, find max magnitude in visible region for dynamic gradient mapping
+        // If vector is constant and effective render mode is 'single', render as a singular position vector from (0,0)
+        if (vec.isConstantVector && vec.constantVectorValue && effectiveRenderMode === 'single') {
+          const [vx, vy] = vec.constantVectorValue;
+
+          // Origin (0,0) position in screen coordinates
+          const px1 = mathToPxX(0);
+          const py1 = mathToPxY(0);
+
+          // Vector tip position in screen coordinates
+          const px2 = mathToPxX(vx);
+          const py2 = mathToPxY(vy);
+
+          const arrowColor = vec.color;
+          const headLen = 12 * dpr;
+
+          ctx.strokeStyle = arrowColor;
+          ctx.fillStyle = arrowColor;
+          ctx.lineWidth = 3.2 * dpr;
+
+          // Shaft line
+          ctx.beginPath();
+          ctx.moveTo(px1, py1);
+          ctx.lineTo(px2, py2);
+          ctx.stroke();
+
+          // Arrow head
+          const angle = Math.atan2(py2 - py1, px2 - px1);
+          ctx.beginPath();
+          ctx.moveTo(px2, py2);
+          ctx.lineTo(px2 - headLen * Math.cos(angle - Math.PI / 6), py2 - headLen * Math.sin(angle - Math.PI / 6));
+          ctx.lineTo(px2 - headLen * Math.cos(angle + Math.PI / 6), py2 - headLen * Math.sin(angle + Math.PI / 6));
+          ctx.closePath();
+          ctx.fill();
+
+          // Origin marker dot
+          ctx.beginPath();
+          ctx.arc(px1, py1, 3.5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+
+          // End-cap coordinate label near tip
+          if (showVecLabels) {
+            const formattedVx = formatNumber(vx, {
+              enableScientificNotation: settings?.enableScientificNotation ?? true,
+              scientificNotationThreshold: settings?.scientificNotationThreshold ?? 1000,
+            });
+            const formattedVy = formatNumber(vy, {
+              enableScientificNotation: settings?.enableScientificNotation ?? true,
+              scientificNotationThreshold: settings?.scientificNotationThreshold ?? 1000,
+            });
+            const labelText = `[${formattedVx}, ${formattedVy}]`;
+
+            ctx.font = `bold ${Math.round(15 * dpr)}px sans-serif`;
+            ctx.fillStyle = arrowColor;
+
+            const labelOffsetDist = headLen + 10 * dpr;
+            const lx = px2 + Math.cos(angle) * labelOffsetDist;
+            const ly = py2 + Math.sin(angle) * labelOffsetDist;
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(labelText, lx, ly);
+          }
+
+          continue;
+        }
+
+        ctx.lineWidth = 2.2 * dpr;
+        const effectiveColorMode = vec.vectorColorMode || colorMode;
+        const effectiveLengthMode = vec.vectorLengthMode || vLenMode;
+        const effectiveNormalize = vec.vectorNormalize ?? vNormalize;
+
+        // Scan visible grid points to collect vector magnitudes and find average (mean) magnitude across viewport
+        let sumMag = 0;
+        let countMag = 0;
         let maxVisibleMag = 0.0001;
-        if (colorMode === 'magnitude') {
-          for (let x = startX; x <= endX; x += vStep) {
-            for (let y = startY; y <= endY; y += vStep) {
-              try {
-                const res = vec.evaluate.evaluate({ x, y });
-                const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
-                const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
-                if (Array.isArray(val) && val.length >= 2) {
-                  const vx = Array.isArray(val[0]) ? val[0][0] : val[0];
-                  const vy = Array.isArray(val[1]) ? val[1][0] : val[1];
-                  if (typeof vx === 'number' && typeof vy === 'number' && !isNaN(vx) && !isNaN(vy)) {
-                    const m = Math.hypot(vx, vy);
-                    if (m > maxVisibleMag) maxVisibleMag = m;
-                  }
+
+        for (let x = startX; x <= endX; x += vStep) {
+          for (let y = startY; y <= endY; y += vStep) {
+            try {
+              const res = vec.evaluate.evaluate({ x, y });
+              const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
+              const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
+              if (Array.isArray(val) && val.length >= 2) {
+                const vx = Array.isArray(val[0]) ? val[0][0] : val[0];
+                const vy = Array.isArray(val[1]) ? val[1][0] : val[1];
+                if (typeof vx === 'number' && typeof vy === 'number' && !isNaN(vx) && !isNaN(vy)) {
+                  const m = Math.hypot(vx, vy);
+                  sumMag += m;
+                  countMag++;
+                  if (m > maxVisibleMag) maxVisibleMag = m;
                 }
-              } catch {}
-            }
+              }
+            } catch {}
           }
         }
 
+        // Determine average (mean) magnitude across visible viewport
+        const avgMag = countMag > 0 ? sumMag / countMag : maxVisibleMag;
+
+        // 100% Linear Viewport-Adaptive Scale Factor:
+        // Anchors average rendered vector magnitude to exactly 1.0 * vStep (scaled by effectiveLenScale / 0.2)
+        const linearScaleFactor = (1.0 * vStep * (effectiveLenScale / 0.2)) / Math.max(1e-6, avgMag);
+        const maxAllowedLen = 1.2 * vStep;
         const headLen = 9 * dpr;
 
         for (let x = startX; x <= endX; x += vStep) {
@@ -452,17 +546,25 @@ export default function WebGLGraphCanvas({
 
                 const mag = Math.hypot(vx, vy);
 
-                if (vNormalize) {
+                if (effectiveNormalize) {
                   if (mag > 1e-6) {
-                    vx = (vx / mag) * 0.8 * vStep;
-                    vy = (vy / mag) * 0.8 * vStep;
+                    vx = (vx / mag) * 1.0 * vStep * (effectiveLenScale / 0.2);
+                    vy = (vy / mag) * 1.0 * vStep * (effectiveLenScale / 0.2);
                   }
-                } else if (vLenMode === 'grid-relative') {
-                  vx *= vLenScale * vStep;
-                  vy *= vLenScale * vStep;
+                } else if (effectiveLengthMode === 'grid-relative') {
+                  // 100% Linear magnitude scaling based on viewport average magnitude
+                  vx *= linearScaleFactor;
+                  vy *= linearScaleFactor;
+
+                  // Soft-cap extreme corner outliers to max 1.2 grid steps
+                  const arrowLen = Math.hypot(vx, vy);
+                  if (arrowLen > maxAllowedLen) {
+                    vx = (vx / arrowLen) * maxAllowedLen;
+                    vy = (vy / arrowLen) * maxAllowedLen;
+                  }
                 } else {
-                  vx *= vLenScale;
-                  vy *= vLenScale;
+                  vx *= effectiveLenScale;
+                  vy *= effectiveLenScale;
                 }
 
                 const px1 = mathToPxX(x);
@@ -481,7 +583,7 @@ export default function WebGLGraphCanvas({
                 }
 
                 let arrowColor = vec.color;
-                if (colorMode === 'magnitude') {
+                if (effectiveColorMode === 'magnitude') {
                   const normRatio = Math.min(1.0, Math.max(0.0, mag / maxVisibleMag));
                   const hue = (1.0 - normRatio) * 240; // 240=Blue (slow/min), 120=Green, 0=Red (fast/max)
                   arrowColor = `hsl(${hue.toFixed(1)}, 90%, 55%)`;

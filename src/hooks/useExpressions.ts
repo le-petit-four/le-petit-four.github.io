@@ -14,6 +14,12 @@ export interface ExpressionItem {
   error?: string;
   isMatrix?: boolean;
   isVector?: boolean;
+  isConstantVector?: boolean;
+  vectorRenderMode?: 'single' | 'field';
+  vectorLengthScale?: number;
+  vectorColorMode?: 'monochrome' | 'magnitude';
+  vectorLengthMode?: 'grid-relative' | 'absolute';
+  vectorNormalize?: boolean;
 }
 
 export const GRAPH_COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#000000', '#f19e38'];
@@ -22,7 +28,7 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
   const [expressions, setExpressions] = useState<ExpressionItem[]>(initialExpressions || [
     { id: '1', latex: 'y = \\sin(x)', mathJSON: ["Equal", "y", ["Sin", "x"]], mathjsString: '(y == sin(x))', evalString: 'sin(x)', plotType: 'explicit-y', color: GRAPH_COLORS[0], visible: true },
     { id: '2', latex: 'y = \\frac{x^2}{10}', mathJSON: ["Equal", "y", ["Divide", ["Power", "x", 2], 10]], mathjsString: '(y == ((x ^ 2) / 10))', evalString: '((x ^ 2) / 10)', plotType: 'explicit-y', color: GRAPH_COLORS[1], visible: true },
-    { id: '3', latex: '\\begin{bmatrix} -y \\\\ -x \\end{bmatrix}', mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]], mathjsString: '[-y, -x]', evalString: '[-y, -x]', color: GRAPH_COLORS[2], visible: false, isVector: true }
+    { id: '3', latex: '\\begin{bmatrix} -y \\\\ -x \\end{bmatrix}', mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]], mathjsString: '[-y, -x]', evalString: '[-y, -x]', color: GRAPH_COLORS[2], visible: false, isVector: true, isConstantVector: false, vectorRenderMode: 'field' }
   ]);
 
   const updateExpression = useCallback((id: string, latex: string, mathJSON: any) => {
@@ -37,7 +43,8 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
         plotType: parseRes.plotType,
         error: parseRes.error,
         isMatrix: parseRes.isMatrix,
-        isVector: parseRes.isVector
+        isVector: parseRes.isVector,
+        isConstantVector: parseRes.isConstantVector,
       } : e
     ));
   }, []);
@@ -54,6 +61,26 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
     setExpressions(prev => prev.map(e => e.id === id ? { ...e, color } : e));
   }, []);
 
+  const setVectorRenderMode = useCallback((id: string, mode: 'single' | 'field') => {
+    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorRenderMode: mode } : e));
+  }, []);
+
+  const setVectorLengthScale = useCallback((id: string, scale: number) => {
+    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorLengthScale: scale } : e));
+  }, []);
+
+  const setVectorColorMode = useCallback((id: string, mode: 'monochrome' | 'magnitude') => {
+    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorColorMode: mode } : e));
+  }, []);
+
+  const setVectorLengthMode = useCallback((id: string, mode: 'grid-relative' | 'absolute') => {
+    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorLengthMode: mode } : e));
+  }, []);
+
+  const setVectorNormalize = useCallback((id: string, normalize: boolean) => {
+    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorNormalize: normalize } : e));
+  }, []);
+
   const addNewExpression = useCallback((insertAfterIndex?: number, initialLatex: string = '') => {
     setExpressions(prev => {
       const newId = Date.now().toString();
@@ -61,6 +88,7 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
 
       let isMatrix = false;
       let isVector = false;
+      let isConstantVector = false;
       let plotType: 'explicit-y' | 'explicit-x' | 'implicit' | undefined = undefined;
       let mathjsString: string | undefined = undefined;
       let evalString: string | undefined = undefined;
@@ -74,6 +102,7 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
         evalString = parseRes.evalString;
         isMatrix = parseRes.isMatrix || false;
         isVector = parseRes.isVector || false;
+        isConstantVector = parseRes.isConstantVector || false;
         plotType = parseRes.plotType;
         error = parseRes.error;
       }
@@ -89,6 +118,7 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
         isNew: true,
         isMatrix,
         isVector,
+        isConstantVector,
         plotType,
         error
       };
@@ -119,6 +149,11 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
     deleteExpression,
     toggleVisibility,
     setColor,
+    setVectorRenderMode,
+    setVectorLengthScale,
+    setVectorColorMode,
+    setVectorLengthMode,
+    setVectorNormalize,
     addNewExpression,
     reorderExpressions
   };

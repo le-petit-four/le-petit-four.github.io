@@ -25,6 +25,11 @@ export default function ManifoldApp() {
     deleteExpression,
     toggleVisibility,
     setColor,
+    setVectorRenderMode,
+    setVectorLengthScale,
+    setVectorColorMode,
+    setVectorLengthMode,
+    setVectorNormalize,
     addNewExpression,
   } = useExpressions();
 
@@ -203,6 +208,11 @@ export default function ManifoldApp() {
                   deleteExpression={deleteExpression}
                   toggleVisibility={toggleVisibility}
                   setColor={setColor}
+                  setVectorRenderMode={setVectorRenderMode}
+                  setVectorLengthScale={setVectorLengthScale}
+                  setVectorColorMode={setVectorColorMode}
+                  setVectorLengthMode={setVectorLengthMode}
+                  setVectorNormalize={setVectorNormalize}
                   onEnter={() => addNewExpression(i)}
                   onPlay={() => setAnimatingMatrixId(animatingMatrixId === expr.id ? null : expr.id)}
                   isAnimating={animatingMatrixId === expr.id}

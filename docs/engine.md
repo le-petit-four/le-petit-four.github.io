@@ -93,15 +93,17 @@ For implicit equations ($f(x,y) = 0$), CPU rendering divides the viewport into a
 - Look up cell topology from a 16-case Marching Squares lookup table.
 - Perform linear interpolation along cell edges to pinpoint exact zero-crossing points, rendering smooth contour segments.
 
-### 3. Vector Fields ($\vec{V}(x,y) = \langle P(x,y), Q(x,y) \rangle$)
-- The domain is sampled on a grid scaled to the current viewport step size.
-- At each grid point $(x_i, y_j)$, the vector components $(u, v)$ are evaluated.
-- Vectors are normalized, scaled, and rendered with arrowhead geometry pointing in the direction of field flow.
+### 3. Vector Fields & Constant Vectors
+- **Constant Vectors**: Constant 2D vectors $[v_x, v_y]$ are detected during AST evaluation and rendered as singular position vectors originating at $(0,0) \to (v_x, v_y)$ at true 1:1 scale with bracket tip labels `[v_x, v_y]` and origin anchor dots.
+- **Variable Vector Fields**: Evaluated on a dynamic grid with **100% Linear Viewport-Adaptive Field Scaling** ($S_{\text{viewport}} = \frac{1.0 \cdot vStep \cdot (\text{lenScale} / 0.2)}{\bar{M}}$). The average rendered vector arrow length across visible screen grid points is guaranteed to equal **1.0 grid step** ($1.0 \cdot vStep$).
+- **Per-Cell Customization**: Supports per-cell overrides for Single vs Field display, Arrow Length Scale, Per-Cell Normalization (vector field mode), and Per-Cell Color Mapping (Expression Color vs Heatmap).
+- *See [linear-algebra-and-vector-fields.md](./linear-algebra-and-vector-fields.md) for complete technical architecture.*
 
 ### 4. 2x2 Matrix Grid Transformations
 For 2x2 matrices $\begin{pmatrix} a & b \\ c & d \end{pmatrix}$:
-- The engine applies the linear transformation $\vec{x}' = A \vec{x}$ to Cartesian coordinate grid lines.
-- Illustrates linear algebra concepts like shearing, rotation, scaling, and determinant spatial area changes in real time.
+- The engine applies the linear transformation $\vec{x}' = \mathbf{A} \vec{x}$ to Cartesian coordinate grid lines.
+- Illustrates linear algebra concepts like shearing, rotation, scaling, and determinant spatial area changes in real time with animated matrix interpolation.
+- *See [linear-algebra-and-vector-fields.md](./linear-algebra-and-vector-fields.md) for full matrix transformation details.*
 
 ---
 

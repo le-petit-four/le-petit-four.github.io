@@ -105,6 +105,10 @@ export interface ParseResult {
   error?: string;
   isMatrix?: boolean;
   isVector?: boolean;
+  /** True if 2D vector expression is free of x, y variables and evaluates to a constant numerical vector */
+  isConstantVector?: boolean;
+  /** Numerical [vx, vy] values extracted for constant 2D vectors rendered at (0,0) origin */
+  constantVectorValue?: [number, number];
   mathjsString?: string;
   evalString?: string;
   plotType?: 'explicit-y' | 'explicit-x' | 'implicit';
@@ -237,10 +241,13 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
 
     let isMatrix = false;
     let isVector = false;
+    let isConstantVector = false;
+    let constantVectorValue: [number, number] | undefined = undefined;
 
     // Test evaluation to accurately detect 2x2 matrices vs 2D vectors vs scalar functions
     try {
-      const res = evalNode.compile().evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
+      const compiledEval = evalNode.compile();
+      const res = compiledEval.evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
       const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
       const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
 
@@ -251,6 +258,40 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
         } else if (val.length === 2) {
           // 2D Vector / Vector Field
           isVector = true;
+          const v0x = Array.isArray(val[0]) ? val[0][0] : val[0];
+          const v0y = Array.isArray(val[1]) ? val[1][0] : val[1];
+
+          if (typeof v0x === 'number' && typeof v0y === 'number' && !isNaN(v0x) && !isNaN(v0y)) {
+            // Check if evaluation is invariant over varying x and y coordinates
+            try {
+              const res2 = compiledEval.evaluate({ x: 4.5, y: -7.2, e: Math.E, pi: Math.PI });
+              const rawVal2 = res2 && typeof res2.toArray === 'function' ? res2.toArray() : res2?.valueOf ? res2.valueOf() : res2;
+              const val2 = rawVal2 && typeof rawVal2.toArray === 'function' ? rawVal2.toArray() : rawVal2;
+
+              if (Array.isArray(val2) && val2.length === 2) {
+                const v1x = Array.isArray(val2[0]) ? val2[0][0] : val2[0];
+                const v1y = Array.isArray(val2[1]) ? val2[1][0] : val2[1];
+
+                if (Math.abs(v0x - v1x) < 1e-9 && Math.abs(v0y - v1y) < 1e-9) {
+                  const res3 = compiledEval.evaluate({ x: -12.1, y: 18.9, e: Math.E, pi: Math.PI });
+                  const rawVal3 = res3 && typeof res3.toArray === 'function' ? res3.toArray() : res3?.valueOf ? res3.valueOf() : res3;
+                  const val3 = rawVal3 && typeof rawVal3.toArray === 'function' ? rawVal3.toArray() : rawVal3;
+
+                  if (Array.isArray(val3) && val3.length === 2) {
+                    const v2x = Array.isArray(val3[0]) ? val3[0][0] : val3[0];
+                    const v2y = Array.isArray(val3[1]) ? val3[1][0] : val3[1];
+
+                    if (Math.abs(v0x - v2x) < 1e-9 && Math.abs(v0y - v2y) < 1e-9) {
+                      isConstantVector = true;
+                      constantVectorValue = [v0x, v0y];
+                    }
+                  }
+                }
+              }
+            } catch {
+              // Ignore evaluation errors for test points
+            }
+          }
         }
       }
     } catch (evalErr: any) {
@@ -269,6 +310,8 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       error: undefined,
       isMatrix,
       isVector,
+      isConstantVector,
+      constantVectorValue,
       mathjsString,
       evalString,
       plotType,

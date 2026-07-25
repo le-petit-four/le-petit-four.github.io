@@ -7,6 +7,7 @@ import MathInput from './MathInput';
 import type { ExpressionItem } from '../hooks/useExpressions';
 import { GRAPH_COLORS } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
+import { resolveVisibleColor } from '../engine/colorUtils';
 
 interface ExpressionRowProps {
   expr: ExpressionItem;
@@ -14,6 +15,11 @@ interface ExpressionRowProps {
   deleteExpression: (id: string) => void;
   toggleVisibility: (id: string) => void;
   setColor: (id: string, color: string) => void;
+  setVectorRenderMode?: (id: string, mode: 'single' | 'field') => void;
+  setVectorLengthScale?: (id: string, scale: number) => void;
+  setVectorColorMode?: (id: string, mode: 'monochrome' | 'magnitude') => void;
+  setVectorLengthMode?: (id: string, mode: 'grid-relative' | 'absolute') => void;
+  setVectorNormalize?: (id: string, normalize: boolean) => void;
   onEnter: () => void;
   onPlay?: () => void;
   isAnimating?: boolean;
@@ -29,6 +35,11 @@ const ExpressionRow = memo(({
   deleteExpression,
   toggleVisibility,
   setColor,
+  setVectorRenderMode,
+  setVectorLengthScale,
+  setVectorColorMode,
+  setVectorLengthMode,
+  setVectorNormalize,
   onEnter,
   onPlay,
   isAnimating,
@@ -51,6 +62,7 @@ const ExpressionRow = memo(({
   const hasContent = !!expr.mathjsString && !expr.error;
 
   const isRowActive = isHovered || isFocused;
+  const displayColor = resolveVisibleColor(expr.color, settings?.theme);
 
   const updateRowTop = () => {
     if (rowRef.current) {
@@ -74,12 +86,21 @@ const ExpressionRow = memo(({
       }
     }
 
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setShowColorPicker(false);
+        setShowVectorPopover(false);
+      }
+    }
+
     if (showColorPicker || showVectorPopover) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [showColorPicker, showVectorPopover]);
 
@@ -133,6 +154,7 @@ const ExpressionRow = memo(({
         <div className="relative flex-shrink-0 w-8 h-8 flex items-center justify-center">
           {hasContent && (
             <button
+              aria-label="Color and visibility options"
               onPointerDown={() => {
                 timerRef.current = window.setTimeout(() => {
                   setShowColorPicker(true);
@@ -155,12 +177,12 @@ const ExpressionRow = memo(({
               <div
                 className={`w-5 h-5 rounded-full border-2 transition-all ${expr.visible ? '' : 'bg-transparent border-border border-dashed'}`}
                 style={{
-                  borderColor: expr.visible ? expr.color : '',
-                  backgroundColor: expr.visible ? `${expr.color}30` : ''
+                  borderColor: expr.visible ? displayColor : '',
+                  backgroundColor: expr.visible ? `${displayColor}35` : ''
                 }}
               >
                 {expr.visible && (
-                  <div className="w-full h-full rounded-full m-auto" style={{ backgroundColor: expr.color, transform: 'scale(0.5)' }}></div>
+                  <div className="w-full h-full rounded-full m-auto" style={{ backgroundColor: displayColor, transform: 'scale(0.5)' }}></div>
                 )}
               </div>
             </button>
@@ -169,9 +191,22 @@ const ExpressionRow = memo(({
           {showColorPicker && hasContent && (
             <div ref={colorPickerRef} className="absolute left-0 top-10 z-50 bg-surface border border-border p-3 rounded-xl shadow-xl flex flex-col gap-3 min-w-[140px]">
               <div className="grid grid-cols-3 gap-2">
-                {GRAPH_COLORS.map(c => (
-                  <button key={c} onClick={() => { setColor(expr.id, c); setShowColorPicker(false); }} className="w-6 h-6 rounded-full border-2 border-transparent hover:scale-110 transition-transform" style={{ backgroundColor: c, borderColor: expr.color === c ? 'var(--color-primary)' : 'transparent' }} />
-                ))}
+                {GRAPH_COLORS.map(c => {
+                  const swatchColor = resolveVisibleColor(c, settings?.theme);
+                  const isSelected = expr.color === c;
+                  return (
+                    <button
+                      key={c}
+                      onClick={() => { setColor(expr.id, c); setShowColorPicker(false); }}
+                      className="w-6 h-6 rounded-full border-2 hover:scale-110 transition-all shadow-xs"
+                      style={{
+                        backgroundColor: swatchColor,
+                        borderColor: isSelected ? 'var(--color-primary)' : c === '#000000' ? 'rgba(255, 255, 255, 0.4)' : 'transparent'
+                      }}
+                      title={c === '#000000' && (settings?.theme === 'dark' || settings?.theme === 'oled') ? 'Black (adapts to white in dark mode)' : c}
+                    />
+                  );
+                })}
               </div>
               <button onClick={() => { toggleVisibility(expr.id); setShowColorPicker(false); }} className="text-xs font-medium bg-surface-hover py-1.5 rounded-lg hover:text-primary transition-colors">
                 {expr.visible ? 'Hide Graph' : 'Show Graph'}
@@ -204,6 +239,7 @@ const ExpressionRow = memo(({
         <>
           {!showVectorPopover && (
             <button
+              aria-label="Vector field options"
               onClick={toggleVectorPopover}
               style={{ left: `${sidebarWidth + 1}px`, top: `${popoverTop + 8}px` }}
               className={`fixed z-30 flex items-center justify-center transition-all cursor-pointer rounded-r-xl border-l-0 ${
@@ -232,7 +268,8 @@ const ExpressionRow = memo(({
               <div className="flex items-center justify-between border-b border-border pb-2">
                 <div className="flex items-center gap-1.5 font-bold text-text-primary">
                   <Compass size={15} className="text-primary" />
-                  Vector Field Options
+                  <span>Cell Vector Options</span>
+                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">Per-Cell</span>
                 </div>
                 <button
                   onClick={() => setShowVectorPopover(false)}
@@ -242,16 +279,105 @@ const ExpressionRow = memo(({
                 </button>
               </div>
 
-              {/* Color Mode Toggle */}
+              {/* Per-Cell Display Mode Toggle (Single vs Field) */}
               <div>
-                <label className="block text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-                  Color Mapping Mode
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                    Display Mode
+                  </label>
+                  <span className="text-[9px] text-text-secondary font-mono">Per-Cell</span>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 bg-background/60 rounded-xl border border-border/60">
                   <button
-                    onClick={() => updateSetting('vectorColorMode', 'monochrome')}
+                    disabled={!expr.isConstantVector}
+                    onClick={() => setVectorRenderMode?.(expr.id, 'single')}
                     className={`py-1.5 px-2 rounded-lg font-medium transition-all text-center ${
-                      settings.vectorColorMode === 'monochrome'
+                      (expr.vectorRenderMode || (expr.isConstantVector ? 'single' : 'field')) === 'single'
+                        ? 'bg-primary/20 text-primary border border-primary/30 shadow-xs font-semibold'
+                        : expr.isConstantVector
+                        ? 'text-text-secondary hover:text-text-primary'
+                        : 'opacity-40 cursor-not-allowed text-text-secondary/60'
+                    }`}
+                    title={!expr.isConstantVector ? 'Single mode requires a constant vector (free of x, y)' : 'Render singular vector from origin'}
+                  >
+                    Single
+                  </button>
+                  <button
+                    onClick={() => setVectorRenderMode?.(expr.id, 'field')}
+                    className={`py-1.5 px-2 rounded-lg font-medium transition-all text-center ${
+                      (expr.vectorRenderMode || (expr.isConstantVector ? 'single' : 'field')) === 'field'
+                        ? 'bg-primary/20 text-primary border border-primary/30 shadow-xs font-semibold'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    Field
+                  </button>
+                </div>
+                {!expr.isConstantVector && (
+                  <p className="text-[10px] text-text-secondary mt-1 italic">
+                    Single mode disabled — vector varies with x or y
+                  </p>
+                )}
+              </div>
+
+              {/* Per-Cell Arrow Length Scale Slider */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1">
+                    <span className="text-text-secondary font-medium">Length Scale</span>
+                    <span className="text-[9px] text-text-secondary font-mono">(Per-Cell)</span>
+                  </div>
+                  <span className="font-mono font-semibold text-primary">
+                    {(expr.vectorLengthScale ?? settings?.vectorLengthScale ?? 0.2).toFixed(2)}x
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0.05"
+                  max="2.0"
+                  step="0.05"
+                  value={expr.vectorLengthScale ?? settings?.vectorLengthScale ?? 0.2}
+                  onChange={(e) => setVectorLengthScale?.(expr.id, Number(e.target.value))}
+                  className="w-full accent-primary cursor-pointer h-1.5 bg-background/80 rounded-lg"
+                />
+              </div>
+
+              {/* Per-Cell Normalize (Unit Length / Slope Field) Toggle */}
+              <div className="flex items-center justify-between py-1 border-t border-border/40">
+                <div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Normalize (Unit Length)</span>
+                    <span className="text-[9px] text-text-secondary font-mono">Per-Cell</span>
+                  </div>
+                  <p className="text-[10px] text-text-secondary">Equal unit length arrows (vector field mode)</p>
+                </div>
+                <button
+                  onClick={() => setVectorNormalize?.(expr.id, !(expr.vectorNormalize ?? settings?.vectorNormalize ?? false))}
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors ${
+                    (expr.vectorNormalize ?? settings?.vectorNormalize ?? false) ? 'bg-primary' : 'bg-surface-hover border border-border'
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                      (expr.vectorNormalize ?? settings?.vectorNormalize ?? false) ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Color Mode Toggle (Per-Cell) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                    Color Mapping Mode
+                  </label>
+                  <span className="text-[9px] text-text-secondary font-mono">Per-Cell</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-background/60 rounded-xl border border-border/60">
+                  <button
+                    onClick={() => setVectorColorMode?.(expr.id, 'monochrome')}
+                    className={`py-1.5 px-2 rounded-lg font-medium transition-all text-center ${
+                      (expr.vectorColorMode || settings?.vectorColorMode || 'monochrome') === 'monochrome'
                         ? 'bg-primary/20 text-primary border border-primary/30 shadow-xs font-semibold'
                         : 'text-text-secondary hover:text-text-primary'
                     }`}
@@ -259,9 +385,9 @@ const ExpressionRow = memo(({
                     Expression Color
                   </button>
                   <button
-                    onClick={() => updateSetting('vectorColorMode', 'magnitude')}
+                    onClick={() => setVectorColorMode?.(expr.id, 'magnitude')}
                     className={`py-1.5 px-2 rounded-lg font-medium transition-all flex items-center justify-center gap-1 ${
-                      settings.vectorColorMode === 'magnitude'
+                      (expr.vectorColorMode || settings?.vectorColorMode || 'monochrome') === 'magnitude'
                         ? 'bg-primary/20 text-primary border border-primary/30 shadow-xs font-semibold'
                         : 'text-text-secondary hover:text-text-primary'
                     }`}
@@ -271,16 +397,19 @@ const ExpressionRow = memo(({
                 </div>
               </div>
 
-              {/* Vector Length Scaling Mode */}
+              {/* Vector Length Scaling Mode (Per-Cell) */}
               <div>
-                <label className="block text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-                  Length Scaling Mode
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                    Length Scaling Mode
+                  </label>
+                  <span className="text-[9px] text-text-secondary font-mono">Per-Cell</span>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 bg-background/60 rounded-xl border border-border/60">
                   <button
-                    onClick={() => updateSetting('vectorLengthMode', 'grid-relative')}
+                    onClick={() => setVectorLengthMode?.(expr.id, 'grid-relative')}
                     className={`py-1.5 px-2 rounded-lg font-medium transition-all text-center ${
-                      settings.vectorLengthMode === 'grid-relative'
+                      (expr.vectorLengthMode || settings?.vectorLengthMode || 'grid-relative') === 'grid-relative'
                         ? 'bg-primary/20 text-primary border border-primary/30 shadow-xs font-semibold'
                         : 'text-text-secondary hover:text-text-primary'
                     }`}
@@ -288,9 +417,9 @@ const ExpressionRow = memo(({
                     Grid Adaptive
                   </button>
                   <button
-                    onClick={() => updateSetting('vectorLengthMode', 'absolute')}
+                    onClick={() => setVectorLengthMode?.(expr.id, 'absolute')}
                     className={`py-1.5 px-2 rounded-lg font-medium transition-all text-center ${
-                      settings.vectorLengthMode === 'absolute'
+                      (expr.vectorLengthMode || settings?.vectorLengthMode || 'grid-relative') === 'absolute'
                         ? 'bg-primary/20 text-primary border border-primary/30 shadow-xs font-semibold'
                         : 'text-text-secondary hover:text-text-primary'
                     }`}

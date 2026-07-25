@@ -56,11 +56,11 @@ The UI is structured around React 19 functional components utilizing strict Type
 
 1. **`App.tsx`**: Top-level router entry point using `HashRouter` for GitHub Pages compatibility.
 2. **`ManifoldApp.tsx`**: Primary container for the Manifold scratchpad layout. It maintains:
-   - `expressions`: List of formula blocks containing LaTeX strings, parsed ASTs, color properties, visibility toggles, and evaluation errors.
+   - `expressions`: List of formula blocks containing LaTeX strings, parsed ASTs, color properties, visibility toggles, evaluation errors, and per-cell vector settings (`vectorRenderMode`, `vectorLengthScale`, `vectorColorMode`, `vectorLengthMode`, `vectorNormalize`).
    - `viewport`: Mathematical coordinate boundaries (`xMin`, `xMax`, `yMin`, `yMax`).
    - `gridStep`: Dynamically calculated grid line spacing based on the current zoom level.
    - `astPreview`: Toggle state for inspecting raw AST structures.
-3. **`ExpressionRow.tsx`**: Individual draggable mathematical input row. Wrapped in `@dnd-kit/sortable` for fluid drag-and-drop re-ordering. Integrates [MathInput.tsx](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/src/components/MathInput.tsx).
+3. **`ExpressionRow.tsx`**: Individual draggable mathematical input row. Wrapped in `@dnd-kit/sortable` for fluid drag-and-drop re-ordering. Integrates [MathInput.tsx](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/src/components/MathInput.tsx) and per-cell options popovers for vector field visualization. *See [linear-algebra-and-vector-fields.md](./linear-algebra-and-vector-fields.md).*
 4. **`MathInput.tsx`**: React wrapper around the `<math-field>` Web Component from [MathLive](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/mathlive-latex.md).
 5. **`WebGLGraphCanvas.tsx`**: High-performance interactive canvas component. Orchestrates WebGL context initialization, GLSL shader compilation, uniform uploads, and mouse drag/wheel gesture handlers.
 6. **`VisualAST.tsx`**: Structural inspector tree view for visualizing `ManifoldNode` expressions.

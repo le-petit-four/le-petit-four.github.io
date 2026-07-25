@@ -18,7 +18,17 @@ describe('Expression template parsing', () => {
     const parseRes = parseExpression(null, initialLatex);
 
     expect(parseRes.isVector).toBe(true);
+    expect(parseRes.isConstantVector).toBe(false);
     expect(parseRes.mathjsString).toBe('[[(-y)], [x]]');
     expect(parseRes.error).toBeUndefined();
+  });
+
+  it('detects constant vector template LaTeX and marks isConstantVector true', () => {
+    const initialLatex = '\\begin{bmatrix} 3 \\\\ 4 \\end{bmatrix}';
+    const parseRes = parseExpression(null, initialLatex);
+
+    expect(parseRes.isVector).toBe(true);
+    expect(parseRes.isConstantVector).toBe(true);
+    expect(parseRes.constantVectorValue).toEqual([3, 4]);
   });
 });

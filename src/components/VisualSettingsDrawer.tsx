@@ -481,108 +481,167 @@ export default function VisualSettingsDrawer({
           {/* TAB 4: VECTOR FIELDS */}
           {activeTab === 'vectors' && (
             <div className="space-y-6">
+              {/* Category 1: Per-Cell Vector Options Info */}
+              <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl space-y-2 text-xs">
+                <div className="flex items-center justify-between font-bold text-primary">
+                  <span>Per-Cell Vector Controls</span>
+                  <span className="text-[9px] font-mono uppercase bg-primary/20 text-primary px-1.5 py-0.5 rounded">Row Popover</span>
+                </div>
+                <p className="text-text-secondary text-[11px] leading-relaxed">
+                  Vector display modes (<strong>Single</strong> vs <strong>Field</strong>) and individual arrow <strong>Length Scale</strong> can be customized per expression row using the arrow popover next to each vector cell.
+                </p>
+              </div>
+
+              {/* Category 2: Global Constant Vector Default */}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-text-primary">Sampling Grid Spacing</label>
-                  <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                    {settings.vectorGridStep.toFixed(2)}x
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.2"
-                  max="1.5"
-                  step="0.05"
-                  value={settings.vectorGridStep}
-                  onChange={(e) => updateSetting('vectorGridStep', Number(e.target.value))}
-                  className="w-full accent-primary cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-text-secondary mt-1">
-                  <span>Ultra Dense (0.2x)</span>
-                  <span>Standard (1.0x)</span>
-                  <span>Sparse (1.5x)</span>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-border">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-text-primary">Vector Length Scale</label>
-                  <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                    {settings.vectorLengthScale.toFixed(2)}x
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.05"
-                  max="2.0"
-                  step="0.05"
-                  value={settings.vectorLengthScale}
-                  onChange={(e) => updateSetting('vectorLengthScale', Number(e.target.value))}
-                  className="w-full accent-primary cursor-pointer"
-                />
-              </div>
-
-              <div className="pt-4 border-t border-border flex items-center justify-between">
-                <div>
-                  <h4 className="text-sm font-medium text-text-primary">Normalize Vectors</h4>
-                  <p className="text-xs text-text-secondary">Force all vector arrows to a uniform length</p>
-                </div>
-                <button
-                  onClick={() => updateSetting('vectorNormalize', !settings.vectorNormalize)}
-                  className={`w-12 h-6 rounded-full p-1 transition-colors ${
-                    settings.vectorNormalize ? 'bg-primary' : 'bg-surface-hover'
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                      settings.vectorNormalize ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <div className="pt-4 border-t border-border">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector Length Mode</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-2">Default Constant Vector Display</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'grid-relative', label: 'Grid Relative (Adaptive)', desc: 'Scales with zoom so constant fields remain visible' },
-                    { id: 'absolute', label: 'Math Absolute', desc: 'Strict coordinate space length displacement' },
-                  ].map((lm) => (
+                    { id: 'origin', label: 'Single Vector (Origin)', desc: 'Singular position vector from (0,0) at true math length' },
+                    { id: 'field', label: 'Grid Vector Field', desc: 'Repeated vector field sampling on grid' },
+                  ].map((cv) => (
                     <button
-                      key={lm.id}
-                      onClick={() => updateSetting('vectorLengthMode', lm.id as any)}
+                      key={cv.id}
+                      onClick={() => updateSetting('constantVectorMode', cv.id as any)}
                       className={`p-2.5 rounded-lg text-left border transition-colors flex flex-col justify-between ${
-                        settings.vectorLengthMode === lm.id
+                        settings.constantVectorMode === cv.id
                           ? 'bg-primary/20 text-primary border-primary/50 font-medium'
                           : 'border-border text-text-secondary hover:bg-surface-hover'
                       }`}
                     >
-                      <span className="text-xs font-medium text-text-primary">{lm.label}</span>
-                      <span className="text-[10px] text-text-secondary mt-1">{lm.desc}</span>
+                      <span className="text-xs font-medium text-text-primary">{cv.label}</span>
+                      <span className="text-[10px] text-text-secondary mt-1">{cv.desc}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-border">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector Color Mapping</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'monochrome', label: 'Expression Color' },
-                    { id: 'magnitude', label: 'Magnitude Heatmap' },
-                  ].map((cm) => (
-                    <button
-                      key={cm.id}
-                      onClick={() => updateSetting('vectorColorMode', cm.id as any)}
-                      className={`py-2 px-3 rounded-lg text-xs font-medium border transition-colors ${
-                        settings.vectorColorMode === cm.id
-                          ? 'bg-primary/20 text-primary border-primary/50'
-                          : 'border-border text-text-secondary hover:bg-surface-hover'
+              {/* Category 3: Global Vector Field Settings */}
+              <div className="pt-4 border-t border-border space-y-6">
+                <div className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Global Field Defaults</div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-sm font-medium text-text-primary">Global Default Length Scale</label>
+                    <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                      {settings.vectorLengthScale.toFixed(2)}x
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.05"
+                    max="2.0"
+                    step="0.05"
+                    value={settings.vectorLengthScale}
+                    onChange={(e) => updateSetting('vectorLengthScale', Number(e.target.value))}
+                    className="w-full accent-primary cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-sm font-medium text-text-primary">Sampling Grid Spacing</label>
+                    <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                      {settings.vectorGridStep.toFixed(2)}x
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.2"
+                    max="1.5"
+                    step="0.05"
+                    value={settings.vectorGridStep}
+                    onChange={(e) => updateSetting('vectorGridStep', Number(e.target.value))}
+                    className="w-full accent-primary cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-text-secondary mt-1">
+                    <span>Ultra Dense (0.2x)</span>
+                    <span>Standard (1.0x)</span>
+                    <span>Sparse (1.5x)</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-sm font-medium text-text-primary">Normalize Vectors</h4>
+                    <p className="text-xs text-text-secondary">Force all vector arrows to a uniform length</p>
+                  </div>
+                  <button
+                    onClick={() => updateSetting('vectorNormalize', !settings.vectorNormalize)}
+                    className={`w-12 h-6 rounded-full p-1 transition-colors ${
+                      settings.vectorNormalize ? 'bg-primary' : 'bg-surface-hover'
+                    }`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                        settings.vectorNormalize ? 'translate-x-6' : 'translate-x-0'
                       }`}
-                    >
-                      {cm.label}
-                    </button>
-                  ))}
+                    />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector Length Mode</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: 'grid-relative', label: 'Grid Relative (Adaptive)', desc: 'Scales with zoom so constant fields remain visible' },
+                      { id: 'absolute', label: 'Math Absolute', desc: 'Strict coordinate space length displacement' },
+                    ].map((lm) => (
+                      <button
+                        key={lm.id}
+                        onClick={() => updateSetting('vectorLengthMode', lm.id as any)}
+                        className={`p-2.5 rounded-lg text-left border transition-colors flex flex-col justify-between ${
+                          settings.vectorLengthMode === lm.id
+                            ? 'bg-primary/20 text-primary border-primary/50 font-medium'
+                            : 'border-border text-text-secondary hover:bg-surface-hover'
+                        }`}
+                      >
+                        <span className="text-xs font-medium text-text-primary">{lm.label}</span>
+                        <span className="text-[10px] text-text-secondary mt-1">{lm.desc}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector Color Mapping</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: 'monochrome', label: 'Expression Color' },
+                      { id: 'magnitude', label: 'Magnitude Heatmap' },
+                    ].map((cm) => (
+                      <button
+                        key={cm.id}
+                        onClick={() => updateSetting('vectorColorMode', cm.id as any)}
+                        className={`py-2 px-3 rounded-lg text-xs font-medium border transition-colors ${
+                          settings.vectorColorMode === cm.id
+                            ? 'bg-primary/20 text-primary border-primary/50'
+                            : 'border-border text-text-secondary hover:bg-surface-hover'
+                        }`}
+                      >
+                        {cm.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-sm font-medium text-text-primary">Vector Tip Coordinates</h4>
+                    <p className="text-xs text-text-secondary">Show coordinate label (x,y) at singular vector tips</p>
+                  </div>
+                  <button
+                    onClick={() => updateSetting('showVectorLabels', !settings.showVectorLabels)}
+                    className={`w-12 h-6 rounded-full p-1 transition-colors ${
+                      settings.showVectorLabels ? 'bg-primary' : 'bg-surface-hover'
+                    }`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                        settings.showVectorLabels ? 'translate-x-6' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
                 </div>
               </div>
             </div>
