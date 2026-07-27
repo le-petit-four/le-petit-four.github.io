@@ -95,7 +95,7 @@ For implicit equations ($f(x,y) = 0$), CPU rendering divides the viewport into a
 
 ### 3. Vector Fields & Constant Vectors
 - **Constant Vectors**: Constant 2D vectors $[v_x, v_y]$ are detected during AST evaluation and rendered as singular position vectors originating at $(0,0) \to (v_x, v_y)$ at true 1:1 scale with bracket tip labels `[v_x, v_y]` and origin anchor dots.
-- **Variable Vector Fields**: Evaluated on a dynamic grid with **100% Linear Viewport-Adaptive Field Scaling** ($S_{\text{viewport}} = \frac{1.0 \cdot vStep \cdot (\text{lenScale} / 0.2)}{\bar{M}}$). The average rendered vector arrow length across visible screen grid points is guaranteed to equal **1.0 grid step** ($1.0 \cdot vStep$).
+- **Variable Vector Fields**: Evaluated on a dynamic grid with **100% Linear Viewport-Adaptive Field Scaling** ($S_{\text{viewport}} = \frac{1.0 \cdot vStep \cdot (\text{lenScale} / 0.2)}{\bar{M}}$). The average rendered vector arrow length across visible screen grid points is guaranteed to equal **1.0 grid step** ($1.0 \cdot vStep$). Undefined or infinite evaluation points at asymptote boundaries (e.g., $x = 0$ in $[1, 1 - y/x]$) are strictly filtered via `Number.isFinite` during magnitude sampling and rendering, preventing scale factor corruption.
 - **Per-Cell Customization**: Supports per-cell overrides for Single vs Field display, Arrow Length Scale, Per-Cell Normalization (vector field mode), and Per-Cell Color Mapping (Expression Color vs Heatmap).
 - *See [linear-algebra-and-vector-fields.md](./linear-algebra-and-vector-fields.md) for complete technical architecture.*
 

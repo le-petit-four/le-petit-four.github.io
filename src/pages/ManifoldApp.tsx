@@ -6,17 +6,18 @@ import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 
 import WebGLGraphCanvas from '../components/WebGLGraphCanvas';
-import { parseExpression } from '../engine/evaluator';
-import VisualAST from '../components/VisualAST';
+import ASTExplorerPanel from '../components/ASTExplorerPanel';
 import ExpressionRow from '../components/ExpressionRow';
 import { useExpressions } from '../hooks/useExpressions';
 import { useVisualSettings } from '../hooks/useVisualSettings';
 import VisualSettingsDrawer from '../components/VisualSettingsDrawer';
 import ManifoldLogo from '../components/ManifoldLogo';
 import NewCellPopover from '../components/NewCellPopover';
+import AlgebraSandbox from '../components/AlgebraSandbox';
 
 export default function ManifoldApp() {
   const [activeTab, setActiveTab] = useState<'algebra' | 'geometry' | 'sets'>('algebra');
+  const [mainView, setMainView] = useState<'graph' | 'sandbox'>('graph');
 
   const {
     expressions,
@@ -36,6 +37,9 @@ export default function ManifoldApp() {
   const { settings, updateSetting, resetToDefaults } = useVisualSettings();
 
   const [showInspector, setShowInspector] = useState(false);
+  const [astLayoutMode, setAstLayoutMode] = useState<'full' | 'split'>('full');
+  const [astSplitHeight, setAstSplitHeight] = useState<number>(50); // percentage
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'appearance' | 'animation' | 'grid' | 'vectors' | 'performance'>('appearance');
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
@@ -76,6 +80,8 @@ export default function ManifoldApp() {
       if (e.key === 'Escape') {
         if (kv && kv.visible) {
           kv.hide();
+        } else {
+          setIsSettingsOpen(false);
         }
       }
     };
@@ -109,6 +115,7 @@ export default function ManifoldApp() {
   });
 
   const isResizingRef = useRef(false);
+  const isAstResizingRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -116,24 +123,62 @@ export default function ManifoldApp() {
     } catch {}
   }, [sidebarWidth]);
 
-  const handlePointerDownResize = (e: React.PointerEvent) => {
+  const handlePointerDownResize = () => {
     isResizingRef.current = true;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-  };
 
-  const handlePointerMoveResize = (e: React.PointerEvent) => {
-    if (!isResizingRef.current) return;
-    const newWidth = Math.min(700, Math.max(320, e.clientX));
-    setSidebarWidth(newWidth);
-  };
+    const onPointerMove = (ev: PointerEvent) => {
+      if (!isResizingRef.current || (ev.buttons & 1) === 0) {
+        stopResizing();
+        return;
+      }
+      const newWidth = Math.min(700, Math.max(320, ev.clientX));
+      setSidebarWidth(newWidth);
+    };
 
-  const handlePointerUpResize = (e: React.PointerEvent) => {
-    if (isResizingRef.current) {
+    const stopResizing = () => {
       isResizingRef.current = false;
-      try {
-        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-      } catch {}
-    }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', stopResizing);
+      window.removeEventListener('pointercancel', stopResizing);
+      window.removeEventListener('mouseleave', stopResizing);
+      window.removeEventListener('blur', stopResizing);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', stopResizing);
+    window.addEventListener('pointercancel', stopResizing);
+    window.addEventListener('mouseleave', stopResizing);
+    window.addEventListener('blur', stopResizing);
+  };
+
+  const handlePointerDownAstResize = () => {
+    isAstResizingRef.current = true;
+
+    const onPointerMove = (ev: PointerEvent) => {
+      if (!isAstResizingRef.current || !containerRef.current || (ev.buttons & 1) === 0) {
+        stopResizing();
+        return;
+      }
+      const rect = containerRef.current.getBoundingClientRect();
+      const relativeY = ev.clientY - rect.top;
+      const percentage = ((rect.height - relativeY) / rect.height) * 100;
+      setAstSplitHeight(Math.min(80, Math.max(20, percentage)));
+    };
+
+    const stopResizing = () => {
+      isAstResizingRef.current = false;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', stopResizing);
+      window.removeEventListener('pointercancel', stopResizing);
+      window.removeEventListener('mouseleave', stopResizing);
+      window.removeEventListener('blur', stopResizing);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', stopResizing);
+    window.addEventListener('pointercancel', stopResizing);
+    window.addEventListener('mouseleave', stopResizing);
+    window.addEventListener('blur', stopResizing);
   };
 
   return (
@@ -146,9 +191,6 @@ export default function ManifoldApp() {
         {/* Resize Splitter Handle */}
         <div
           onPointerDown={handlePointerDownResize}
-          onPointerMove={handlePointerMoveResize}
-          onPointerUp={handlePointerUpResize}
-          onPointerCancel={handlePointerUpResize}
           className="absolute top-0 right-0 w-2 h-full cursor-col-resize hover:bg-primary/40 active:bg-primary z-30 transition-colors"
           title="Drag to resize sidebar"
         />
@@ -161,9 +203,21 @@ export default function ManifoldApp() {
               textClassName="text-xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-primary via-purple-300 to-accent"
             />
           </Link>
-          <span className="text-[11px] uppercase tracking-widest font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
-            Sandbox
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] uppercase tracking-widest font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
+              Sandbox
+            </span>
+            <button
+              onClick={() => setMainView(mainView === 'graph' ? 'sandbox' : 'graph')}
+              className={`text-xs font-semibold px-2.5 py-1 rounded-md transition-colors cursor-pointer border ${
+                mainView === 'sandbox'
+                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                  : 'bg-surface-hover text-text-secondary hover:text-text-primary border-border/60'
+              }`}
+            >
+              {mainView === 'sandbox' ? 'Grapher View' : 'Algebra CAS'}
+            </button>
+          </div>
         </div>
 
         <div className="flex border-b border-border p-2 gap-2 bg-background/50 backdrop-blur-sm">
@@ -260,7 +314,7 @@ export default function ManifoldApp() {
 
           <button
             onClick={() => setShowInspector(!showInspector)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm cursor-pointer ${
               showInspector
                 ? 'bg-primary/20 text-primary ring-1 ring-primary/50'
                 : 'bg-surface-hover text-text-primary hover:bg-surface-hover/80'
@@ -274,69 +328,87 @@ export default function ManifoldApp() {
 
       {/* Main Area */}
       <main className="flex-1 relative bg-background flex flex-col min-w-0" ref={containerRef}>
-        {/* Canvas Area */}
-        <div className={`relative w-full ${showInspector ? 'h-1/2 border-b border-border' : 'h-full'}`}>
-          <WebGLGraphCanvas
-            expressions={expressions}
-            animatingMatrixId={animatingMatrixId}
-            settings={settings}
-            updateSetting={updateSetting}
-            onOpenSettings={handleOpenSettings}
-            className="absolute inset-0 cursor-crosshair z-0 w-full h-full"
-          />
-        </div>
-
-        {/* AST Inspector Split Screen */}
-        {showInspector && (
-          <div className="h-1/2 w-full z-10 bg-surface border-t border-border overflow-y-auto p-6 flex flex-col gap-8 shadow-inner animate-in fade-in slide-in-from-bottom-8">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-lg flex items-center gap-2">
-                <Bug size={18} className="text-primary" />
-                Visual Abstract Syntax Tree
-              </h2>
-              <button onClick={() => setShowInspector(false)} className="p-2 hover:bg-surface-hover rounded-lg">
-                <X size={20} />
-              </button>
+        {mainView === 'sandbox' ? (
+          <div className="w-full h-full overflow-y-auto bg-background">
+            <AlgebraSandbox />
+          </div>
+        ) : showInspector && astLayoutMode === 'full' ? (
+          /* AST Explorer Full Screen Main View (Default) */
+          <div className="w-full h-full z-10 animate-in fade-in duration-200">
+            <ASTExplorerPanel
+              expressions={expressions}
+              onClose={() => setShowInspector(false)}
+              layoutMode={astLayoutMode}
+              onToggleLayoutMode={() => setAstLayoutMode('split')}
+            />
+          </div>
+        ) : showInspector && astLayoutMode === 'split' ? (
+          /* Split View Mode with Draggable Resizer */
+          <div className="w-full h-full flex flex-col relative overflow-hidden">
+            {/* Top: Canvas Area */}
+            <div
+              style={{ height: `${100 - astSplitHeight}%` }}
+              className="relative w-full overflow-hidden"
+            >
+              <WebGLGraphCanvas
+                expressions={expressions}
+                animatingMatrixId={animatingMatrixId}
+                settings={settings}
+                updateSetting={updateSetting}
+                onOpenSettings={handleOpenSettings}
+                className="absolute inset-0 cursor-crosshair z-0 w-full h-full"
+              />
             </div>
 
-            <div className="flex gap-12 overflow-x-auto pb-8 snap-x">
-              {expressions.map((expr, i) => (
-                <div
-                  key={'ast-' + expr.id}
-                  className="min-w-fit snap-center flex flex-col gap-4 bg-background p-6 rounded-2xl border border-border shadow-lg"
-                >
-                  <div className="text-sm font-medium text-text-secondary flex items-center gap-2 border-b border-border pb-4">
-                    <span className="bg-primary/20 text-primary px-2 py-0.5 rounded text-xs">Expr {i + 1}</span>
-                    <span className="font-mono">{expr.mathjsString || '(empty)'}</span>
-                  </div>
-                  <div className="flex-1 flex items-center justify-center pt-4">
-                    {expr.mathJSON && !expr.error ? (
-                      <VisualAST node={parseExpression(expr.mathJSON).node} />
-                    ) : (
-                      <span className="text-text-secondary/50 text-sm italic">
-                        {expr.error || 'Type an expression to see its AST'}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
+            {/* Draggable Vertical Splitter Handle */}
+            <div
+              onPointerDown={handlePointerDownAstResize}
+              className="h-2 w-full bg-surface-hover hover:bg-primary/40 active:bg-primary cursor-row-resize z-30 transition-colors flex items-center justify-center border-y border-border/80"
+              title="Drag up or down to resize AST panel height"
+            >
+              <div className="w-10 h-0.5 rounded-full bg-border" />
             </div>
+
+            {/* Bottom: AST Panel Area */}
+            <div
+              style={{ height: `${astSplitHeight}%` }}
+              className="w-full z-10 overflow-hidden shadow-inner animate-in fade-in duration-200"
+            >
+              <ASTExplorerPanel
+                expressions={expressions}
+                onClose={() => setShowInspector(false)}
+                layoutMode={astLayoutMode}
+                onToggleLayoutMode={() => setAstLayoutMode('full')}
+              />
+            </div>
+          </div>
+        ) : (
+          /* Normal Full Canvas View */
+          <div className="relative w-full h-full">
+            <WebGLGraphCanvas
+              expressions={expressions}
+              animatingMatrixId={animatingMatrixId}
+              settings={settings}
+              updateSetting={updateSetting}
+              onOpenSettings={handleOpenSettings}
+              className="absolute inset-0 cursor-crosshair z-0 w-full h-full"
+            />
           </div>
         )}
       </main>
 
-      {/* Floating Close Keyboard Button */}
+      {/* Floating On-Screen Keyboard Close Tab (Seamless matching keyboard frame style) */}
       {isKeyboardOpen && (
         <button
           onClick={() => {
             const kv = (window as any).mathVirtualKeyboard;
             if (kv) kv.hide();
           }}
-          className="fixed left-4 z-[9999] bg-surface/95 backdrop-blur-md text-text-primary border border-border shadow-2xl rounded-t-xl px-5 py-2 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-4 cursor-pointer text-sm"
+          className="fixed left-6 z-[9999] bg-[#18181c] text-text-primary border-t border-x border-border/80 shadow-2xl rounded-t-xl px-4 py-1.5 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-2 cursor-pointer text-xs"
           style={{ bottom: 'var(--keyboard-height, 0px)' }}
           title="Close Virtual Math Keyboard (Esc)"
         >
-          <X size={18} className="text-primary shrink-0" />
+          <X size={15} className="text-primary shrink-0" />
           <span>Close Keyboard</span>
           <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 ml-1">
             Esc

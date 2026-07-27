@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import 'mathlive';
 import type { MathfieldElement } from 'mathlive';
+import { ComputeEngine } from '@cortex-js/compute-engine';
 import { hasUnbalancedLatexBrackets, parseLatexToMathJSON } from '../engine/evaluator';
 import { materializeGhostFences, convertVectorOrMatrixToBmatrix } from '../engine/latexUtils';
 
@@ -302,10 +303,7 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
     }
 
     if (typeof window !== 'undefined' && (window as any).MathfieldElement && !(window as any).MathfieldElement.computeEngine) {
-      import('@cortex-js/compute-engine').then(({ ComputeEngine }) => {
-        const ce = new ComputeEngine();
-        (window as any).MathfieldElement.computeEngine = ce;
-      });
+      (window as any).MathfieldElement.computeEngine = new ComputeEngine();
     }
 
     return () => {

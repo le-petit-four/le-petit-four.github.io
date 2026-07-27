@@ -178,6 +178,7 @@ export default function WebGLGraphCanvas({
             evaluate: compiledEval,
             color: itemColor,
             type: parsed.plotType,
+            domainConstraints: parsed.domainConstraints,
           });
         } catch {}
       } else {
@@ -398,7 +399,7 @@ export default function WebGLGraphCanvas({
         ctx.beginPath();
 
         if (expr.type === 'explicit-y') {
-          plotExplicitY(ctx, expr.evaluate, overlay.width, overlay.height, xMin, xMax, mathToPxY);
+          plotExplicitY(ctx, expr.evaluate, overlay.width, overlay.height, xMin, xMax, mathToPxY, expr.domainConstraints);
         } else if (expr.type === 'explicit-x') {
           plotExplicitX(ctx, expr.evaluate, overlay.width, overlay.height, yMin, yMax, scaleX, originX);
         }
@@ -512,11 +513,13 @@ export default function WebGLGraphCanvas({
               if (Array.isArray(val) && val.length >= 2) {
                 const vx = Array.isArray(val[0]) ? val[0][0] : val[0];
                 const vy = Array.isArray(val[1]) ? val[1][0] : val[1];
-                if (typeof vx === 'number' && typeof vy === 'number' && !isNaN(vx) && !isNaN(vy)) {
+                if (Number.isFinite(vx) && Number.isFinite(vy)) {
                   const m = Math.hypot(vx, vy);
-                  sumMag += m;
-                  countMag++;
-                  if (m > maxVisibleMag) maxVisibleMag = m;
+                  if (Number.isFinite(m)) {
+                    sumMag += m;
+                    countMag++;
+                    if (m > maxVisibleMag) maxVisibleMag = m;
+                  }
                 }
               }
             } catch {}
@@ -542,9 +545,10 @@ export default function WebGLGraphCanvas({
               if (Array.isArray(val) && val.length >= 2) {
                 let vx = Array.isArray(val[0]) ? val[0][0] : val[0];
                 let vy = Array.isArray(val[1]) ? val[1][0] : val[1];
-                if (typeof vx !== 'number' || typeof vy !== 'number' || isNaN(vx) || isNaN(vy)) continue;
+                if (!Number.isFinite(vx) || !Number.isFinite(vy)) continue;
 
                 const mag = Math.hypot(vx, vy);
+                if (!Number.isFinite(mag)) continue;
 
                 if (effectiveNormalize) {
                   if (mag > 1e-6) {
@@ -584,7 +588,7 @@ export default function WebGLGraphCanvas({
 
                 let arrowColor = vec.color;
                 if (effectiveColorMode === 'magnitude') {
-                  const normRatio = Math.min(1.0, Math.max(0.0, mag / maxVisibleMag));
+                  const normRatio = maxVisibleMag > 0 ? Math.min(1.0, Math.max(0.0, mag / maxVisibleMag)) : 0;
                   const hue = (1.0 - normRatio) * 240; // 240=Blue (slow/min), 120=Green, 0=Red (fast/max)
                   arrowColor = `hsl(${hue.toFixed(1)}, 90%, 55%)`;
                 }
@@ -697,30 +701,59 @@ export default function WebGLGraphCanvas({
     (e.target as HTMLElement).releasePointerCapture(e.pointerId);
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
-    interruptAnimation();
-    if (!canvasRef.current) return;
+  // Native Non-Passive Wheel & Trackpad Pinch Zoom Listener
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
 
-    const rect = canvasRef.current.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const w = canvasRef.current.clientWidth;
-    const h = canvasRef.current.clientHeight;
+    const handleNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      interruptAnimation();
 
-    const mathX = viewMinRef.current.x + (mx / w) * (viewMaxRef.current.x - viewMinRef.current.x);
-    const mathY = viewMaxRef.current.y - (my / h) * (viewMaxRef.current.y - viewMinRef.current.y);
-    const zoom = e.deltaY > 0 ? 1.1 : 1 / 1.1;
+      const rect = overlay.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const w = overlay.clientWidth;
+      const h = overlay.clientHeight;
+      if (w === 0 || h === 0) return;
 
-    viewMinRef.current = {
-      x: mathX - (mathX - viewMinRef.current.x) * zoom,
-      y: mathY - (mathY - viewMinRef.current.y) * zoom,
+      const rx = mx / w;
+      const ry = my / h;
+      const currentSpanX = viewMaxRef.current.x - viewMinRef.current.x;
+      const currentSpanY = viewMaxRef.current.y - viewMinRef.current.y;
+
+      const mathX = viewMinRef.current.x + rx * currentSpanX;
+      const mathY = viewMaxRef.current.y - ry * currentSpanY;
+
+      // Trackpad pinch vs discrete mouse wheel scale calculation
+      let zoomFactor: number;
+      if (e.ctrlKey) {
+        // Trackpad pinch gesture (e.ctrlKey === true)
+        zoomFactor = Math.exp(e.deltaY * 0.005);
+      } else {
+        // Standard mouse wheel
+        zoomFactor = e.deltaY > 0 ? 1.1 : 1 / 1.1;
+      }
+
+      const newSpanX = currentSpanX * zoomFactor;
+      const newSpanY = currentSpanY * zoomFactor;
+
+      viewMinRef.current = {
+        x: mathX - rx * newSpanX,
+        y: mathY - (1 - ry) * newSpanY,
+      };
+      viewMaxRef.current = {
+        x: mathX + (1 - rx) * newSpanX,
+        y: mathY + ry * newSpanY,
+      };
+      updateView();
     };
-    viewMaxRef.current = {
-      x: mathX + (viewMaxRef.current.x - mathX) * zoom,
-      y: mathY + (viewMaxRef.current.y - mathY) * zoom,
+
+    overlay.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      overlay.removeEventListener('wheel', handleNativeWheel);
     };
-    updateView();
-  };
+  }, []);
 
   const handleZoomIn = () => {
     const cx = (viewMinRef.current.x + viewMaxRef.current.x) / 2;
@@ -805,11 +838,10 @@ export default function WebGLGraphCanvas({
       }
     }
 
-    const startY = Math.ceil(yMin / step) * step;
-    const endY = Math.floor(yMax / step) * step;
-
     if (xMin <= 0 && xMax >= 0) {
-      const xPos = ((0 - xMin) / (xMax - xMin)) * 100;
+      const xPos = (-xMin / (xMax - xMin)) * 100;
+      const startY = Math.ceil(yMin / step) * step;
+      const endY = Math.floor(yMax / step) * step;
       for (let y = startY; y <= endY; y += step) {
         if (Math.abs(y) < 1e-9 || y > yMax || y < yMin) continue;
         const yPos = ((yMax - y) / (yMax - yMin)) * 100;
@@ -831,11 +863,14 @@ export default function WebGLGraphCanvas({
           </div>
         );
       }
+    }
 
+    if (xMin <= 0 && xMax >= 0 && yMin <= 0 && yMax >= 0) {
+      const xPos = (-xMin / (xMax - xMin)) * 100;
       const originYPos = (yMax / (yMax - yMin)) * 100;
       arr.push(
         <div
-          key="origin"
+          key="origin-0"
           className="absolute ml-1 mt-1 pointer-events-none select-none transition-colors"
           style={{
             left: `${xPos}%`,
@@ -868,7 +903,6 @@ export default function WebGLGraphCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onWheel={handleWheel}
         style={{ touchAction: 'none' }}
       />
       <div className="absolute inset-0 pointer-events-none">{labels}</div>

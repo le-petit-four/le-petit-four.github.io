@@ -32,7 +32,7 @@ export function drawVectorField(ctx: CanvasRenderingContext2D, compiled: any, sc
         const rawVal = compiled.evaluate({ x, y, e: Math.E, pi: Math.PI });
         const val = rawVal && rawVal.toArray ? rawVal.toArray() : rawVal;
 
-        if (Array.isArray(val) && val.length === 2 && typeof val[0] === 'number') {
+        if (Array.isArray(val) && val.length === 2 && Number.isFinite(val[0]) && Number.isFinite(val[1])) {
           const vx = val[0] * vecScale;
           const vy = val[1] * vecScale;
 
@@ -191,12 +191,30 @@ export function drawTransformedGrid(
   }
 }
 
-export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, width: number, height: number, minX: number, maxX: number, mapY: (y: number) => number) {
-  const points: { px: number; py: number; mathY: number; valid: boolean }[] = [];
+export function plotExplicitY(
+  ctx: CanvasRenderingContext2D,
+  compiled: any,
+  width: number,
+  height: number,
+  minX: number,
+  maxX: number,
+  mapY: (y: number) => number,
+  domainConstraints?: { forbiddenVar?: string; forbiddenValue?: number }[]
+) {
+  const points: { px: number; py: number; mathX: number; mathY: number; valid: boolean }[] = [];
+  const domainHoles: { px: number; py: number }[] = [];
   const maxDepth = 6;
   const pixelTolerance = 0.5;
 
   const evalMath = (mathX: number) => {
+    // Check if mathX is at a domain constraint hole
+    if (domainConstraints && domainConstraints.length > 0) {
+      for (const c of domainConstraints) {
+        if (c.forbiddenValue !== undefined && Math.abs(mathX - c.forbiddenValue) < 1e-4) {
+          return NaN;
+        }
+      }
+    }
     try {
       const val = compiled.evaluate({ x: mathX, e: Math.E, pi: Math.PI });
       if (typeof val === 'number' && !isNaN(val) && isFinite(val)) return val;
@@ -210,7 +228,7 @@ export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, widt
 
   const sample = (x0: number, y0: number, px0: number, py0: number, x1: number, y1: number, px1: number, py1: number, depth: number) => {
     if (depth >= maxDepth) {
-      points.push({ px: px1, py: py1, mathY: y1, valid: !isNaN(y1) });
+      points.push({ px: px1, py: py1, mathX: x1, mathY: y1, valid: !isNaN(y1) });
       return;
     }
 
@@ -239,8 +257,8 @@ export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, widt
       sample(x0, y0, px0, py0, midX, midY, midPx, midPy, depth + 1);
       sample(midX, midY, midPx, midPy, x1, y1, px1, py1, depth + 1);
     } else {
-      points.push({ px: midPx, py: midPy, mathY: midY, valid: true });
-      points.push({ px: px1, py: py1, mathY: y1, valid: true });
+      points.push({ px: midPx, py: midPy, mathX: midX, mathY: midY, valid: true });
+      points.push({ px: px1, py: py1, mathX: x1, mathY: y1, valid: true });
     }
   };
 
@@ -250,7 +268,7 @@ export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, widt
   let prevPx = getPx(prevX);
   let prevPy = isNaN(prevY) ? NaN : mapY(prevY);
 
-  points.push({ px: prevPx, py: prevPy, mathY: prevY, valid: !isNaN(prevY) });
+  points.push({ px: prevPx, py: prevPy, mathX: prevX, mathY: prevY, valid: !isNaN(prevY) });
 
   for (let i = 1; i <= initialSteps; i++) {
     const nextX = minX + (i / initialSteps) * (maxX - minX);
@@ -266,11 +284,27 @@ export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, widt
     prevPy = nextPy;
   }
 
-  // Render the points
+  // Detect domain restriction hole coordinates for rendering open circle markers
+  if (domainConstraints && domainConstraints.length > 0) {
+    for (const c of domainConstraints) {
+      if (c.forbiddenValue !== undefined && c.forbiddenValue >= minX && c.forbiddenValue <= maxX) {
+        const holeX = c.forbiddenValue;
+        // Limit point evaluation near hole
+        const leftY = evalMath(holeX - 1e-4);
+        const rightY = evalMath(holeX + 1e-4);
+        const limitY = !isNaN(leftY) ? leftY : !isNaN(rightY) ? rightY : NaN;
+        if (!isNaN(limitY)) {
+          domainHoles.push({ px: getPx(holeX), py: mapY(limitY) });
+        }
+      }
+    }
+  }
+
+  // Render line segments
   let first = true;
   for (let i = 0; i < points.length; i++) {
     const pt = points[i];
-    if (!pt.valid) {
+    if (!pt.valid || !Number.isFinite(pt.px) || !Number.isFinite(pt.py)) {
       first = true;
       continue;
     }
@@ -285,10 +319,27 @@ export function plotExplicitY(ctx: CanvasRenderingContext2D, compiled: any, widt
       const isAsymptote = mathProduct < 0 && Math.abs(dy) > height * 0.4;
 
       if (isAsymptote) {
-        ctx.moveTo(pt.px, pt.py); // Break the line at vertical asymptote
+        ctx.moveTo(pt.px, pt.py); // Break line at vertical asymptote
       } else {
         ctx.lineTo(pt.px, pt.py);
       }
+    }
+  }
+
+  // Draw open circle markers at domain holes
+  if (domainHoles.length > 0) {
+    ctx.stroke(); // Flush current line stroke
+    const prevStrokeStyle = ctx.strokeStyle;
+
+    for (const hole of domainHoles) {
+      if (!Number.isFinite(hole.px) || !Number.isFinite(hole.py)) continue;
+      ctx.beginPath();
+      ctx.arc(hole.px, hole.py, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a'; // Match background
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = prevStrokeStyle;
+      ctx.stroke();
     }
   }
 }
@@ -373,7 +424,7 @@ export function plotExplicitX(ctx: CanvasRenderingContext2D, compiled: any, widt
   let first = true;
   for (let i = 0; i < points.length; i++) {
     const pt = points[i];
-    if (!pt.valid) {
+    if (!pt.valid || !Number.isFinite(pt.px) || !Number.isFinite(pt.py)) {
       first = true;
       continue;
     }

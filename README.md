@@ -104,20 +104,33 @@ Whenever changes are pushed to `main` or `master`, the workflow automatically ru
 - [x] **Dynamic Contrast Color Resolution**: Theme-aware `resolveVisibleColor` mapping dark/black colors (`#000000`) to white (`#ffffff`) on dark and OLED themes.
 - [x] **WebGL 2x HiDPI Engine Default**: Default `resolutionScale: 2.0` for hardware-accelerated, tack-sharp curve and text rendering.
 
-### Future TODO Backlog (Abstract High-Level Goals)
-- [ ] **Rich Text & Markdown Cells**: Mix explanatory Markdown notes and text formatting blocks alongside formula rows.
-- [ ] **Linear Algebra Operations & Variable Assignment**: Native matrix arithmetic, vector combinations (addition, dot/cross products), and matrix/vector variable scope binding.
-- [ ] **Enhanced Implicit Graphing Solver**: Improved numerical stability and contour resolution for complex implicit equations (e.g. $e^{x \cdot y} = e \cdot x$).
-- [ ] **Inequalities & Area Shading**: Graphing shaded region inequalities ($y \le f(x)$, $f(x,y) > 0$).
-- [ ] **Angle Modes (Degrees & Radians)**: Global and per-cell angle unit toggles with automatic trigonometric conversions.
-- [ ] **Interactive Curve Point Tracing**: Hover and drag along plotted curves to inspect exact $(x, y)$ coordinate values in real time.
-- [ ] **Data Tables & Regression Curve Fitting**: Input data tables with multi-optimization best-fit line and curve fitting (linear, polynomial, exponential).
-- [ ] **Interactive Objects & Canvas Controls**: Draggable geometric handles, dynamic control points, and interactive visual elements.
-- [ ] **Physically Interactive AST Rendering**: Interactive, draggable AST tree node layouts with physics-based node arrangements.
-- [ ] **Complex Plane Mode**: Complex number graphing ($z = x + i y$), domain coloring, and conformal mappings.
-- [ ] **3D Surface & Spatial Rendering**: 3D surface plotting $z = f(x, y)$, 3D vector fields, and 3D camera navigation.
-- [ ] **Geometry & Set Theory Tools**: Interactive Euclidean geometric constructions (points, lines, circles) and set operations.
-- [ ] **Workspace Persistence & Cloud Sharing**: Save/load graph collections via local files (JSON), browser session storage, or shareable online links.
+### 🔧 Core System & Engine Fixes (To-Fixes)
+- [ ] **Enhanced Implicit Graphing Solver & Numerical Stability**: Improve Marching Squares contour resolution and GLSL fragment shaders for complex implicit equations ($f(x,y)=0$) to cleanly evaluate transcendental functions and asymptote boundaries (e.g., $y \cdot e^x = e^x$).
+
+### 🚀 Staged Future Roadmap (To-Adds & Feature Expansions)
+The roadmap below is prioritized by implementation order, technical dependencies, complexity, and developer velocity impact (building foundational tools first to make subsequent development faster).
+
+#### **Stage 1: Developer Experience & Core Infrastructure** *(Low Difficulty | High Dev Velocity Multiplier)*
+- [ ] **Workspace Persistence & Cloud Sharing**: Save and load cell collections via local JSON files, browser session storage autosave, or shareable URL hashes. *(Zero dependencies; drastically accelerates future manual testing and scene sharing).*
+- [ ] **Polymorphic Cell Architecture & Rich Text / Markdown Cells**: Refactor the formula list state to support a discriminated union of cell types (`MathCell`, `TextCell`, `TableCell`), allowing rich text notes and Markdown blocks alongside math rows. *(Establishes foundational cell schema required for Data Tables and Geometry tools).*
+- [ ] **Angle Modes (Degrees & Radians)**: Global and per-cell angle unit toggles with automatic trigonometric conversions in evaluation and GLSL transpilation. *(Low complexity; establishes per-cell math evaluation context pattern).*
+
+#### **Stage 2: Core Graphing Capabilities & Interactivity** *(Medium Difficulty | High Interactive Utility)*
+- [ ] **Interactive Curve Point Tracing & Coordinate Inspection**: Hover and drag along plotted explicit and implicit 2D curves to inspect exact $(x, y)$ coordinate values in real time with canvas tooltip overlays.
+- [ ] **Inequalities & Region Shading**: Render shaded region fills for 2D inequalities ($y \le f(x)$, $f(x,y) > 0$) with alpha-blending in GLSL fragment shaders and Canvas 2D fallback.
+
+#### **Stage 3: Advanced Symbolic Engine & Data Tools** *(Medium-Hard Difficulty | High Computational Utility)*
+- [ ] **Linear Algebra Operations & Variable Assignment**: Extend variable scope binding to support matrix arithmetic, vector combinations (addition, dot/cross products), and matrix-vector scope assignments ($M = [[a,b],[c,d]]$, $v = M \cdot u$).
+- [ ] **Data Tables & Regression Curve Fitting**: Input data tables with multi-optimization best-fit curve fitting (linear, polynomial, exponential) that auto-bind fitted formulas $f(x)$ into the math scope. *(Depends on Stage 1 Polymorphic Cell Architecture).*
+
+#### **Stage 4: Dynamic Canvas Interactivity & Specialized Domains** *(Hard Difficulty | High Visual Power)*
+- [ ] **Interactive Objects & Canvas Controls**: Draggable geometric handles and control points on the math canvas that update scope variables in real time. *(Depends on Stage 2 hit-testing and Stage 3 variable bindings).*
+- [ ] **Complex Plane Mode & Domain Coloring**: Complex number graphing ($z = x + i y$), domain coloring HSV shaders, and conformal mappings.
+- [ ] **Physically Interactive AST Rendering**: Interactive, draggable AST tree node layouts with force-directed physics graph rendering in the visual AST inspector.
+
+#### **Stage 5: Structural Paradigm Expansions** *(Very Hard Difficulty | Large Architectural Scale)*
+- [ ] **Geometry & Set Theory Tools**: Interactive Euclidean geometric constructions (points, lines, circles) and set operation solvers. *(Depends on Stage 4 Canvas Controls and Stage 3 Vector Scope).*
+- [ ] **3D Surface & Spatial Rendering Engine**: WebGL 3D surface plotting ($z = f(x, y)$), 3D vector fields, and 3D camera navigation.
 
 ---
 

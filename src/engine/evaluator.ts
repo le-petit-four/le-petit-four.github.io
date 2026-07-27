@@ -2,7 +2,8 @@ import { parse } from 'mathjs';
 import type { MathNode, SymbolNode as MathSymbolNode, ConstantNode as MathConstantNode, OperatorNode as MathOperatorNode, AssignmentNode as MathAssignmentNode, FunctionNode as MathFunctionNode, ArrayNode as MathArrayNode } from 'mathjs';
 import { ComputeEngine } from '@cortex-js/compute-engine';
 import type { ManifoldNode } from './ast';
-import { mathJSONToMathJS, formatCortexError } from './mathjson';
+import { mathJSONToMathJS, formatCortexError, isPlaceholderOrTransientToken } from './mathjson';
+import { transformEquation, type DomainConstraint } from './algebra';
 
 const ce = new ComputeEngine();
 
@@ -113,6 +114,7 @@ export interface ParseResult {
   evalString?: string;
   plotType?: 'explicit-y' | 'explicit-x' | 'implicit';
   mathJSON?: any;
+  domainConstraints?: DomainConstraint[];
 }
 
 export function hasUnbalancedLatexBrackets(latex: string): boolean {
@@ -150,15 +152,18 @@ export function hasUnbalancedLatexBrackets(latex: string): boolean {
 function detectMathJSONError(json: any): string | null {
   if (!json) return null;
 
-  if (json === 'Nothing') {
-    return 'Incomplete expression or missing argument';
+  if (typeof json === 'string') {
+    if (isPlaceholderOrTransientToken(json)) {
+      return 'Incomplete expression or missing argument';
+    }
+    return null;
   }
 
   if (Array.isArray(json)) {
     if (json.length === 0) return null;
     const op = json[0];
 
-    if (op === 'Nothing') {
+    if (isPlaceholderOrTransientToken(op)) {
       return 'Incomplete expression or missing argument';
     }
 
@@ -166,12 +171,15 @@ function detectMathJSONError(json: any): string | null {
       return formatCortexError(json);
     }
 
-    for (let i = 1; i < json.length; i++) {
+    for (let i = 0; i < json.length; i++) {
       const childErr = detectMathJSONError(json[i]);
       if (childErr) return childErr;
     }
   } else if (typeof json === 'object') {
     if (json.error) return String(json.error);
+    if (json.sym && isPlaceholderOrTransientToken(json.sym)) {
+      return 'Incomplete expression or missing argument';
+    }
   }
 
   return null;
@@ -215,9 +223,12 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       rootNode = (rootNode as any).content;
     }
 
-    let evalString = mathjsString;
-    let plotType: 'explicit-y' | 'explicit-x' | 'implicit' = 'explicit-y';
-    let evalNode = parsedNode;
+    // Pass through Algebra Engine (Layer 1 CAS / Simplification & Domain Analysis)
+    const algebraRes = transformEquation(mathjsString, latex);
+    
+    let evalString = algebraRes.evalString;
+    let plotType: 'explicit-y' | 'explicit-x' | 'implicit' = algebraRes.plotType;
+    let evalNode = parse(evalString);
 
     // @ts-expect-error mathjs types
     if (rootNode.isOperatorNode && rootNode.op === '==') {
@@ -234,8 +245,14 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
         evalString = right.toString();
       } else {
         plotType = 'implicit';
-        evalString = `(${left.toString()}) - (${right.toString()})`;
-        evalNode = parse(evalString);
+        // Use simplified equation from algebra engine if positive factors were canceled
+        evalString = algebraRes.simplifiedMathJS;
+        try {
+          evalNode = parse(evalString);
+        } catch {
+          evalString = `(${left.toString()}) - (${right.toString()})`;
+          evalNode = parse(evalString);
+        }
       }
     }
 
@@ -261,7 +278,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
           const v0x = Array.isArray(val[0]) ? val[0][0] : val[0];
           const v0y = Array.isArray(val[1]) ? val[1][0] : val[1];
 
-          if (typeof v0x === 'number' && typeof v0y === 'number' && !isNaN(v0x) && !isNaN(v0y)) {
+          if (Number.isFinite(v0x) && Number.isFinite(v0y)) {
             // Check if evaluation is invariant over varying x and y coordinates
             try {
               const res2 = compiledEval.evaluate({ x: 4.5, y: -7.2, e: Math.E, pi: Math.PI });
@@ -303,7 +320,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       }
     }
 
-    const manifoldNode = convertMathJsToManifold(parsedNode);
+    const manifoldNode: ManifoldNode = convertMathJsToManifold(rootNode);
 
     return {
       node: manifoldNode,
@@ -315,7 +332,8 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       mathjsString,
       evalString,
       plotType,
-      mathJSON
+      mathJSON,
+      domainConstraints: algebraRes.domainConstraints
     };
 
   } catch (error: any) {

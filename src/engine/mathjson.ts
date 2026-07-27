@@ -22,6 +22,23 @@ export function formatCortexError(json: any): string {
   }
 }
 
+export function isPlaceholderOrTransientToken(token: any): boolean {
+  if (typeof token !== 'string') return false;
+  const lower = token.toLowerCase();
+  return (
+    lower === 'nothing' ||
+    lower === 'placeholder' ||
+    lower === 'selection' ||
+    lower === 'topic_marker' ||
+    lower === 'topic' ||
+    lower === '_' ||
+    lower.startsWith('topic_') ||
+    lower.startsWith('marker_') ||
+    lower.startsWith('placeholder_') ||
+    lower.startsWith('prompt_')
+  );
+}
+
 export function mathJSONToMathJS(json: any): string {
   if (json === null || json === undefined) {
     throw new Error('Invalid MathJSON');
@@ -33,6 +50,9 @@ export function mathJSONToMathJS(json: any): string {
   }
 
   if (typeof json === 'string') {
+    if (isPlaceholderOrTransientToken(json)) {
+      throw new Error('Parse Error: Incomplete expression or missing argument');
+    }
     // Map CE constants to MathJS constants
     if (json === 'Pi') return 'pi';
     if (json === 'ExponentialE') return 'e';
@@ -45,6 +65,9 @@ export function mathJSONToMathJS(json: any): string {
   if (!Array.isArray(json)) {
     if (json.num) return json.num;
     if (json.sym) {
+      if (isPlaceholderOrTransientToken(json.sym)) {
+        throw new Error('Parse Error: Incomplete expression or missing argument');
+      }
       if (json.sym === 'Pi') return 'pi';
       if (json.sym === 'ExponentialE') return 'e';
       return json.sym;
@@ -57,6 +80,10 @@ export function mathJSONToMathJS(json: any): string {
   }
 
   const op = json[0];
+
+  if (typeof op === 'string' && isPlaceholderOrTransientToken(op)) {
+    throw new Error('Parse Error: Incomplete expression or missing argument');
+  }
 
   // If the array represents an error
   if (op === 'Error' || op === 'ErrorCode') {

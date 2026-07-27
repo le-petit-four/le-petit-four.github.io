@@ -49,7 +49,7 @@ Manifold provides three distinct vector scaling algorithms in `WebGLGraphCanvas.
 ### A. Grid Adaptive Mode (100% Linear Magnitude Scaling) — Default
 Preserves **100% mathematical magnitude linearity** ($\|\vec{V}_A\| = 2 \|\vec{V}_B\| \implies \text{Length}_A = 2 \text{Length}_B$).
 
-1. **Mean Magnitude Benchmark**: Scans visible sample points and computes the average magnitude $\bar{M} = \frac{1}{N} \sum_{i=1}^N \|\vec{V}(x_i, y_i)\|$.
+1. **Mean Magnitude Benchmark**: Scans visible sample points and computes the average magnitude $\bar{M} = \frac{1}{N} \sum_{i=1}^N \|\vec{V}(x_i, y_i)\|$. Non-finite points (e.g. $x = 0$ in $[1, 1 - y/x]$ where division by zero returns `Infinity` or `NaN`) are strictly filtered via `Number.isFinite` so that singular points do not corrupt $\bar{M}$ or collapse the viewport scale factor to zero.
 2. **Linear Viewport Scale Factor**:
    $$S_{\text{viewport}} = \frac{1.0 \cdot vStep \cdot (\text{effectiveLenScale} / 0.2)}{\max(1e-6, \bar{M})}$$
 3. **Rendered Displacement**:

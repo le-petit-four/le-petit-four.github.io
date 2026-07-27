@@ -32,6 +32,18 @@ describe('Manifold AST Evaluator', () => {
     expect((assignNode.value as OperatorNode).operator).toBe('^');
   });
 
+  it('parses explicit functions like y = sin(x) retaining y as a Symbol node', () => {
+    const mathJSON = ["Equal", "y", ["Sin", "x"]];
+    const { node: res } = parseExpression(mathJSON);
+
+    expect(res.type).toBe('Equation');
+    const eqNode = res as EquationNode;
+    expect(eqNode.left.type).toBe('Symbol');
+    expect((eqNode.left as any).name).toBe('y');
+    expect(eqNode.right.type).toBe('Function');
+    expect((eqNode.right as any).fn).toBe('sin');
+  });
+
   it('parses implicit equations', () => {
     // Note: math.js does not parse `x^2 + y^2 = 1` natively without treating `=` as assignment
     // but our mathJSON parser translates `["Equal", ...]` to `==`
@@ -80,6 +92,18 @@ describe('Manifold AST Evaluator', () => {
   it('detects incomplete expressions containing Nothing argument nodes', () => {
     const mathJSON = ["Equal", "y", ["Sin", "Nothing"]];
     const res = parseExpression(mathJSON, 'y = \\sin(x)');
+    expect(res.error).toBe('Incomplete expression or missing argument');
+  });
+
+  it('detects incomplete expressions containing transient editor tokens like topic_marker', () => {
+    const mathJSON = ["Equal", "y", ["Power", ["Cos", "x"], "topic_marker"]];
+    const res = parseExpression(mathJSON, 'y = \\cos^2 x');
+    expect(res.error).toBe('Incomplete expression or missing argument');
+  });
+
+  it('detects operator level topic_marker nodes', () => {
+    const mathJSON = ["topic_marker", "x"];
+    const res = parseExpression(mathJSON);
     expect(res.error).toBe('Incomplete expression or missing argument');
   });
 
@@ -142,8 +166,9 @@ describe('Ghost Bracket Cleaning', () => {
 
 describe('Grid Adaptive Linear Vector Scaling', () => {
   function computeLinearScaleFactor(magnitudes: number[], vStep: number, effectiveLenScale: number = 0.2): number {
-    const sumMag = magnitudes.reduce((a, b) => a + b, 0);
-    const avgMag = magnitudes.length > 0 ? sumMag / magnitudes.length : 0.0001;
+    const validMags = magnitudes.filter(m => Number.isFinite(m));
+    const sumMag = validMags.reduce((a, b) => a + b, 0);
+    const avgMag = validMags.length > 0 ? sumMag / validMags.length : 0.0001;
     return (1.0 * vStep * (effectiveLenScale / 0.2)) / Math.max(1e-6, avgMag);
   }
 
@@ -171,6 +196,18 @@ describe('Grid Adaptive Linear Vector Scaling', () => {
     expect(renderedLengths[1] / renderedLengths[0]).toBeCloseTo(2.0, 5);
     // Vector with 4x magnitude renders at exactly 4x length
     expect(renderedLengths[2] / renderedLengths[0]).toBeCloseTo(4.0, 5);
+  });
+
+  it('handles non-finite vector magnitudes (e.g. undefined/infinity at x=0) without producing zero scale factor', () => {
+    const vStep = 1.0;
+    // Simulated vector magnitudes including Infinity and NaN from undefined points like x=0 in [1, 1 - y/x]
+    const magnitudes = [1.0, Infinity, -Infinity, NaN, 3.0];
+    const scaleFactor = computeLinearScaleFactor(magnitudes, vStep, 0.2);
+
+    expect(Number.isFinite(scaleFactor)).toBe(true);
+    expect(scaleFactor).toBeGreaterThan(0);
+    // Average of valid magnitudes [1.0, 3.0] is 2.0. Scale factor should be 1.0 / 2.0 = 0.5
+    expect(scaleFactor).toBeCloseTo(0.5, 5);
   });
 });
 
