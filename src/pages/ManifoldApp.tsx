@@ -339,7 +339,7 @@ export default function ManifoldApp() {
             aria-label="Add expression"
             title="Add expression"
             onClick={() => addNewExpression(undefined, '', 'math')}
-            className="group w-full shrink-0 p-2 border border-dashed border-border/70 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
+            className="group w-full shrink-0 p-2 border border-dashed border-text-secondary/40 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
           >
             <span className="w-full h-10 flex items-center justify-center" aria-hidden="true">
               <Plus size={18} className="transition-transform group-hover:scale-110" />

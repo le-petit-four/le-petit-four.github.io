@@ -10,65 +10,55 @@ when it is done.
 
 ## Bugs
 
-- [ ] **Backspace after an integral with bounds skips into it instead of deleting it.**
-  Put the caret just right of `\int_{a}^{b}` in a math cell and press Backspace:
-  the caret moves into the bounds and the integral stays. The existing handler
-  (`handleKeydown` in `src/components/MathInput.tsx`, the `Backspace` branch)
-  does not cover this case. It only fires when the caret is already inside an
-  *empty* bound, and it has three further weaknesses to check while fixing:
-  it finds the caret through MathLive internal class names (`.ML__caret`,
-  `.ML__sup`, `.ML__subsup`), which may not match MathLive 0.110; its regex only
-  matches `\int` with both bounds in braces, so `\int_0^1`, nested braces,
-  `\sum` and `\prod` (which the `sum` / `prod` shortcuts insert in the same
-  shape) are missed; and it picks which integral to edit by DOM order of
-  `.ML__subsup`, which also counts ordinary sub/superscripts. Prefer MathLive's
-  model API (`mf.position`, `mf.getOffsetFromPoint`, `executeCommand`) over the
-  shadow DOM. Covers `\sum` and `\prod` too.
-- [ ] **AST Explorer: connector lines move out of step with the nodes while dragging.**
-  Open the AST Explorer and drag a node with children: the lines jump or lag
-  relative to the pills. In `src/components/VisualAST.tsx` the two are driven by
-  different clocks. Node positions come from React state (`dragOffsets`), and
-  every node that is not the one under the pointer has
-  `transition-all duration-300`, so the dragged node's subtree eases for 300 ms.
-  Connector paths are written straight to the DOM by the spring
-  `requestAnimationFrame` loop from `flatEdgesRef`, with no easing on the
-  endpoints. Drive both from the same source: either drop the CSS transition on
-  nodes that move with the drag, or compute node transforms in the same frame
-  loop as the paths.
-- [ ] **Factorial is only defined for non-negative input.** `y = x!` draws nothing
-  for `x < 0`. `src/engine/mathjson.ts` maps `Factorial` to mathjs `x!`, which
-  throws for negative numbers. It should be the gamma function, `gamma(x + 1)`,
-  which is defined for all reals except the negative integers. The implicit
-  path needs the same: `src/engine/glsl-compiler.ts` has no factorial or gamma,
-  so `x! = y` style equations need a shader approximation (Lanczos or
-  Stirling with reflection for `x < 0`). Check other functions for the same
-  kind of domain restriction while there.
+- [ ] **`x!=y` without a space parses as "not equal".** Cortex reads `x!=y` as
+  `["NotEqual","x","y"]`, so the row fails with "Unsupported MathJSON operator:
+  NotEqual". `x! = y` typed through MathLive may hit the same path. Forms such
+  as `y!+x=1` work. Probably needs a pre-pass on the LaTeX in
+  `parseExpression` (`src/engine/evaluator.ts`).
+- [ ] **Odd roots of negative x disagree between the back ends.** `y = \sqrt[3]{x}`
+  draws nothing for `x < 0`: `src/engine/mathjson.ts` emits `x ^ (1 / 3)`, which
+  mathjs evaluates to a complex number. The shader treats odd roots as
+  sign-preserving (`src/engine/glsl-compiler.ts`), so the implicit form does
+  draw. Use `nthRoot` on the mathjs side.
+- [ ] **Operators Cortex emits that have no mapping:** `Binomial` (`\binom`),
+  `Factorial2` (`x!!`), `Sinc`. Each needs both back ends.
+- [ ] **`\operatorname{erf}(x)` and `\operatorname{arccot}(x)` are read as
+  products** (`["Multiply","erf","x"]`), so they error or silently do not plot.
+  The `Arccot` case in `mathjson.ts` is unreachable from typed input.
+- [ ] **Out-of-domain input differs between back ends.** The shader calls
+  built-in `sqrt`/`log` directly (undefined for negative input in GLSL, NaN on
+  most GPUs) while `mpow` and the inverse hyperbolics return the
+  `GLSL_UNDEFINED` sentinel. `mod(x, 0)` is `x` in mathjs and NaN in the shader.
+- [ ] **Implicit curves through gamma show faint streaks along the poles.**
+  Enter `y!+x=1`: thin grey horizontal lines appear at `y = -1, -2, -3, ...`.
+  The pole test in the fragment shader does not fully reject those pixels.
+- [ ] **Keys typed straight after creating a cell are lost.** Click the ghost
+  row and type immediately: the new math field takes focus about 200 ms after
+  the click, and keystrokes before that go nowhere. Not checked whether this
+  predates the sidebar rework. See the one-shot focus request in
+  `src/components/MathInput.tsx` / `ExpressionRow.tsx`.
 
 ## UI polish
 
-- [ ] **"Click here to add an expression" row.** In `src/pages/ManifoldApp.tsx`
-  (the "Ghost Prompt Row" button), make it the same height and shape as an
-  empty math cell and remove the text, so it reads as an empty slot rather than
-  a labelled button. It must still be obviously clickable (dashed outline, a
-  `+` or hover state, pointer cursor) and keep an `aria-label`.
+- [ ] **Narrow sidebar leftovers.** At the 320 px minimum width the header's
+  "Algebra CAS" button wraps to two lines, and long template card titles
+  ("3D Vector" next to its "Display only" badge) wrap in the Templates flyout.
 
 ## Maintenance
 
-- [ ] **Docs describe code that does not exist.** `docs/architecture.md` shows a
-  "Scope & Dependency Graph Evaluator" resolving `a = 5`, `y = a*x` across rows,
-  and both it and `docs/engine.md` describe a Marching Squares CPU path for
-  implicit curves. There is no cross-row variable scope in the code, and the
-  Marching Squares plotter was deleted; implicit curves are drawn only by the
-  WebGL shader. Rewrite those sections (or move them to the roadmap).
-  `docs/infrastructure-and-tools.md` also lists only one test file.
-
-- [ ] **Sandbox bundle is 3.4 MB (935 kB gzipped).** `/manifold` is lazy-loaded,
-  so the landing page is small (238 kB), but the sandbox chunk still triggers
-  Vite's "chunks larger than 500 kB" warning. Split MathLive, mathjs and the
-  Cortex compute engine into separate chunks (`build.rollupOptions.output.manualChunks`
-  in `vite.config.ts`) or load them on demand.
-- [ ] **CI Node version.** `.github/workflows/deploy.yml` uses Node 24 (LTS).
-  Move to 26 once it reaches LTS (local development already runs 26).
+- [ ] **Vendor chunks are still over 500 kB.** The sandbox is now split
+  (`vite.config.ts`, `codeSplitting.groups`): app 232 kB, mathjs 649 kB,
+  MathLive 799 kB, compute engine 1.73 MB. Each library ships as one
+  pre-minified file, so Vite's warning stays until they are loaded on demand
+  (for example, the compute engine only when a cell is first parsed).
+- [ ] **`@types/node` is `^24` but CI and local development run Node 26.**
+- [ ] **AGENTS.md is slightly off.** An unknown symbol in an *implicit*
+  equation shows a per-row "Cannot draw on the GPU" error rather than silently
+  not plotting; the workflow also deploys on `master` and manual dispatch; and
+  the `AlgebraSandbox.tsx` "Algebra CAS" view is not mentioned.
+- [ ] **Vitest and oxlint pick up `.claude/worktrees/`.** When agent worktrees
+  exist, `npm test` runs every copy of the suite. Exclude `.claude/` in the
+  Vitest and oxlint configs and add it to `.gitignore`.
 
 ## Display-only math
 
