@@ -1,6 +1,6 @@
 # Web Application Stack: React 19 & Vite Infrastructure
 
-This document details the choices behind using **React 19**, **TypeScript**, and **Vite** for Peter Hunt's personal website and the Manifold interactive math scratchpad.
+This document details the choices behind using **React 19**, **TypeScript 6**, and **Vite 8** for Peter Hunt's personal website and the Manifold interactive math scratchpad.
 
 ---
 
@@ -18,7 +18,7 @@ This document details the choices behind using **React 19**, **TypeScript**, and
 │                            Vite Build System                                │
 │                                                                             │
 │    Development: Lightning HMR via ESM (No bundle step on save)              │
-│    Production: Rollup Code-Splitting & Tree-Shaking Output (dist/)          │
+│    Production: Rolldown Code-Splitting & Tree-Shaking Output (dist/)        │
 └─────────────────────────────────────────────────────────────────────────────┘
                                   │
                                   ▼
@@ -37,7 +37,8 @@ Traditional bundlers (like Webpack or Create React App) bundle the entire projec
 
 - **Instant Server Cold Start**: Vite serves source files over ESM on demand without pre-bundling.
 - **Lightning Hot Module Replacement (HMR)**: Updating a React component re-executes only the edited module in <50ms.
-- **Optimized Production Bundles**: Powered by Rollup and ESBuild, Vite outputs minimal CSS and JS assets to `dist/`.
+- **Optimized Production Bundles**: Vite 8 bundles with Rolldown, writing CSS and JS assets to `dist/`. The `/manifold` route is a separate lazy-loaded chunk (`React.lazy` in `src/App.tsx`), so the landing page does not load MathLive, mathjs or Cortex.
+- **Build Command**: `npm run build` runs `tsc -b`, then `vite build`, then copies `dist/index.html` to `dist/404.html`.
 
 ### Vite Configuration (`vite.config.ts`)
 ```typescript
@@ -59,11 +60,11 @@ Manifold relies on React 19 for declarative UI rendering and state synchronizati
 
 ### Key Architectural Patterns
 1. **Unidirectional State Flow**:
-   Formula inputs are stored as array state in `ManifoldApp.tsx`. Updates flow down to `ExpressionRow.tsx` and `WebGLGraphCanvas.tsx`.
+   Cells are held by the `useExpressions` hook (`src/hooks/useExpressions.ts`), used in `ManifoldApp.tsx`. Updates flow down to `ExpressionRow.tsx` and `WebGLGraphCanvas.tsx`. `ExpressionRow` is memoised, so row callbacks take the cell id instead of being new closures per render.
 2. **Web Component Interop**:
-   MathLive operates via the `<math-field>` custom HTML element. React 19 bridges references via `useRef` and attaches native DOM event listeners (`input`, `keydown`).
+   MathLive operates via the `<math-field>` custom HTML element. React 19 bridges references via `useRef` and attaches native DOM event listeners (`input`, `keydown`, `blur`).
 3. **Fluid Drag & Drop (`@dnd-kit`)**:
-   Formula blocks are re-ordered dynamically using `@dnd-kit/core` and `@dnd-kit/sortable`. Pointer sensor collision algorithms provide responsive touch and mouse dragging.
+   Cells are re-ordered using `@dnd-kit/core` and `@dnd-kit/sortable`, with `PointerSensor` and `KeyboardSensor` and `closestCenter` collision detection.
 
 ---
 
@@ -71,8 +72,8 @@ Manifold relies on React 19 for declarative UI rendering and state synchronizati
 
 The project leverages **Tailwind CSS v4** via the `@tailwindcss/vite` plugin.
 
-- **Dark Mode First**: Engineered with sleek dark aesthetics, subtle glassmorphism (`backdrop-blur-md`), and glowing ambient accents.
-- **Dynamic Color Palettes**: Each formula block is assigned a distinct HSL color token (e.g. Cyan `#06b6d4`, Violet `#a855f7`, Rose `#f43f5e`) that synchronizes with canvas graph plot curves.
+- **Dark Mode First**: Dark is the default theme, with light and OLED themes selectable in Visual Settings (`useVisualSettings.ts`, persisted to `localStorage`). Subtle glassmorphism (`backdrop-blur-md`) on panels.
+- **Expression Colors**: New math cells cycle through `GRAPH_COLORS` in `src/hooks/useExpressions.ts` (red `#c74440`, blue `#2d70b3`, green `#388c46`, purple `#6042a6`, black `#000000`, orange `#f19e38`); the same color is used for the row indicator and the plotted curve. `resolveVisibleColor` shows black as white on dark and OLED themes.
 
 ---
 

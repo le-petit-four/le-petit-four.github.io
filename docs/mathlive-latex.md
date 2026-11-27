@@ -22,37 +22,47 @@ Manifold adopts **MathLive** because it provides a true WYSIWYG editing experien
 
 MathLive is implemented as a Web Component (`<math-field>`). React 19 handles Web Components cleanly via `useRef` and event listeners.
 
+### Global setup (`src/engine/mathliveSetup.ts`)
+Components import MathLive through this module, never `'mathlive'` directly. It runs once at module load, before any `<math-field>` exists, points MathLive at the fonts in `public/fonts`, disables sounds, and hands MathLive the app's single Cortex engine:
+
 ```typescript
-import 'mathlive';
-import type { MathfieldElement } from 'mathlive';
+import { MathfieldElement } from 'mathlive';
+import { ce } from './computeEngine';
 
-export default function MathInput({ value, onChange, onEnter }: MathInputProps) {
-  const mfRef = useRef<MathfieldElement>(null);
-
-  // Configuration on mount
-  useEffect(() => {
-    const mf = mfRef.current;
-    if (!mf) return;
-
-    // Direct font assets to public directory
-    const baseUrl = import.meta.env.BASE_URL || '/';
-    (window as any).MathfieldElement.fontsDirectory = `${baseUrl}/fonts`;
-    (window as any).MathfieldElement.soundsDirectory = null;
-
-    // Define custom inline shortcuts
-    mf.inlineShortcuts = {
-      'in': { value: '\\in', after: 'space' },
-      'int': '\\int^{\\placeholder{}}_{\\placeholder{}}',
-      'sum': '\\sum^{\\placeholder{}}_{\\placeholder{}}',
-      'lim': '\\operatorname{lim}',
-      'log': '\\extoperator{log}',
-      'ln': '\\operatorname{ln}'
-    };
-  }, []);
-
-  return <math-field ref={mfRef} style={{ width: '100%' }} />;
+// MathLive only defines the element in a real browser (not in unit tests).
+if (MathfieldElement) {
+  const baseUrl = import.meta.env.BASE_URL || '/';
+  MathfieldElement.fontsDirectory = `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}fonts`;
+  MathfieldElement.soundsDirectory = null;
+  (MathfieldElement as unknown as { computeEngine: unknown }).computeEngine = ce;
 }
 ```
+
+### Per-field configuration (`MathInput.tsx`)
+On mount, each field gets custom inline shortcuts, smart fences, a hidden menu toggle, and custom virtual keyboard layouts (Linear Algebra and Calculus pages):
+
+```typescript
+import '../engine/mathliveSetup';
+import type { MathfieldElement } from 'mathlive';
+
+mf.inlineShortcuts = {
+  ...(mf.inlineShortcuts || {}),
+  'in': { value: '\\in', after: 'space' },
+  'int': '\\int^{\\placeholder{}}_{\\placeholder{}}',
+  'iint': '\\int',
+  'indint': '\\int',
+  'sum': '\\sum^{\\placeholder{}}_{\\placeholder{}}',
+  'prod': '\\prod^{\\placeholder{}}_{\\placeholder{}}',
+  'lim': '\\operatorname{lim}',
+  'log': '\\extoperator{log}',
+  'ln': '\\extoperator{ln}'
+};
+mf.smartFence = true;
+mf.smartMode = true;
+```
+
+### Edit delivery
+`input` events are debounced by 300 ms (`createFlushableDebounce` in `src/hooks/flushableDebounce.ts`). A pending edit is flushed, never dropped, on Enter, blur and unmount. Each delivered edit carries the LaTeX and its MathJSON (`parseLatexToMathJSON`); the parse is skipped while brackets are unbalanced.
 
 ---
 
@@ -81,6 +91,8 @@ function injectShadowBoundsStyles(mf: MathfieldElement) {
         vertical-align: middle !important;
         box-sizing: border-box !important;
       }
+      /* ...plus rules that hide MathLive's menu toggle and render all
+         fences and delimiters in solid, full-opacity text colour */
     `;
     mf.shadowRoot.appendChild(style);
   }
@@ -131,6 +143,8 @@ User focused inside empty limit: \int^{\placeholder{}}_{\placeholder{}}
 2. **Container Match**: Checks if the caret is inside `.ML__sup` or `.ML__sub`.
 3. **Regex Extraction**: Matches integral signatures `\int_{sub}^{sup}` in the LaTeX string.
 4. **Selective Stripping**: Replaces the empty bound with a clean fallback, preventing structural breakdown of the math field.
+
+The handler only acts when the caret is already inside an *empty* bound, and its regex only matches `\int` with both bounds in braces. Backspace just after a bounded integral, unbraced bounds, and `\sum` / `\prod` are not handled yet (tracked in `TODO.md`).
 
 ---
 

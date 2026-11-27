@@ -10,30 +10,42 @@ Manifold relies on a multi-stage parsing pipeline that translates raw LaTeX inpu
    Raw LaTeX String (e.g., "\sin(x) + \log_2(x)")
                           │
                           ▼
-            [MathLive Web Component]
-                          │
+     [MathLive <math-field>, MathInput.tsx]
+                          │  (debounced 300 ms)
                           ▼
-         [@cortex-js/compute-engine Parser]
+   [Cortex ComputeEngine `ce.parse`, computeEngine.ts]
                           │
                           ▼
                MathJSON AST Representation
    ["Add", ["Sin", "x"], ["Log", "x", 2]]
                           │
                           ▼
-             [mathjsonToMathJS Conversion]
+         [mathJSONToMathJS, mathjson.ts]
                           │
                           ▼
               MathJS Parsable String
                  "sin(x) + log(x, 2)"
                           │
+                          ▼
+     [mathjs `parse` + convertMathJsToManifold]
+                          │
+                          ▼
+                 `ManifoldNode` AST
+                          │
+                          ▼
+     [transformEquation, algebra/simplifier.ts]
+      plot type, domain constraints, residual
+                          │
              ┌────────────┴────────────┐
              ▼                         ▼
-   [mathjs AST Parsing]      [GLSL Compiler Transpile]
-             │                         │
-             ▼                         ▼
-    `ManifoldNode` AST        Native GLSL String
-(Evaluated on CPU Canvas)   (Evaluated on WebGL GPU)
+   explicit-y / explicit-x         implicit F = 0
+   mathjs `compile(evalString)`    compileToGLSL(residual)
+   (Canvas 2D, CPU)                (WebGL fragment shader)
 ```
+
+All of this runs in `parseExpression` (`src/engine/evaluator.ts`) except the last step, which `buildGraphScene` (`src/engine/graphScene.ts`) performs. 2D vectors and 2x2 matrices skip the split: they are evaluated with compiled mathjs functions and drawn on the Canvas 2D overlay.
+
+> **Do not pass mathjs strings back to `ce.parse`.** Cortex parses LaTeX, so a mathjs string such as `x ^ 10` would be read as `x^1 * 0`.
 
 ---
 
@@ -75,8 +87,9 @@ MathJSON represents expressions as structured JSON arrays, avoiding fragile rege
 2. **Natural Logarithm**:
    - `\ln(x)` or `\operatorname{ln}(x)` is translated to `log(x)` (which represents natural log in `mathjs`).
 
-3. **Unsupported Calculus Operations**:
-   - Operations like `Integrate`, `Derivative`, `Sum`, `Product`, and `Limit` are recognized by the parser but throw clear user-facing error messages:
+3. **Display-Only Calculus & Structures**:
+   - Before conversion, `parseExpression` searches the MathJSON for `Integrate`, `D`, `Derivative`, `PartialDerivative`, `Limit`, `Sum`, `Product` and `Determinant`. A cell containing one is shown with a "Display only: ... are not evaluated yet" note instead of an error, and is not drawn. Vectors that are not 2D and matrices that are not 2x2 are treated the same way ("... are not drawn").
+   - `mathJSONToMathJS` still throws for these operators as a fallback, should one reach it:
      ```typescript
      case 'Integrate':
        throw new Error('Integration not computationally supported yet');
@@ -111,5 +124,5 @@ This prevents internal engine stack trace dumps and displays clean, intuitive wa
 ## 5. Related Documentation
 
 - **[architecture.md](./architecture.md)**: High-level architectural overview.
-- **[engine.md](./engine.md)**: Dual rendering engine and shader compilation logic.
+- **[engine.md](./engine.md)**: Dual rendering engine (WebGL shader for implicit curves, Canvas 2D for the rest) and shader compilation logic.
 - **[mathlive-latex.md](./mathlive-latex.md)**: MathLive interactive editor and shadow DOM styling.

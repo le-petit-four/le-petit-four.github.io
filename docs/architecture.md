@@ -13,38 +13,43 @@ Manifold is designed as a modular, responsive Single-Page Application (SPA). It 
 │                            React 19 User Interface                          │
 │                                                                             │
 │  ┌───────────────────────┐  ┌─────────────────────┐  ┌───────────────────┐  │
-│  │ MathLive Web Component│  │  @dnd-kit Draggable │  │ Visual AST Tree   │  │
-│  │  (LaTeX Input Engine) │  │   Expression Rows   │  │    Inspector      │  │
+│  │ MathLive <math-field> │  │  @dnd-kit Draggable │  │ Visual AST Tree   │  │
+│  │  (MathInput.tsx)      │  │   Cell Rows         │  │    Inspector      │  │
 │  └───────────┬───────────┘  └──────────┬──────────┘  └───────────────────┘  │
 └──────────────┼─────────────────────────┼────────────────────────────────────┘
-               │ LaTeX String            │ Drag / State Updates
+               │ LaTeX (debounced 300ms) │ Drag / State Updates
                ▼                         ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                      Parsing & AST Transformation Pipeline                  │
+│             Parsing & AST Transformation (parseExpression)                  │
 │                                                                             │
-│   LaTeX ──► CortexJS ComputeEngine ──► MathJSON ──► mathjsonToMathJS        │
+│   LaTeX ──► Cortex ComputeEngine ──► MathJSON ──► mathJSONToMathJS          │
 │                                                          │                  │
 │                                                          ▼                  │
-│                                              mathjs AST ──► ManifoldNode    │
+│                           mathjs string ──► mathjs AST ──► ManifoldNode     │
 └──────────────────────────────┬──────────────────────────────────────────────┘
                                │
                                ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                       Scope & Dependency Graph Evaluator                    │
+│    Classification (transformEquation; per cell, no shared scope)            │
 │                                                                             │
-│   Resolves variable bindings (e.g. a = 5, b = a^2, y = b*x)                 │
-│   Classifies expressions: Explicit 2D, Implicit 2D, Vector Fields, Matrices │
+│   explicit-y / explicit-x / implicit, domain constraints, positive-factor   │
+│   cancellation (implicit only). parseExpression also flags 2D vectors,      │
+│   2x2 matrices and display-only input.                                      │
 └──────────────────────────────┬──────────────────────────────────────────────┘
                                │
-         ┌─────────────────────┴─────────────────────┐
-         ▼                                           ▼
+                               ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                Scene Building (buildGraphScene, graphScene.ts)              │
+└────────────────────┬──────────────────────────────────┬─────────────────────┘
+                     ▼                                  ▼
 ┌───────────────────────────────┐           ┌───────────────────────────────┐
-│     WebGL GPU Pipeline        │           │    Canvas 2D CPU Fallback     │
+│   WebGL Fragment Shader       │           │    Canvas 2D Overlay          │
 │                               │           │                               │
-│ - GLSL Shader Transpilation   │           │ - Adaptive Recursive Subdiv.  │
-│ - Per-Pixel Math Evaluation   │           │ - Marching Squares Implicit   │
-│ - 60 FPS Viewport Uniforms    │           │ - Vector Field SDF Arrows     │
-│ - Zero-CPU Re-render on Pan   │           │ - 2x2 Matrix Grid Transforms  │
+│ - Grid and axes               │           │ - Explicit curves (adaptive   │
+│ - Implicit curves F(x,y) = 0  │           │   subdivision, asymptote      │
+│   (gradient-normalised width) │           │   breaks, hole markers)       │
+│ - Pan/zoom via uniforms       │           │ - Vector fields & vectors     │
+│                               │           │ - 2x2 matrix grid transforms  │
 └───────────────────────────────┘           └───────────────────────────────┘
 ```
 
@@ -54,49 +59,48 @@ Manifold is designed as a modular, responsive Single-Page Application (SPA). It 
 
 The UI is structured around React 19 functional components utilizing strict TypeScript types:
 
-1. **`App.tsx`**: Top-level router entry point using `HashRouter` for GitHub Pages compatibility.
-2. **`ManifoldApp.tsx`**: Primary container for the Manifold scratchpad layout. It maintains:
-   - `expressions`: List of polymorphic cell items (`CellItem = MathCellItem | TextCellItem | PlainCellItem`) managed via `useExpressions.ts`.
-   - `viewport`: Mathematical coordinate boundaries (`xMin`, `xMax`, `yMin`, `yMax`).
-   - `gridStep`: Dynamically calculated grid line spacing based on the current zoom level.
-   - `astPreview`: Toggle state for inspecting raw AST structures.
+1. **`App.tsx`**: Top-level router entry point using `HashRouter` for GitHub Pages compatibility. `/` renders `pages/Landing.tsx`; `/manifold` lazy-loads `pages/ManifoldApp.tsx` so the landing page stays small.
+2. **`ManifoldApp.tsx`**: Primary container for the Manifold scratchpad layout. It holds:
+   - The cell list (`CellItem = MathCellItem | TextCellItem | PlainCellItem`) from `useExpressions.ts`.
+   - Visual settings from `useVisualSettings.ts` (persisted to `localStorage`, as is the sidebar width).
+   - UI state: the AST Explorer toggle and layout (`showInspector`, `astLayoutMode`), the Algebra CAS sandbox view (`mainView`, rendering `AlgebraSandbox.tsx`), the settings drawer and per-cell render errors.
+   - The viewport bounds and grid step are not React state here: `WebGLGraphCanvas.tsx` keeps the bounds in refs and derives the grid step from the zoom level on every frame.
 3. **`ExpressionRow.tsx`**: Individual draggable cell container. Wrapped in `@dnd-kit/sortable` for fluid drag-and-drop re-ordering. Polymorphically delegates rendering to:
    - **`MathInput.tsx`**: WYSIWYG LaTeX input wrapper around `<math-field>` from MathLive. *See [mathlive-latex.md](./mathlive-latex.md).*
    - **`TextCellInput.tsx`**: Borderless Markdown editor with `JetBrains Mono` typography, floating LaTeX autocompletion popover, Cortex-JS syntax validation, auto-pairing, and toggleable real-time live preview.
    - **`PlainCellInput.tsx`**: Lightweight unformatted text cell for quick descriptions, scratch notes, and logs.
 4. **`NewCellPopover.tsx`**: Top toolbar creation menu supporting explicit cell instantiation (`Math`, `Markdown`, `Plain Text`) and mathematical template cards.
-5. **`WebGLGraphCanvas.tsx`**: High-performance interactive canvas component. Orchestrates WebGL context initialization, GLSL shader compilation, uniform uploads, and mouse drag/wheel gesture handlers.
-6. **`VisualAST.tsx`**: Structural inspector tree view for visualizing `ManifoldNode` expressions.
+5. **`WebGLGraphCanvas.tsx`**: Interactive graph component. Builds the scene with `buildGraphScene`, owns the WebGL context and shader program, uploads uniforms, draws the Canvas 2D overlay, and handles pointer drag, wheel and trackpad-pinch gestures.
+6. **`ASTExplorerPanel.tsx`** / **`VisualAST.tsx`**: The AST Explorer, a structural inspector for `ManifoldNode` expressions (tree layout in `src/engine/astLayout.ts`), shown full screen or split with the graph.
 
 ---
 
-## 3. Scope & Variable Dependency Resolution
+## 3. Per-Cell Evaluation (No Shared Scope)
 
-Expressions in Manifold can reference variables defined in preceding or subsequent rows (e.g., $r = 5$, $y = r \cdot \sin(x)$).
+Each math cell is parsed and classified on its own. There is **no variable scope across rows**: typing $r = 5$ in one cell does not define $r$ for another, and a cell that uses an unknown symbol is simply not drawn (an implicit equation that reaches the GLSL compiler reports "Unrecognized symbol" on its row). Cross-row variable scope is planned work; see [roadmap.md](./roadmap.md).
 
-### Resolution Pipeline (`src/engine/evaluator.ts`)
-1. **Parsing**: Each mathematical input string is converted into a `ManifoldNode` AST.
-2. **Symbol Extraction**: The evaluator scans the AST for assignments (e.g. `AssignmentNode` where `name = 'r'`).
-3. **Scope Building**: An evaluation scope map (`Record<string, number | Matrix>`) is constructed.
-4. **Substitutions & Evaluation**:
-   - Scalar assignments evaluate directly to constants.
-   - Dependent expressions evaluate within the current scope before plotting functions consume them.
-   - If an expression contains unbound parameters (e.g., $x$ or $y$), it is marked as a candidate for function plotting (explicit, implicit, vector field, or matrix transform).
+### Pipeline (`src/engine/evaluator.ts`, `src/engine/algebra/`)
+1. **Parsing**: `parseExpression` converts LaTeX to MathJSON with the shared Cortex engine (`src/engine/computeEngine.ts`), then to a mathjs string (`mathJSONToMathJS` in `src/engine/mathjson.ts`), a mathjs AST, and finally a `ManifoldNode` (`convertMathJsToManifold`). Integrals, sums, products, limits, derivatives, determinants, 3D vectors and matrices larger than 2x2 are marked `displayOnly`: shown, not evaluated.
+2. **Classification**: `transformEquation` (`src/engine/algebra/simplifier.ts`) picks the plot type. `y = f(x)` is `explicit-y`, `x = g(y)` is `explicit-x`, any other equation is `implicit` with residual $F = \text{left} - \text{right}$, and a plain expression is plotted as `explicit-y`. Domain constraints (e.g. $x \neq -1$ for a denominator $x + 1$, or a positive logarithm argument) come from `extractDomainConstraints` in `algebra/domain.ts`. Strictly positive factors (such as $e^x$) are cancelled from implicit residuals only.
+3. **Vectors & matrices**: `parseExpression` test-evaluates the expression to detect 2D vectors (and whether they are constant) and 2x2 matrices.
+4. **State**: `useExpressions.ts` stores the parse result on each math cell.
 
 ---
 
 ## 4. Dual-Rendering Architecture
 
-To deliver fluid 60 FPS interactions without sacrificing mathematical accuracy for complex functions, Manifold uses a **WebGL-First Dual Pipeline**:
+`buildGraphScene` (`src/engine/graphScene.ts`) sorts the visible math cells into implicit curves (compiled to GLSL), explicit curves, vectors and matrices (compiled mathjs functions). It caches parse results and compiled functions so an edit to one cell does not recompile the others. `WebGLGraphCanvas.tsx` then draws two stacked canvases:
 
-### Primary Pipeline: WebGL GPU Fragment Shader
-- Mathematical ASTs are transpiled into standard GLSL float expressions via `src/engine/glsl-compiler.ts`.
-- The shader computes mathematical values per pixel in parallel on the GPU.
-- Panning and zooming update uniform float variables (`u_viewMin`, `u_viewMax`) sent to the GPU, avoiding CPU math re-evaluation.
+### WebGL Fragment Shader (grid, axes, implicit curves)
+- Implicit residuals $F(x, y)$ are transpiled into GLSL float expressions via `compileToGLSL` in `src/engine/glsl-compiler.ts`, and `generateFragmentShader` builds one shader for all of them.
+- Each curve is drawn from $|F| / |\nabla F|$, so line width is uniform however steep $F$ is.
+- Panning and zooming update uniforms (`u_viewMin`, `u_viewMax`, `u_gridStep`); the shader is only rebuilt when the set of implicit curves changes.
+- **Implicit curves are drawn only here.** If WebGL is unavailable, or a curve's shader fails to compile, that curve is not drawn and its row shows an error. A CPU fallback is planned work, not built.
 
-### Fallback Pipeline: HTML5 Canvas 2D CPU Engine
-- If an expression uses features not supported by the lightweight GLSL transpiler (such as custom matrix operations or dynamic vector field sampling), the engine seamlessly falls back to CPU-bound rendering via `src/engine/plotters.ts`.
-- Uses **Adaptive Recursive Subdivision** for continuous explicit functions and **Marching Squares** for implicit curves.
+### Canvas 2D Overlay (explicit curves, vectors, matrices)
+- Explicit curves are evaluated with compiled mathjs functions on the CPU via `plotExplicitY` / `plotExplicitX` in `src/engine/plotters.ts`, using **Adaptive Recursive Subdivision**, asymptote breaks and open-circle markers at domain holes.
+- Vector fields, constant vectors and 2x2 matrix grid transforms (`drawTransformedGrid`) are drawn on the same overlay, which is redrawn on every pan or zoom.
+- Without WebGL the overlay also paints the background and axes, so explicit curves, vectors and matrices still draw.
 
 ---
 
@@ -115,7 +119,7 @@ y_{\text{math}} &= y_{\max} - \frac{y_{\text{screen}}}{H} \cdot (y_{\max} - y_{\
 ### Panning Mechanics
 Mouse drag deltas $(\Delta x_{\text{screen}}, \Delta y_{\text{screen}})$ map directly to world deltas:
 $$\Delta x_{\text{math}} = -\frac{\Delta x_{\text{screen}}}{W} \cdot (x_{\max} - x_{\min}), \quad \Delta y_{\text{math}} = \frac{\Delta y_{\text{screen}}}{H} \cdot (y_{\max} - y_{\min})$$
-The updated bounds are passed to the shader uniforms, producing instant 60 FPS movement.
+The updated bounds are passed to the shader uniforms and the Canvas 2D overlay is redrawn.
 
 ### Cursor-Anchored Zooming Mechanics
 When zooming by scale factor $s$ anchored at math coordinate $(x_c, y_c)$:
@@ -129,8 +133,9 @@ This guarantees that the point under the cursor remains stationary on screen dur
 
 ## 6. Related Documentation
 
-- **[engine.md](./engine.md)**: Deep dive into GLSL compilation, marching squares, vector fields, adaptive subdivision, and asymptote handling.
-- **[parser.md](./parser.md)**: Parsing pipeline from LaTeX to MathJSON, mathjs, and GLSL ASTs.
+- **[engine.md](./engine.md)**: Deep dive into GLSL compilation of implicit curves, vector fields, adaptive subdivision, and asymptote handling.
+- **[parser.md](./parser.md)**: Parsing pipeline from LaTeX to MathJSON, mathjs, `ManifoldNode` and GLSL.
 - **[mathlive-latex.md](./mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS styling, and backspace event handling.
 - **[react-vite.md](./react-vite.md)**: Web application tech stack, Vite build architecture, Tailwind CSS v4, and GitHub Pages deployment.
-- **[infrastructure-and-tools.md](./infrastructure-and-tools.md)**: Oxlint, Vitest test suite, Puppeteer headless scripts, and CI/CD pipelines.
+- **[infrastructure-and-tools.md](./infrastructure-and-tools.md)**: Oxlint, Vitest test suite, and CI/CD pipelines.
+- **[roadmap.md](./roadmap.md)**: Planned features, including those not built yet (cross-row variable scope, a CPU path for implicit curves).
