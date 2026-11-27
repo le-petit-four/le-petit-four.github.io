@@ -36,9 +36,9 @@ When a 2D vector expression contains $x$ or $y$ (such as $\begin{bmatrix} -y \\ 
 
 Manifold visualizes 2x2 linear matrix transformations $\mathbf{A} = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$ applied to 2D space:
 
-- **Basis Vectors**: Draws standard basis vectors $\hat{i} = \begin{bmatrix} 1 \\ 0 \end{bmatrix}$ (red) and $\hat{j} = \begin{bmatrix} 0 \\ 1 \end{bmatrix}$ (green) and their transformed positions $\mathbf{A}\hat{i}$ and $\mathbf{A}\hat{j}$.
-- **Grid Deformations**: Transforms grid lines under linear mapping $\vec{v} \mapsto \mathbf{A}\vec{v}$ to visually illustrate shearing, rotation, scaling, and determinant orientation flipping.
-- **Animated Matrix Interpolation**: Computes linear grid morphing over customizable duration (default $1500\text{ms}$) with configurable easing functions (`cubic`, `smoothstep`, `linear`).
+- **Grid Deformations**: `drawTransformedGrid` (`src/engine/plotters.ts`) transforms grid lines under linear mapping $\vec{v} \mapsto \mathbf{A}\vec{v}$ on the Canvas 2D overlay, with the transformed axes highlighted, to visually illustrate shearing, rotation, scaling, and determinant orientation flipping.
+- **Basis Vectors** (optional, off by default; `matrixShowBasisVectors` in Visual Settings): Draws the transformed basis vectors $\mathbf{A}\hat{i}$ (green, labelled `î`) and $\mathbf{A}\hat{j}$ (purple, labelled `ĵ`).
+- **Animated Matrix Interpolation**: A matrix row's play button interpolates the grid from the identity to $\mathbf{A}$ over a configurable duration (default $1500\text{ms}$) with configurable easing functions (`cubic`, `smoothstep`, `linear`).
 
 ---
 
@@ -76,10 +76,12 @@ Each vector expression row features dedicated per-cell controls in its options p
 | Control | Description | Options |
 | :--- | :--- | :--- |
 | **Single vs Field** | Render constant vectors as single origin vector or grid field | `Single` (constant only) \| `Field` |
-| **Normalize (Unit Length)** | Scale all arrows to equal unit length (vector field mode) | `ON` \| `OFF` |
-| **Length Scaling Mode** | Choose magnitude scaling behavior | `Grid Adaptive` \| `Math Absolute` |
-| **Arrow Length Scale** | Multiplier slider for arrow displacement | `0.05x` to `2.00x` |
-| **Color Mapping Mode** | Palette coloring strategy | `Expression Color` \| `Heatmap 🔥` |
+| **Length Scale** | Multiplier slider for arrow displacement | `0.05x` to `1.00x` (step 0.05) |
+| **Normalize Arrow Lengths** | Scale all arrows to equal unit length (vector field mode) | `ON` \| `OFF` |
+| **Color Scheme** | Palette coloring strategy | `Monochrome` (expression color) \| `Magnitude Heat` |
+| **Scaling Context** | Choose magnitude scaling behavior | `Grid Relative` (Grid Adaptive, A) \| `Absolute Units` (Math Absolute, B) |
+
+Each control falls back to the global value in Visual Settings → Vectors when the cell has no override.
 
 ---
 

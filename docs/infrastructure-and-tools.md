@@ -9,8 +9,8 @@ This document outlines the development tools, quality assurance suites, automate
 Instead of traditional, slow Node-based ESLint setups, the project uses [Oxlint](https://oxc.rs/docs/guide/usage/linter), a high-performance linter written in Rust.
 
 ### Features & Advantages
-- **Performance**: Scans the entire codebase (68+ files, 103 rules) in **<30 milliseconds**.
-- **Zero Config Overhead**: Configured via `.oxlintrc.json`.
+- **Performance**: Native Rust binary; far faster than a Node-based ESLint run, so it is cheap to run on every change and in CI.
+- **Zero Config Overhead**: Configured via `.oxlintrc.json` (the `react`, `typescript` and `oxc` plugins, with `react/rules-of-hooks` as an error).
 - **Command**:
   ```bash
   npm run lint
@@ -22,13 +22,15 @@ Instead of traditional, slow Node-based ESLint setups, the project uses [Oxlint]
 
 Unit tests are powered by **Vitest**, a Vite-native test runner that reuses Vite's transformation pipeline for instant execution.
 
-### Test Suites (`tests/unit/evaluator.test.ts`)
-The test suite validates the mathematical engine core:
-- **Constant & Arithmetic Parsing**: Verifies correct AST construction for arithmetic operations.
-- **Implicit Equation Handling**: Tests `Equal` translation to `==` for implicit curves like $x^2 + y^2 = 1$.
-- **Matrix Detection**: Validates 2x2 matrix detection (`res.isMatrix === true`).
-- **Logarithm Base Parsing**: Ensures $\log_2(x)$ correctly outputs `log(x, 2)` in MathJS strings.
-- **GLSL Compiler Outputs**: Verifies power sign preservation and logarithm base division in GLSL strings.
+### Test Suites (`tests/unit/`)
+All tests live in `tests/unit/`, grouped here by the area they cover:
+- **Parsing & evaluation**: `evaluator.test.ts` (AST construction, `Equal` to `==` for implicit curves, 2x2 matrix and vector detection, logarithm bases, GLSL output, ghost brackets, vector scaling), `templatesAndFunctions.test.ts` (every math template parses; reciprocal, hyperbolic, rounding and extrema functions on both back ends), `latexUtils.test.ts`, `numberFormatter.test.ts`.
+- **Algebra & classification**: `algebra.test.ts` (positive-factor cancellation, domain constraints, pipeline stage), `simplifierRegression.test.ts` (plain expressions keep their factors; implicit residuals are exact and reach the shader).
+- **GLSL & scene building**: `glslPow.test.ts` (powers of negative bases), `graphScene.test.ts` (shader source is stable across unrelated edits; undrawable implicit curves are reported per cell).
+- **Canvas plotting & sizing**: `holeMarker.test.ts` (domain-hole markers), `canvasSizing.test.ts` (backing-store size), `colorUtils.test.ts` (`resolveVisibleColor`).
+- **Editor helpers**: `autoPair.test.ts` (Markdown auto-pairing), `flushableDebounce.test.ts` (a pending edit is never dropped).
+- **Hooks & components** (happy-dom, see below): `useExpressions.test.ts`, `cellFocus.test.tsx`.
+- **Conventions**: `computeEngineSingleton.test.ts` fails if any source file other than `src/engine/computeEngine.ts` constructs a `ComputeEngine`.
 
 ### Executing Tests
 ```bash
@@ -66,7 +68,8 @@ in `MathInput.tsx`, is checked by hand in the running app.
 ## 4. Continuous Integration & Deployment (CI/CD)
 
 Deployments to GitHub Pages are automated with **GitHub Actions**
-(`.github/workflows/deploy.yml`). On every push to `main` the workflow:
+(`.github/workflows/deploy.yml`). On every push to `main` (or `master`), and
+on manual dispatch, the workflow:
 
 1. Installs dependencies with `npm ci` on Node 24 (LTS).
 2. Runs `npm run lint`, `npx tsc -b` and `npm test`. Any failure stops the deploy.
