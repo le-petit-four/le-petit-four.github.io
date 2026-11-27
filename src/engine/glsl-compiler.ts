@@ -32,7 +32,8 @@ function exponentParity(exp: ManifoldNode): 'even' | 'odd' | 'none' {
 const GLSL_HELPER_FUNCTIONS = new Set([
   'sec', 'csc', 'cot', 'asec', 'acsc', 'acot',
   'sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth',
-  'asinh', 'acosh', 'atanh',
+  'asinh', 'acosh', 'atanh', 'acoth', 'asech', 'acsch',
+  'gamma',
 ]);
 
 /**
@@ -41,6 +42,52 @@ const GLSL_HELPER_FUNCTIONS = new Set([
  * the second-difference test rejects the boundary of the region.
  */
 export const GLSL_UNDEFINED = '1e30';
+
+/**
+ * Gamma function for the shader; x! compiles to m_gamma(x + 1).
+ *
+ * m_lgamma_pos is ln Gamma(z) for z >= 0.5: the recurrence
+ * Gamma(z) = Gamma(z + k) / (z (z + 1) ... (z + k - 1)) shifts z to >= 7,
+ * where the Stirling series below is accurate to ~1e-9, far below float32
+ * rounding. Working in logs keeps every intermediate in range.
+ *
+ * x < 0.5 uses the reflection formula Gamma(x) = pi / (sin(pi x) Gamma(1 - x)),
+ * with sin(pi x) evaluated on the reduced argument x - round(x) so it stays
+ * accurate far from the origin. The poles (0, -1, -2, ...) and anything at or
+ * beyond 1e30 in magnitude (Gamma(x) for x > ~29.4, where exp() would also
+ * overflow float32 near 35) return the undefined sentinel. A real pole is
+ * only hit exactly on a sampled integer; next to one the residual just
+ * changes sign through a huge value, which the curvature test rejects.
+ *
+ * tests/unit/gamma.test.ts ports this to JS with float32 rounding.
+ */
+export const GLSL_GAMMA_SOURCE = `
+    float m_lgamma_pos(float z) {
+      float prod = 1.0;
+      for (int i = 0; i < 7; i++) {
+        if (z < 7.0) { prod *= z; z += 1.0; }
+      }
+      float zi = 1.0 / z;
+      float zi2 = zi * zi;
+      return (z - 0.5) * log(z) - z + 0.918938533
+        + zi * (0.0833333333 - zi2 * (0.00277777778 - zi2 * 0.000793650794))
+        - log(prod);
+    }
+    float m_gamma(float x) {
+      float g;
+      if (x >= 0.5) {
+        float lg = m_lgamma_pos(x);
+        if (lg > 69.0) return ${GLSL_UNDEFINED};
+        g = exp(lg);
+      } else {
+        float n = floor(x + 0.5);
+        float r = x - n;
+        if (r == 0.0) return ${GLSL_UNDEFINED};
+        float s = sin(3.14159265 * r) * (mod(n, 2.0) == 0.0 ? 1.0 : -1.0);
+        g = 3.14159265 / s * exp(-m_lgamma_pos(1.0 - x));
+      }
+      return abs(g) < ${GLSL_UNDEFINED} ? g : ${GLSL_UNDEFINED};
+    }`;
 
 /**
  * Compiles a Manifold AST Node into a valid GLSL float expression string.
@@ -97,10 +144,17 @@ export function compileToGLSL(node: ManifoldNode, varPrefix: string = 'mathCoord
       }
       if (fnName === 'ln') return `log(${compileToGLSL(node.args[0], varPrefix)})`;
       if (fnName === 'log10') return `(log(${compileToGLSL(node.args[0], varPrefix)}) / log(10.0))`;
-      if (['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'abs', 'sqrt', 'exp', 'floor', 'ceil'].includes(fnName)) {
+      if (['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'abs', 'sqrt', 'exp', 'floor', 'ceil', 'sign'].includes(fnName)) {
         return `${fnName}(${compileToGLSL(node.args[0], varPrefix)})`;
       }
-      if (fnName === 'round') return `floor(${compileToGLSL(node.args[0], varPrefix)} + 0.5)`;
+      if (fnName === 'mod' && node.args.length === 2) {
+        return `mod(${compileToGLSL(node.args[0], varPrefix)}, ${compileToGLSL(node.args[1], varPrefix)})`;
+      }
+      // Half away from zero, as mathjs round() does (round(-2.5) = -3).
+      if (fnName === 'round') {
+        const argGLSL = compileToGLSL(node.args[0], varPrefix);
+        return `(sign(${argGLSL}) * floor(abs(${argGLSL}) + 0.5))`;
+      }
       // Reciprocal, hyperbolic and inverse hyperbolic functions are defined as
       // helpers in the fragment shader preamble (GLSL ES 1.0 lacks them).
       if (GLSL_HELPER_FUNCTIONS.has(fnName)) {
@@ -185,6 +239,11 @@ export function generateFragmentShader(compiledExpressions: CompiledExpression[]
     float m_asinh(float x) { return sign(x) * log(abs(x) + sqrt(x * x + 1.0)); }
     float m_acosh(float x) { return x >= 1.0 ? log(x + sqrt(x * x - 1.0)) : ${GLSL_UNDEFINED}; }
     float m_atanh(float x) { return abs(x) < 1.0 ? 0.5 * log((1.0 + x) / (1.0 - x)) : ${GLSL_UNDEFINED}; }
+    float m_acoth(float x) { return abs(x) > 1.0 ? 0.5 * log((x + 1.0) / (x - 1.0)) : ${GLSL_UNDEFINED}; }
+    float m_asech(float x) { return (x > 0.0 && x <= 1.0) ? log((1.0 + sqrt(1.0 - x * x)) / x) : ${GLSL_UNDEFINED}; }
+    float m_acsch(float x) { return x != 0.0 ? m_asinh(1.0 / x) : ${GLSL_UNDEFINED}; }
+
+${GLSL_GAMMA_SOURCE}
 
 ${residualFns}
 
