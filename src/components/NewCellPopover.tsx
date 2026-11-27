@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Plus, X, Grid2X2, Sigma, Calculator, Triangle, Sparkles, FileText, AlignLeft } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Plus, X, Grid2X2, Sigma, Calculator, Triangle, Sparkles, FileText, AlignLeft, ChevronDown, type LucideIcon } from 'lucide-react';
 import '../engine/mathliveSetup';
 import { TEMPLATE_OPTIONS, type TemplateOption } from './templateOptions';
 
@@ -77,22 +77,146 @@ function MathTemplateCard({ tpl, onSelect }: { tpl: TemplateOption; onSelect: ()
   );
 }
 
-export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlainCell, dropDirection = 'down' }: NewCellPopoverProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [categoryTab, setCategoryTab] = useState<'text' | 'matrix' | 'calculus' | 'algebra' | 'geometry'>('matrix');
-  const containerRef = useRef<HTMLDivElement>(null);
+type CategoryTab = 'text' | 'matrix' | 'calculus' | 'algebra' | 'geometry';
 
+const CATEGORY_TABS: { id: CategoryTab; label: string; Icon: LucideIcon }[] = [
+  { id: 'text', label: 'Text', Icon: FileText },
+  { id: 'matrix', label: 'Matrix', Icon: Grid2X2 },
+  { id: 'calculus', label: 'Calculus', Icon: Sigma },
+  { id: 'algebra', label: 'Algebra', Icon: Calculator },
+  { id: 'geometry', label: 'Geometry', Icon: Triangle },
+];
+
+interface NewCellMenuItem {
+  key: string;
+  label: string;
+  title: string;
+  Icon: LucideIcon;
+  iconClass: string;
+  run: () => void;
+}
+
+/** Which overlay is open: never the New cell menu and the Templates flyout together. */
+type OpenPanel = 'none' | 'menu' | 'templates';
+
+export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlainCell, dropDirection = 'down' }: NewCellPopoverProps) {
+  const [openPanel, setOpenPanel] = useState<OpenPanel>('none');
+  const [activeItem, setActiveItem] = useState(0);
+  const [categoryTab, setCategoryTab] = useState<CategoryTab>('matrix');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const templatesButtonRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const baseId = useId();
+  const menuButtonId = `${baseId}-new-cell-button`;
+  const menuId = `${baseId}-new-cell-menu`;
+  const templatesId = `${baseId}-templates`;
+
+  const menuOpen = openPanel === 'menu';
+  const templatesOpen = openPanel === 'templates';
+
+  const menuItems: NewCellMenuItem[] = [
+    {
+      key: 'math',
+      label: 'Math',
+      title: 'Mathematical expression cell (e.g. y = sin(x))',
+      Icon: Plus,
+      iconClass: 'text-primary',
+      run: () => onAddMathCell(''),
+    },
+    {
+      key: 'markdown',
+      label: 'Markdown',
+      title: 'Formatted Markdown note with inline $math$ and block $$math$$',
+      Icon: FileText,
+      iconClass: 'text-purple-400',
+      run: () => onAddTextCell(''),
+    },
+  ];
+  if (onAddPlainCell) {
+    menuItems.push({
+      key: 'plain',
+      label: 'Plain text',
+      title: 'Unformatted plain text note or log',
+      Icon: AlignLeft,
+      iconClass: 'text-blue-400',
+      run: () => onAddPlainCell(''),
+    });
+  }
+
+  // Close whichever panel is open on a pointer press outside the component.
   useEffect(() => {
+    if (openPanel === 'none') return;
     function handleClickOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
+        setOpenPanel('none');
       }
     }
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen]);
+  }, [openPanel]);
+
+  // Keep keyboard focus on the active item while the menu is open.
+  useEffect(() => {
+    if (menuOpen) itemRefs.current[activeItem]?.focus();
+  }, [menuOpen, activeItem]);
+
+  function openMenu(index: number) {
+    setActiveItem(index);
+    setOpenPanel('menu');
+  }
+
+  function closeMenu(returnFocus: boolean) {
+    setOpenPanel('none');
+    if (returnFocus) menuButtonRef.current?.focus();
+  }
+
+  function handleMenuButtonKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      openMenu(0);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      openMenu(menuItems.length - 1);
+    }
+  }
+
+  function handleMenuKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    const count = menuItems.length;
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setActiveItem((i) => (i + 1) % count);
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setActiveItem((i) => (i - 1 + count) % count);
+        break;
+      case 'Home':
+        e.preventDefault();
+        setActiveItem(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        setActiveItem(count - 1);
+        break;
+      case 'Escape':
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu(true);
+        break;
+      case 'Tab':
+        // Let focus move on naturally; just dismiss the menu.
+        setOpenPanel('none');
+        break;
+    }
+  }
+
+  function chooseItem(item: NewCellMenuItem) {
+    // Focus is not returned to the trigger: the new cell requests focus itself.
+    setOpenPanel('none');
+    item.run();
+  }
 
   const filtered = TEMPLATE_OPTIONS.filter((t) => t.category === categoryTab);
 
@@ -100,119 +224,133 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
     <div className="relative w-full" ref={containerRef}>
       {/* Trigger Toolbar */}
       <div className="flex items-center gap-1.5 w-full">
-        <button
-          type="button"
-          onClick={() => onAddMathCell('')}
-          title="Add mathematical expression cell (e.g. y = sin(x))"
-          className="flex-1 py-2 px-2.5 border border-border bg-surface hover:bg-surface-hover rounded-xl text-text-primary font-medium text-xs flex items-center justify-center gap-1 transition-colors shadow-2xs cursor-pointer"
-        >
-          <Plus size={15} className="text-primary" />
-          <span>Math</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onAddTextCell('')}
-          title="Add formatted Markdown note with inline $math$ & block $$math$$ support"
-          className="flex-1 py-2 px-2 border border-border bg-surface hover:bg-surface-hover rounded-xl text-text-primary font-medium text-xs flex items-center justify-center gap-1 transition-colors shadow-2xs cursor-pointer"
-        >
-          <FileText size={15} className="text-purple-400" />
-          <span>Markdown</span>
-        </button>
-
-        {onAddPlainCell && (
+        <div className="relative flex-1 min-w-0">
           <button
+            ref={menuButtonRef}
             type="button"
-            onClick={() => onAddPlainCell('')}
-            title="Add unformatted plain text note or log"
-            className="flex-1 py-2 px-2 border border-border bg-surface hover:bg-surface-hover rounded-xl text-text-primary font-medium text-xs flex items-center justify-center gap-1 transition-colors shadow-2xs cursor-pointer"
+            id={menuButtonId}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-controls={menuOpen ? menuId : undefined}
+            onClick={() => (menuOpen ? closeMenu(false) : openMenu(0))}
+            onKeyDown={handleMenuButtonKeyDown}
+            title="Add a new cell"
+            className={`w-full min-w-0 py-2 px-2.5 border rounded-xl text-text-primary font-medium text-xs flex items-center justify-center gap-1 whitespace-nowrap transition-colors shadow-2xs cursor-pointer ${
+              menuOpen ? 'bg-surface-hover border-primary/50' : 'bg-surface hover:bg-surface-hover border-border'
+            }`}
           >
-            <AlignLeft size={15} className="text-blue-400" />
-            <span>Plain Text</span>
+            <Plus size={15} className="text-primary shrink-0" />
+            <span className="truncate">New cell</span>
+            <ChevronDown size={13} className={`shrink-0 text-text-secondary transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
           </button>
-        )}
+
+          {menuOpen && (
+            <div
+              id={menuId}
+              role="menu"
+              aria-labelledby={menuButtonId}
+              onKeyDown={handleMenuKeyDown}
+              className={`absolute left-0 z-50 min-w-full w-max bg-surface/95 backdrop-blur-md border border-border p-1 rounded-xl shadow-2xl flex flex-col ${
+                dropDirection === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+              }`}
+            >
+              {menuItems.map((item, index) => (
+                <button
+                  key={item.key}
+                  ref={(el) => { itemRefs.current[index] = el; }}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={index === activeItem ? 0 : -1}
+                  title={item.title}
+                  onClick={() => chooseItem(item)}
+                  onMouseEnter={() => setActiveItem(index)}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-text-primary text-left whitespace-nowrap hover:bg-surface-hover focus:bg-surface-hover focus:outline-none cursor-pointer"
+                >
+                  <item.Icon size={14} className={`shrink-0 ${item.iconClass}`} />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <button
+          ref={templatesButtonRef}
           type="button"
-          onClick={() => setIsOpen(!isOpen)}
-          className={`py-2 px-2.5 border rounded-xl font-medium text-xs flex items-center justify-center gap-1 transition-all shadow-2xs cursor-pointer ${
-            isOpen
+          aria-expanded={templatesOpen}
+          aria-controls={templatesOpen ? templatesId : undefined}
+          onClick={() => setOpenPanel(templatesOpen ? 'none' : 'templates')}
+          className={`shrink-0 py-2 px-2.5 border rounded-xl font-medium text-xs flex items-center justify-center gap-1 whitespace-nowrap transition-all shadow-2xs cursor-pointer ${
+            templatesOpen
               ? 'bg-primary text-white border-primary shadow-md'
               : 'bg-surface hover:bg-primary/10 text-primary border-primary/40 hover:border-primary'
           }`}
           title="Browse Mathematical & Text Templates"
         >
-          <Sparkles size={14} />
-          <span>Templates ▾</span>
+          <Sparkles size={14} className="shrink-0" />
+          <span>Templates</span>
         </button>
       </div>
 
-      {/* Popover Flyout Menu */}
-      {isOpen && (
-        <div className={`absolute left-0 w-full z-50 bg-surface/95 backdrop-blur-md border border-border p-3.5 rounded-2xl shadow-2xl flex flex-col gap-2.5 animate-in fade-in zoom-in-95 ${
-          dropDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
-        }`}>
+      {/* Templates Flyout */}
+      {templatesOpen && (
+        <div
+          id={templatesId}
+          role="dialog"
+          aria-label="Insert structure template"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpenPanel('none');
+              templatesButtonRef.current?.focus();
+            }
+          }}
+          className={`absolute left-0 w-full z-50 bg-surface/95 backdrop-blur-md border border-border p-3 rounded-2xl shadow-2xl flex flex-col gap-2.5 animate-in fade-in zoom-in-95 ${
+            dropDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
+          }`}
+        >
           <div className="flex items-center justify-between border-b border-border pb-2">
-            <div className="flex items-center gap-1.5 font-bold text-xs text-text-primary">
-              <Sparkles size={14} className="text-primary" />
-              <span>Insert Structure Template</span>
+            <div className="flex items-center gap-1.5 font-bold text-xs text-text-primary min-w-0">
+              <Sparkles size={14} className="text-primary shrink-0" />
+              <span className="truncate">Insert Structure Template</span>
             </div>
             <button
               type="button"
-              onClick={() => setIsOpen(false)}
-              className="p-1 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer"
+              aria-label="Close templates"
+              onClick={() => setOpenPanel('none')}
+              className="p-1 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
             >
               <X size={15} />
             </button>
           </div>
 
-          {/* Category Selector Tabs */}
-          <div className="grid grid-cols-5 gap-1 p-1 bg-background/60 rounded-xl border border-border/60">
-            <button
-              type="button"
-              onClick={() => setCategoryTab('text')}
-              className={`py-1 px-1 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
-                categoryTab === 'text' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <FileText size={12} /> Text
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryTab('matrix')}
-              className={`py-1 px-1 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
-                categoryTab === 'matrix' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <Grid2X2 size={12} /> Matrix
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryTab('calculus')}
-              className={`py-1 px-1 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
-                categoryTab === 'calculus' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <Sigma size={12} /> Calculus
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryTab('algebra')}
-              className={`py-1 px-1 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
-                categoryTab === 'algebra' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <Calculator size={12} /> Algebra
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryTab('geometry')}
-              className={`py-1 px-1 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
-                categoryTab === 'geometry' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <Triangle size={12} /> Geometry
-            </button>
+          {/* Category tabs: icon-only until the row is wide enough for every label. */}
+          <div className="@container">
+            <div className="flex gap-1 p-1 bg-background/60 rounded-xl border border-border/60" role="group" aria-label="Template category">
+              {CATEGORY_TABS.map(({ id, label, Icon }) => {
+                const selected = categoryTab === id;
+                const selectedClass = id === 'text'
+                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
+                  : 'bg-primary/20 text-primary border-primary/30';
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setCategoryTab(id)}
+                    aria-pressed={selected}
+                    aria-label={label}
+                    title={label}
+                    className={`flex-1 min-w-0 py-1 px-1 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1 whitespace-nowrap transition-all cursor-pointer ${
+                      selected ? selectedClass : 'border-transparent text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    <Icon size={12} className="shrink-0" />
+                    <span className="hidden @min-[24rem]:inline">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Rendered Structure Templates Grid */}
@@ -229,7 +367,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
                   } else {
                     onAddMathCell(tpl.latex);
                   }
-                  setIsOpen(false);
+                  setOpenPanel('none');
                 }}
               />
             ))}
