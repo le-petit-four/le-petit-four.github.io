@@ -26,8 +26,8 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          # Node 24 LTS, matching @types/node ^24.
-          node-version: 24
+          # Node 26 (Active LTS since 2026-10-28).
+          node-version: 26
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
