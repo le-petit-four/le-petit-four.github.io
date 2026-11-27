@@ -198,7 +198,13 @@ export function flattenTreeRaw(
   baseOriginX: number,
   topPadding: number = 48,
   nodesAcc: Array<{ layout: LayoutNode; rawX: number; rawY: number }> = [],
-  edgesAcc: Array<{ id: string; fromRaw: { x: number; y: number }; toRaw: { x: number; y: number } }> = []
+  edgesAcc: Array<{
+    id: string;
+    fromPath: string;
+    toPath: string;
+    fromRaw: { x: number; y: number };
+    toRaw: { x: number; y: number };
+  }> = []
 ) {
   const drag = dragOffsets.get(layoutNode.path) || { x: 0, y: 0 };
   const rawX = baseOriginX + layoutNode.x + drag.x;
@@ -214,6 +220,8 @@ export function flattenTreeRaw(
 
       edgesAcc.push({
         id: `${layoutNode.path}->${child.path}`,
+        fromPath: layoutNode.path,
+        toPath: child.path,
         fromRaw: { x: rawX, y: rawY + layoutNode.height / 2 },
         toRaw: { x: childRawX, y: childRawY + child.height / 2 },
       });
@@ -223,6 +231,143 @@ export function flattenTreeRaw(
   }
 
   return { nodes: nodesAcc, edges: edgesAcc };
+}
+
+/**
+ * Where a node pill is drawn: centre X, top Y, and pill height. Connector
+ * endpoints are derived from these, so a line is always attached to the pill
+ * positions it is computed from.
+ */
+export interface NodeBox {
+  x: number;
+  y: number;
+  height: number;
+}
+
+/** A parent -> child connector, identified by the two node paths. */
+export interface EdgeLink {
+  id: string;
+  fromPath: string;
+  toPath: string;
+}
+
+/** Path of the pseudo drag target that moves the whole tree (the header badge). */
+export const HEADER_DRAG_PATH = '__HEADER__';
+
+/**
+ * Rate (per second) at which displayed node positions approach their targets
+ * when they are not being dragged. About 95 % of the distance is covered in
+ * 170 ms, close to the old 300 ms CSS ease-out.
+ */
+export const NODE_EASE_RATE = 18;
+
+/** Distance (px) below which an easing node snaps to its target. */
+const SNAP_DISTANCE = 0.1;
+
+/**
+ * Paths whose positions must follow the pointer 1:1, without easing: the
+ * dragged node and every node in its (visible) subtree. Dragging the header
+ * moves the whole tree through the parent, not through node offsets, so it
+ * pins nothing.
+ */
+export function dragDrivenPaths(root: LayoutNode | null, dragPath: string | null): Set<string> {
+  if (!root || dragPath === null || dragPath === HEADER_DRAG_PATH) return new Set();
+  const target = findLayoutNodeByPath(root, dragPath);
+  return new Set(target ? collectSubtreePaths(target) : [dragPath]);
+}
+
+/**
+ * Advance displayed node positions one frame towards their targets, in place.
+ *
+ * - A node without a displayed position yet (first render, newly expanded)
+ *   appears at its target.
+ * - A node in `instantPaths` (being dragged) jumps to its target.
+ * - Any other node eases exponentially towards its target and snaps when
+ *   close.
+ * - Displayed positions for nodes that no longer exist are dropped.
+ *
+ * Returns true while at least one node is still moving.
+ */
+export function stepNodePositions(
+  displayed: Map<string, NodeBox>,
+  targets: ReadonlyMap<string, NodeBox>,
+  dt: number,
+  instantPaths: ReadonlySet<string> = new Set(),
+  rate: number = NODE_EASE_RATE
+): boolean {
+  for (const path of displayed.keys()) {
+    if (!targets.has(path)) displayed.delete(path);
+  }
+
+  const alpha = dt > 0 ? 1 - Math.exp(-rate * dt) : 0;
+  let moving = false;
+
+  targets.forEach((target, path) => {
+    const current = displayed.get(path);
+    if (!current || instantPaths.has(path)) {
+      displayed.set(path, { ...target });
+      return;
+    }
+    const dx = target.x - current.x;
+    const dy = target.y - current.y;
+    if (Math.hypot(dx, dy) <= SNAP_DISTANCE) {
+      displayed.set(path, { ...target });
+      return;
+    }
+    const x = current.x + dx * alpha;
+    const y = current.y + dy * alpha;
+    if (Math.hypot(target.x - x, target.y - y) <= SNAP_DISTANCE) {
+      displayed.set(path, { ...target });
+    } else {
+      displayed.set(path, { x, y, height: target.height });
+      moving = true;
+    }
+  });
+
+  return moving;
+}
+
+/**
+ * Connector endpoints for a link, taken from the given node positions: the
+ * vertical centre of the parent pill to the vertical centre of the child pill.
+ * Returns null if either node has no position.
+ */
+export function edgeFromBoxes(link: EdgeLink, boxes: ReadonlyMap<string, NodeBox>): Edge | null {
+  const from = boxes.get(link.fromPath);
+  const to = boxes.get(link.toPath);
+  if (!from || !to) return null;
+  return {
+    id: link.id,
+    from: { x: from.x, y: from.y + from.height / 2 },
+    to: { x: to.x, y: to.y + to.height / 2 },
+  };
+}
+
+/** Spring constants for the connector "wobble" after a drag. */
+export const SPRING_STIFFNESS = 220;
+export const SPRING_DAMPING = 14;
+
+/**
+ * Advance connector springs one frame, in place. Springs that have settled
+ * are removed. Returns true while any spring is still moving.
+ */
+export function stepSprings(springs: Map<string, SpringOffset>, dt: number): boolean {
+  let active = false;
+  springs.forEach((spring, id) => {
+    const ax = -SPRING_STIFFNESS * spring.x - SPRING_DAMPING * spring.vx;
+    const ay = -SPRING_STIFFNESS * spring.y - SPRING_DAMPING * spring.vy;
+    const vx = spring.vx + ax * dt;
+    const vy = spring.vy + ay * dt;
+    const x = spring.x + vx * dt;
+    const y = spring.y + vy * dt;
+    if (Math.abs(x) < 0.15 && Math.abs(y) < 0.15 && Math.abs(vx) < 0.5 && Math.abs(vy) < 0.5) {
+      springs.delete(id);
+    } else {
+      springs.set(id, { x, y, vx, vy });
+      active = true;
+    }
+  });
+  return active;
 }
 
 export function calculateConnectorPath(
