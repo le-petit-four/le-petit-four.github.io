@@ -206,6 +206,9 @@ export function mathJSONToMathJS(json: any): string {
     case 'Arsinh': return `asinh(${args[0]})`;
     case 'Arcosh': return `acosh(${args[0]})`;
     case 'Artanh': return `atanh(${args[0]})`;
+    case 'Arcoth': return `acoth(${args[0]})`;
+    case 'Arsech': return `asech(${args[0]})`;
+    case 'Arcsch': return `acsch(${args[0]})`;
 
     // Rounding and extrema
     case 'Floor': return `floor(${args[0]})`;
@@ -255,9 +258,21 @@ export function mathJSONToMathJS(json: any): string {
     case 'Evaluate':
       return args[0];
 
-    // Functions/operators with exact matching names in MathJS
+    // x! is Gamma(x + 1), so it is defined for every real except the
+    // negative integers (poles, where mathjs returns Infinity). mathjs `x!`
+    // would throw for any negative x. gamma() is exact for small integers.
     case 'Factorial':
-      return `(${args[0]}!)`;
+      return `gamma(${args[0]} + 1)`;
+    case 'Gamma':
+      return `gamma(${args[0]})`;
+
+    case 'Sign':
+      return `sign(${args[0]})`;
+    case 'Mod':
+      // mathjs mod is floored (x - y floor(x / y)), like GLSL mod().
+      return `mod(${args[0]}, ${args[1]})`;
+
+    // Functions/operators with exact matching names in MathJS
     case 'Exp':
       return `exp(${args[0]})`;
 
