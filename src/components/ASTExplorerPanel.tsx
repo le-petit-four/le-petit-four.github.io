@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { Bug, X, ZoomIn, ZoomOut, Maximize2, Minimize2, Sparkles, Filter, Compass } from 'lucide-react';
 import VisualAST from './VisualAST';
 import { parseExpression } from '../engine/evaluator';
-import type { ExpressionItem } from '../hooks/useExpressions';
+import type { ExpressionItem, MathCellItem } from '../hooks/useExpressions';
 
 interface ASTExplorerPanelProps {
   expressions: ExpressionItem[];
@@ -97,7 +97,8 @@ export default function ASTExplorerPanel({
     });
   };
 
-  const activeExpressions = expressions.filter((expr) => {
+  const activeExpressions = expressions.filter((expr): expr is MathCellItem => {
+    if (expr.type !== 'math') return false;
     if (selectedExprId === 'all') return true;
     return expr.id === selectedExprId;
   });
@@ -371,8 +372,10 @@ export default function ASTExplorerPanel({
             </button>
 
             {expressions.map((expr, index) => {
-              const label = expr.mathjsString || `Expr ${index + 1}`;
+              const isMath = expr.type === 'math';
+              const label = isMath ? (expr.mathjsString || expr.latex || `Expr ${index + 1}`) : (expr.content?.slice(0, 20) || 'Text Note');
               const isSelected = selectedExprId === expr.id;
+              const dotColor = isMath ? expr.color : '#8b5cf6';
 
               return (
                 <button
@@ -383,11 +386,11 @@ export default function ASTExplorerPanel({
                       ? 'bg-primary/20 text-primary border-primary/50 shadow-sm font-semibold'
                       : 'bg-background/60 text-text-secondary border-border/40 hover:bg-background hover:text-text-primary'
                   }`}
-                  title={expr.mathjsString || `Expr ${index + 1}`}
+                  title={label}
                 >
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: expr.color || '#a78bfa' }}
+                    style={{ backgroundColor: dotColor }}
                   />
                   <span className="max-w-[200px] truncate">{label}</span>
                 </button>

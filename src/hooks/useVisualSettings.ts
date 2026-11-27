@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 export interface VisualSettings {
   // Appearance
@@ -60,10 +60,22 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   constantVectorMode: 'origin',
   showVectorLabels: true,
   antiAliasing: true,
-  resolutionScale: 2.0,
+  resolutionScale: 1.0,
 };
 
-const SETTINGS_STORAGE_KEY = 'manifold_visual_settings_v1';
+const SETTINGS_STORAGE_KEY = 'manifold_visual_settings_v2';
+const LEGACY_SETTINGS_STORAGE_KEY = 'manifold_visual_settings_v1';
+
+/**
+ * Upgrades settings saved under the v1 key. v1 persisted every setting,
+ * including the then-default resolutionScale of 2.0 (4x pixels per axis on a
+ * Retina display), so a stored 2.0 is treated as "default" and reset to 1.0.
+ */
+export function migrateVisualSettings(legacy: Partial<VisualSettings>): Partial<VisualSettings> {
+  const migrated = { ...legacy };
+  if (migrated.resolutionScale === 2.0) migrated.resolutionScale = 1.0;
+  return migrated;
+}
 
 export function useVisualSettings() {
   const [settings, setSettings] = useState<VisualSettings>(() => {
@@ -71,6 +83,10 @@ export function useVisualSettings() {
       const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (saved) {
         return { ...DEFAULT_VISUAL_SETTINGS, ...JSON.parse(saved) };
+      }
+      const legacy = localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY);
+      if (legacy) {
+        return { ...DEFAULT_VISUAL_SETTINGS, ...migrateVisualSettings(JSON.parse(legacy)) };
       }
     } catch {
       // Fallback on default if localStorage read fails
@@ -97,13 +113,13 @@ export function useVisualSettings() {
     }
   }, [settings.theme, settings.highContrast]);
 
-  const updateSetting = <K extends keyof VisualSettings>(key: K, value: VisualSettings[K]) => {
+  const updateSetting = useCallback(<K extends keyof VisualSettings>(key: K, value: VisualSettings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
-  };
+  }, []);
 
-  const resetToDefaults = () => {
+  const resetToDefaults = useCallback(() => {
     setSettings(DEFAULT_VISUAL_SETTINGS);
-  };
+  }, []);
 
   return {
     settings,

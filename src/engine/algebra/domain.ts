@@ -1,6 +1,20 @@
 import type { DomainConstraint } from './types';
-import type { MathNode, OperatorNode, SymbolNode, ConstantNode } from 'mathjs';
+import type { MathNode, OperatorNode, SymbolNode } from 'mathjs';
 import { unwrapParentheses } from './simplifier';
+
+/**
+ * Numeric value of a constant node, including a negated constant (`-1`), which
+ * is how the compute engine writes `x - 1` (as `x + -1`). null otherwise.
+ */
+function constantValue(node: MathNode): number | null {
+  const n = unwrapParentheses(node) as any;
+  if (n?.isConstantNode && typeof n.value === 'number') return n.value;
+  if (n?.isOperatorNode && n.op === '-' && n.args.length === 1) {
+    const inner = constantValue(n.args[0]);
+    return inner === null ? null : -inner;
+  }
+  return null;
+}
 
 /**
  * Solves simple linear non-zero denominator expressions: A*x + B != 0 => x != -B/A
@@ -24,10 +38,12 @@ export function solveLinearNonZero(node: MathNode): { varName: string; forbidden
       const right = unwrapParentheses(opNode.args[1]);
 
       // Pattern: x + c  or  x - c
+      const rightConst = constantValue(right);
+      const leftConst = constantValue(left);
       // @ts-expect-error mathjs node types
-      if (left.isSymbolNode && right.isConstantNode) {
+      if (left.isSymbolNode && rightConst !== null) {
         const sym = left as SymbolNode;
-        const c = (right as ConstantNode).value as number;
+        const c = rightConst;
         const forbiddenValue = opNode.op === '+' ? -c : c;
         return {
           varName: sym.name,
@@ -38,9 +54,9 @@ export function solveLinearNonZero(node: MathNode): { varName: string; forbidden
 
       // Pattern: c + x  or  c - x
       // @ts-expect-error mathjs node types
-      if (right.isSymbolNode && left.isConstantNode) {
+      if (right.isSymbolNode && leftConst !== null) {
         const sym = right as SymbolNode;
-        const c = (left as ConstantNode).value as number;
+        const c = leftConst;
         const forbiddenValue = opNode.op === '+' ? -c : c;
         return {
           varName: sym.name,

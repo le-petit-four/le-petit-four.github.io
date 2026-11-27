@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "Inter", "Outfit", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-background: #0f1115;
   --color-surface: #1a1d24;
@@ -42,19 +43,26 @@
   }
 
   math-field {
+    color: inherit;
+    --color: currentColor;
+    --primary-color: var(--color-primary);
     --smart-fence-color: currentColor;
     --placeholder-color: rgba(167, 139, 250, 0.85);
     --placeholder-opacity: 1;
     --contains-highlight-background-color: transparent;
+    background-color: transparent;
   }
 
+  math-field::part(content),
+  math-field::part(field-container),
+  math-field::part(base),
   math-field::part(fence),
   math-field::part(smart-fence),
   math-field::part(delimiter),
   math-field::part(open-fence),
   math-field::part(close-fence) {
-    color: inherit;
-    opacity: 1;
+    color: inherit !important;
+    opacity: 1 !important;
   }
 
   math-field::part(placeholder),

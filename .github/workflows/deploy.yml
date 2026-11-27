@@ -26,10 +26,17 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Node 24 LTS, matching @types/node ^24.
+          node-version: 24
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npx tsc -b
+      - name: Unit tests
+        run: npm test
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Build

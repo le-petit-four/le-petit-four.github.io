@@ -110,6 +110,6 @@ This prevents internal engine stack trace dumps and displays clean, intuitive wa
 
 ## 5. Related Documentation
 
-- **[architecture.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/architecture.md)**: High-level architectural overview.
-- **[engine.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/engine.md)**: Dual rendering engine and shader compilation logic.
-- **[mathlive-latex.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/mathlive-latex.md)**: MathLive interactive editor and shadow DOM styling.
+- **[architecture.md](./architecture.md)**: High-level architectural overview.
+- **[engine.md](./engine.md)**: Dual rendering engine and shader compilation logic.
+- **[mathlive-latex.md](./mathlive-latex.md)**: MathLive interactive editor and shadow DOM styling.

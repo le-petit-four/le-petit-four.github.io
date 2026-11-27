@@ -1,70 +1,3 @@
-export function drawVector(ctx: CanvasRenderingContext2D, vx: number, vy: number, scaleX: number, scaleY: number, originX: number, originY: number, color: string) {
-  const endX = originX + vx * scaleX;
-  const endY = originY - vy * scaleY;
-
-  ctx.beginPath();
-  ctx.moveTo(originX, originY);
-  ctx.lineTo(endX, endY);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // Draw arrow head
-  const angle = Math.atan2(-(endY - originY), endX - originX);
-  const headlen = 10;
-  ctx.beginPath();
-  ctx.moveTo(endX, endY);
-  ctx.lineTo(endX - headlen * Math.cos(angle - Math.PI / 6), endY + headlen * Math.sin(angle - Math.PI / 6));
-  ctx.lineTo(endX - headlen * Math.cos(angle + Math.PI / 6), endY + headlen * Math.sin(angle + Math.PI / 6));
-  ctx.lineTo(endX, endY);
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
-export function drawVectorField(ctx: CanvasRenderingContext2D, compiled: any, scaleX: number, scaleY: number, originX: number, originY: number, minX: number, maxX: number, minY: number, maxY: number, color: string) {
-  // Density: evaluate at integer coordinates
-  const step = 1;
-  const vecScale = 0.3; // scale vectors down so they don't overlap too much
-
-  for (let x = Math.floor(minX); x <= Math.ceil(maxX); x += step) {
-    for (let y = Math.floor(minY); y <= Math.ceil(maxY); y += step) {
-      try {
-        const rawVal = compiled.evaluate({ x, y, e: Math.E, pi: Math.PI });
-        const val = rawVal && rawVal.toArray ? rawVal.toArray() : rawVal;
-
-        if (Array.isArray(val) && val.length === 2 && Number.isFinite(val[0]) && Number.isFinite(val[1])) {
-          const vx = val[0] * vecScale;
-          const vy = val[1] * vecScale;
-
-          const startX = originX + x * scaleX;
-          const startY = originY - y * scaleY;
-          const endX = startX + vx * scaleX;
-          const endY = startY - vy * scaleY;
-
-          ctx.beginPath();
-          ctx.moveTo(startX, startY);
-          ctx.lineTo(endX, endY);
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2;
-          ctx.stroke();
-
-          // Arrow head
-          const angle = Math.atan2(-(endY - startY), endX - startX);
-          const headlen = 6;
-          ctx.beginPath();
-          ctx.moveTo(endX, endY);
-          ctx.lineTo(endX - headlen * Math.cos(angle - Math.PI / 6), endY + headlen * Math.sin(angle - Math.PI / 6));
-          ctx.lineTo(endX - headlen * Math.cos(angle + Math.PI / 6), endY + headlen * Math.sin(angle + Math.PI / 6));
-          ctx.fillStyle = color;
-          ctx.fill();
-        }
-      } catch {
-        // quiet fail on points that can't be evaluated
-      }
-    }
-  }
-}
-
 function drawBasisVector(
   ctx: CanvasRenderingContext2D,
   vx: number,
@@ -199,8 +132,12 @@ export function plotExplicitY(
   minX: number,
   maxX: number,
   mapY: (y: number) => number,
-  domainConstraints?: { forbiddenVar?: string; forbiddenValue?: number }[]
+  domainConstraints?: { forbiddenVar?: string; forbiddenValue?: number }[],
+  /** holeFill: the canvas background colour, so domain holes read as open circles in every theme. */
+  holeStyle: { holeFill?: string; pixelRatio?: number } = {}
 ) {
+  const holeFill = holeStyle.holeFill ?? '#0f172a';
+  const pixelRatio = holeStyle.pixelRatio ?? 1;
   const points: { px: number; py: number; mathX: number; mathY: number; valid: boolean }[] = [];
   const domainHoles: { px: number; py: number }[] = [];
   const maxDepth = 6;
@@ -289,9 +226,11 @@ export function plotExplicitY(
     for (const c of domainConstraints) {
       if (c.forbiddenValue !== undefined && c.forbiddenValue >= minX && c.forbiddenValue <= maxX) {
         const holeX = c.forbiddenValue;
-        // Limit point evaluation near hole
-        const leftY = evalMath(holeX - 1e-4);
-        const rightY = evalMath(holeX + 1e-4);
+        // Limit point evaluation near hole. Sample outside evalMath's 1e-4
+        // exclusion band: at exactly +/-1e-4, rounding (1 + 1e-4 - 1 < 1e-4)
+        // put both samples inside it and no hole was ever drawn.
+        const leftY = evalMath(holeX - 2e-4);
+        const rightY = evalMath(holeX + 2e-4);
         const limitY = !isNaN(leftY) ? leftY : !isNaN(rightY) ? rightY : NaN;
         if (!isNaN(limitY)) {
           domainHoles.push({ px: getPx(holeX), py: mapY(limitY) });
@@ -334,10 +273,10 @@ export function plotExplicitY(
     for (const hole of domainHoles) {
       if (!Number.isFinite(hole.px) || !Number.isFinite(hole.py)) continue;
       ctx.beginPath();
-      ctx.arc(hole.px, hole.py, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#0f172a'; // Match background
+      ctx.arc(hole.px, hole.py, 4.5 * pixelRatio, 0, Math.PI * 2);
+      ctx.fillStyle = holeFill; // Match the canvas background
       ctx.fill();
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.5 * pixelRatio;
       ctx.strokeStyle = prevStrokeStyle;
       ctx.stroke();
     }
@@ -447,88 +386,3 @@ export function plotExplicitX(ctx: CanvasRenderingContext2D, compiled: any, widt
   }
 }
 
-export function plotImplicit(ctx: CanvasRenderingContext2D, compiled: any, width: number, height: number, minX: number, maxX: number, minY: number, maxY: number) {
-  // Marching Squares Algorithm
-  const res = 4; // grid resolution in pixels
-  const cols = Math.ceil(width / res);
-  const rows = Math.ceil(height / res);
-
-  // Cache values to avoid re-evaluating the same points
-  const values = new Float32Array((cols + 1) * (rows + 1));
-
-  for (let r = 0; r <= rows; r++) {
-    const py = r * res;
-    const mathY = maxY - (py / height) * (maxY - minY);
-    for (let c = 0; c <= cols; c++) {
-      const px = c * res;
-      const mathX = minX + (px / width) * (maxX - minX);
-      try {
-        const val = compiled.evaluate({ x: mathX, y: mathY, e: Math.E, pi: Math.PI });
-        values[r * (cols + 1) + c] = (typeof val === 'number') ? val : NaN;
-      } catch {
-        values[r * (cols + 1) + c] = NaN;
-      }
-    }
-  }
-
-  // March through squares
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const tl = values[r * (cols + 1) + c];
-      const tr = values[r * (cols + 1) + c + 1];
-      const bl = values[(r + 1) * (cols + 1) + c];
-      const br = values[(r + 1) * (cols + 1) + c + 1];
-
-      if (isNaN(tl) || isNaN(tr) || isNaN(bl) || isNaN(br)) continue;
-
-      // Determine state (0-15)
-      let state = 0;
-      if (tl > 0) state |= 8;
-      if (tr > 0) state |= 4;
-      if (br > 0) state |= 2;
-      if (bl > 0) state |= 1;
-
-      if (state === 0 || state === 15) continue; // No crossing
-
-      // Linear interpolation function
-      const lerp = (v1: number, v2: number) => {
-        if (v1 === v2) return 0.5;
-        return v1 / (v1 - v2);
-      };
-
-      const px = c * res;
-      const py = r * res;
-
-      // Edge coordinates
-      const topX = px + res * lerp(tl, tr);
-      const topY = py;
-
-      const rightX = px + res;
-      const rightY = py + res * lerp(tr, br);
-
-      const bottomX = px + res * lerp(bl, br);
-      const bottomY = py + res;
-
-      const leftX = px;
-      const leftY = py + res * lerp(tl, bl);
-
-      // Draw lines based on state
-      switch (state) {
-        case 1:  ctx.moveTo(leftX, leftY); ctx.lineTo(bottomX, bottomY); break;
-        case 2:  ctx.moveTo(bottomX, bottomY); ctx.lineTo(rightX, rightY); break;
-        case 3:  ctx.moveTo(leftX, leftY); ctx.lineTo(rightX, rightY); break;
-        case 4:  ctx.moveTo(topX, topY); ctx.lineTo(rightX, rightY); break;
-        case 5:  ctx.moveTo(leftX, leftY); ctx.lineTo(topX, topY); ctx.moveTo(bottomX, bottomY); ctx.lineTo(rightX, rightY); break; // Saddle
-        case 6:  ctx.moveTo(topX, topY); ctx.lineTo(bottomX, bottomY); break;
-        case 7:  ctx.moveTo(leftX, leftY); ctx.lineTo(topX, topY); break;
-        case 8:  ctx.moveTo(leftX, leftY); ctx.lineTo(topX, topY); break;
-        case 9:  ctx.moveTo(topX, topY); ctx.lineTo(bottomX, bottomY); break;
-        case 10: ctx.moveTo(leftX, leftY); ctx.lineTo(bottomX, bottomY); ctx.moveTo(topX, topY); ctx.lineTo(rightX, rightY); break; // Saddle
-        case 11: ctx.moveTo(topX, topY); ctx.lineTo(rightX, rightY); break;
-        case 12: ctx.moveTo(leftX, leftY); ctx.lineTo(rightX, rightY); break;
-        case 13: ctx.moveTo(bottomX, bottomY); ctx.lineTo(rightX, rightY); break;
-        case 14: ctx.moveTo(leftX, leftY); ctx.lineTo(bottomX, bottomY); break;
-      }
-    }
-  }
-}

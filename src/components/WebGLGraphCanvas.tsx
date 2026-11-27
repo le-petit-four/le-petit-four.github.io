@@ -1,14 +1,13 @@
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { ZoomIn, ZoomOut, Home, Compass, Flame, Sliders, Settings, Maximize2 } from 'lucide-react';
-import { compile } from 'mathjs';
 import type { ExpressionItem } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
-import { parseExpression } from '../engine/evaluator';
-import { compileToGLSL, generateFragmentShader } from '../engine/glsl-compiler';
+import { generateFragmentShader } from '../engine/glsl-compiler';
+import { buildGraphScene, createSceneCaches, type SceneCaches } from '../engine/graphScene';
 import { plotExplicitY, plotExplicitX, drawTransformedGrid } from '../engine/plotters';
 
 import { formatNumber } from '../engine/numberFormatter';
-import { resolveVisibleColor } from '../engine/colorUtils';
+import { computeBackingSize, DEFAULT_MAX_CANVAS_DIM } from '../engine/canvasSizing';
 
 const VS_SOURCE = `
   attribute vec2 a_position;
@@ -17,11 +16,8 @@ const VS_SOURCE = `
   }
 `;
 
-function hexToRgb(hex: string): [number, number, number] {
-  let hexCode = hex.replace('#', '');
-  if (hexCode.length === 3) hexCode = hexCode[0] + hexCode[0] + hexCode[1] + hexCode[1] + hexCode[2] + hexCode[2];
-  const num = parseInt(hexCode, 16);
-  return [(num >> 16) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
+function rgbToCss(c: [number, number, number]): string {
+  return `rgb(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)})`;
 }
 
 function calculateEasing(t: number, mode: 'cubic' | 'linear' | 'smoothstep' = 'cubic'): number {
@@ -37,6 +33,8 @@ interface WebGLGraphCanvasProps {
   settings?: VisualSettings;
   updateSetting?: <K extends keyof VisualSettings>(key: K, value: VisualSettings[K]) => void;
   onOpenSettings?: (tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => void;
+  /** Called with cell id -> message for implicit curves that cannot be drawn. */
+  onRenderErrors?: (errors: Record<string, string>) => void;
 }
 
 export default function WebGLGraphCanvas({
@@ -46,11 +44,13 @@ export default function WebGLGraphCanvas({
   settings,
   updateSetting,
   onOpenSettings,
+  onRenderErrors,
 }: WebGLGraphCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
   const programRef = useRef<WebGLProgram | null>(null);
+  const maxCanvasDimRef = useRef<number>(DEFAULT_MAX_CANVAS_DIM);
 
   const viewMinRef = useRef({ x: -10, y: -10 });
   const viewMaxRef = useRef({ x: 10, y: 10 });
@@ -122,77 +122,24 @@ export default function WebGLGraphCanvas({
     animRef.current = requestAnimationFrame(tick);
   };
 
-  // Compile WebGL Shaders and extract CPU vectors / matrices / explicit functions
-  const { glslCompiled, cpuVectors, cpuMatrices, cpuExplicit } = useMemo(() => {
-    const glslList: any[] = [];
-    const vectorList: any[] = [];
-    const matrixList: any[] = [];
-    const explicitList: any[] = [];
+  // Build the scene (GLSL for implicit curves, CPU lists for the overlay).
+  // Parse results come from the cells and compiled mathjs functions are
+  // cached, so editing a note does not re-parse or recompile math cells.
+  const sceneCachesRef = useRef<SceneCaches>(createSceneCaches());
+  const scene = useMemo(
+    () => buildGraphScene(expressions, settings?.theme, sceneCachesRef.current),
+    [expressions, settings?.theme]
+  );
+  const { glslCompiled, cpuVectors, cpuMatrices, cpuExplicit } = scene;
 
-    expressions.forEach((e) => {
-      if (!e.visible || e.error || (!e.mathJSON && !e.latex)) return;
-      if (e.mathJSON === 'Nothing' || (Array.isArray(e.mathJSON) && (e.mathJSON.length === 0 || e.mathJSON[0] === 'Nothing'))) return;
+  // The shader is relinked only when its source text changes: text/plain
+  // edits and explicit-curve visibility toggles produce the same string.
+  const fsSource = useMemo(() => generateFragmentShader(glslCompiled), [glslCompiled]);
+  const glslCompiledRef = useRef(glslCompiled);
+  glslCompiledRef.current = glslCompiled;
 
-      const parsed = parseExpression(e.mathJSON, e.latex);
-      if (parsed.error || !parsed.node) return;
-
-      const itemColor = resolveVisibleColor(e.color, settings?.theme);
-
-      if (parsed.isMatrix && parsed.mathjsString) {
-        try {
-          const compiledEval = compile(parsed.mathjsString);
-          const rawRes = compiledEval.evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
-          const val = rawRes && typeof rawRes.toArray === 'function' ? rawRes.toArray() : rawRes?.valueOf ? rawRes.valueOf() : rawRes;
-
-          if (Array.isArray(val) && val.length === 2 && Array.isArray(val[0]) && val[0].length === 2) {
-            matrixList.push({
-              id: e.id,
-              matrix: val,
-              color: itemColor,
-            });
-          }
-        } catch {
-          /* ignore invalid mathjs */
-        }
-      } else if (parsed.isVector && parsed.mathjsString) {
-        try {
-          const compiledEval = compile(parsed.mathjsString);
-          vectorList.push({
-            id: e.id,
-            evaluate: compiledEval,
-            color: itemColor,
-            isConstantVector: parsed.isConstantVector,
-            constantVectorValue: parsed.constantVectorValue,
-            vectorRenderMode: e.vectorRenderMode,
-            vectorLengthScale: e.vectorLengthScale,
-            vectorColorMode: e.vectorColorMode,
-            vectorLengthMode: e.vectorLengthMode,
-            vectorNormalize: e.vectorNormalize,
-          });
-        } catch {}
-      } else if (parsed.plotType === 'explicit-y' || parsed.plotType === 'explicit-x') {
-        try {
-          const compiledEval = compile(parsed.evalString || parsed.mathjsString || '');
-          explicitList.push({
-            id: e.id,
-            evaluate: compiledEval,
-            color: itemColor,
-            type: parsed.plotType,
-            domainConstraints: parsed.domainConstraints,
-          });
-        } catch {}
-      } else {
-        try {
-          const glsl = compileToGLSL(parsed.node);
-          glslList.push({ id: e.id, glsl, color: hexToRgb(itemColor) });
-        } catch {
-          // Skip unrecognized expressions
-        }
-      }
-    });
-
-    return { glslCompiled: glslList, cpuVectors: vectorList, cpuMatrices: matrixList, cpuExplicit: explicitList };
-  }, [expressions, settings?.theme]);
+  // Cells whose GLSL compiled but failed in the driver (compile or link).
+  const [shaderFailures, setShaderFailures] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -201,8 +148,22 @@ export default function WebGLGraphCanvas({
     let gl = glRef.current;
     if (!gl) {
       gl = canvas.getContext('webgl', { antialias: settings?.antiAliasing ?? true });
-      if (!gl) return;
+      if (!gl) {
+        // No WebGL: the overlay still draws; implicit curves cannot.
+        const failures: Record<string, string> = {};
+        for (const expr of glslCompiledRef.current) failures[expr.id] = 'Cannot draw: WebGL is unavailable in this browser';
+        setShaderFailures((prev) => (JSON.stringify(prev) === JSON.stringify(failures) ? prev : failures));
+        updateView();
+        return;
+      }
       glRef.current = gl;
+      const maxRenderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number;
+      const maxViewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | null;
+      maxCanvasDimRef.current = Math.min(
+        DEFAULT_MAX_CANVAS_DIM,
+        maxRenderbuffer || DEFAULT_MAX_CANVAS_DIM,
+        maxViewport ? Math.min(maxViewport[0], maxViewport[1]) : DEFAULT_MAX_CANVAS_DIM
+      );
 
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -212,53 +173,85 @@ export default function WebGLGraphCanvas({
         gl.STATIC_DRAW
       );
     }
+    const glCtx = gl;
 
-    const fsSource = generateFragmentShader(glslCompiled);
-
-    const loadShader = (type: number, source: string) => {
-      if (!gl) return null;
-      const shader = gl.createShader(type);
-      if (!shader) return null;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        gl.deleteShader(shader);
-        return null;
+    const buildProgram = (source: string): { program: WebGLProgram | null; log: string } => {
+      const compileShader = (type: number, src: string) => {
+        const shader = glCtx.createShader(type);
+        if (!shader) return { shader: null, log: 'Could not create shader' };
+        glCtx.shaderSource(shader, src);
+        glCtx.compileShader(shader);
+        if (!glCtx.getShaderParameter(shader, glCtx.COMPILE_STATUS)) {
+          const log = glCtx.getShaderInfoLog(shader) || 'Shader compile failed';
+          glCtx.deleteShader(shader);
+          return { shader: null, log };
+        }
+        return { shader, log: '' };
+      };
+      const vs = compileShader(glCtx.VERTEX_SHADER, VS_SOURCE);
+      const fs = compileShader(glCtx.FRAGMENT_SHADER, source);
+      if (!vs.shader || !fs.shader) {
+        if (vs.shader) glCtx.deleteShader(vs.shader);
+        if (fs.shader) glCtx.deleteShader(fs.shader);
+        return { program: null, log: vs.log || fs.log };
       }
-      return shader;
+      const prog = glCtx.createProgram();
+      if (!prog) {
+        glCtx.deleteShader(vs.shader);
+        glCtx.deleteShader(fs.shader);
+        return { program: null, log: 'Could not create program' };
+      }
+      glCtx.attachShader(prog, vs.shader);
+      glCtx.attachShader(prog, fs.shader);
+      glCtx.linkProgram(prog);
+      glCtx.deleteShader(vs.shader);
+      glCtx.deleteShader(fs.shader);
+      if (!glCtx.getProgramParameter(prog, glCtx.LINK_STATUS)) {
+        const log = glCtx.getProgramInfoLog(prog) || 'Shader link failed';
+        glCtx.deleteProgram(prog);
+        return { program: null, log };
+      }
+      return { program: prog, log: '' };
     };
 
-    const vs = loadShader(gl.VERTEX_SHADER, VS_SOURCE);
-    const fs = loadShader(gl.FRAGMENT_SHADER, fsSource);
-    if (!vs || !fs) return;
+    let { program } = buildProgram(fsSource);
+    const failures: Record<string, string> = {};
 
-    const prog = gl.createProgram();
-    if (!prog) {
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      return;
-    }
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      gl.deleteProgram(prog);
-      return;
+    if (!program) {
+      // Find the offending curves one by one, then build without them so the
+      // grid, axes and every other curve still draw.
+      const exprs = glslCompiledRef.current;
+      const healthy = exprs.filter((expr) => {
+        const probe = buildProgram(generateFragmentShader([expr]));
+        if (probe.program) {
+          glCtx.deleteProgram(probe.program);
+          return true;
+        }
+        failures[expr.id] = `Cannot draw on the GPU: ${probe.log.split('\n')[0].trim() || 'shader error'}`;
+        return false;
+      });
+      program = buildProgram(generateFragmentShader(healthy)).program;
     }
 
-    if (programRef.current) gl.deleteProgram(programRef.current);
-    programRef.current = prog;
+    setShaderFailures((prev) => (JSON.stringify(prev) === JSON.stringify(failures) ? prev : failures));
 
-    const posLoc = gl.getAttribLocation(prog, 'a_position');
-    gl.enableVertexAttribArray(posLoc);
-    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    if (programRef.current) glCtx.deleteProgram(programRef.current);
+    programRef.current = program;
+
+    if (program) {
+      const posLoc = glCtx.getAttribLocation(program, 'a_position');
+      glCtx.enableVertexAttribArray(posLoc);
+      glCtx.vertexAttribPointer(posLoc, 2, glCtx.FLOAT, false, 0, 0);
+    }
 
     updateView();
-  }, [glslCompiled, settings?.antiAliasing]);
+  }, [fsSource, settings?.antiAliasing]);
+
+  // Report per-cell render errors (GLSL generation and driver failures).
+  useEffect(() => {
+    if (!onRenderErrors) return;
+    onRenderErrors({ ...scene.glslErrors, ...shaderFailures });
+  }, [scene.glslErrors, shaderFailures, onRenderErrors]);
 
   // Main Render Loop (WebGL + Canvas2D Overlay)
   const renderCanvas = useCallback(() => {
@@ -267,18 +260,27 @@ export default function WebGLGraphCanvas({
     const canvas = canvasRef.current;
     const overlay = overlayRef.current;
 
-    if (!gl || !prog || !canvas || !overlay) return;
+    // The Canvas2D overlay (explicit curves, vectors, matrices) must render
+    // even when WebGL is unavailable or the shader failed to build.
+    if (!canvas || !overlay) return;
 
     const baseDpr = window.devicePixelRatio || 1;
-    const dpr = baseDpr * (settings?.resolutionScale ?? 1.0);
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    const { width: backingW, height: backingH, pixelRatio: dpr } = computeBackingSize(
+      w,
+      h,
+      baseDpr * (settings?.resolutionScale ?? 1.0),
+      maxCanvasDimRef.current
+    );
 
-    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      overlay.width = w * dpr;
-      overlay.height = h * dpr;
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW;
+      canvas.height = backingH;
+    }
+    if (overlay.width !== backingW || overlay.height !== backingH) {
+      overlay.width = backingW;
+      overlay.height = backingH;
     }
 
     const { x: xMin, y: yMin } = viewMinRef.current;
@@ -324,41 +326,58 @@ export default function WebGLGraphCanvas({
     const showMinor = gridMode === 'both' || gridMode === 'minor' ? 1.0 : 0.0;
 
     // --- WebGL Render (Curves, Dynamic Grid, Axes) ---
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(bgRGB[0], bgRGB[1], bgRGB[2], 1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(prog);
+    if (gl && prog) {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(bgRGB[0], bgRGB[1], bgRGB[2], 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(prog);
 
-    const uRes = gl.getUniformLocation(prog, 'u_resolution');
-    const uMin = gl.getUniformLocation(prog, 'u_viewMin');
-    const uMax = gl.getUniformLocation(prog, 'u_viewMax');
-    const uGridStep = gl.getUniformLocation(prog, 'u_gridStep');
-    const uDpr = gl.getUniformLocation(prog, 'u_dpr');
-    const uBgColor = gl.getUniformLocation(prog, 'u_bgColor');
-    const uGridColor = gl.getUniformLocation(prog, 'u_gridColor');
-    const uAxisColor = gl.getUniformLocation(prog, 'u_axisColor');
-    const uGridOpacity = gl.getUniformLocation(prog, 'u_gridOpacity');
-    const uShowMajor = gl.getUniformLocation(prog, 'u_showMajor');
-    const uShowMinor = gl.getUniformLocation(prog, 'u_showMinor');
+      const uRes = gl.getUniformLocation(prog, 'u_resolution');
+      const uMin = gl.getUniformLocation(prog, 'u_viewMin');
+      const uMax = gl.getUniformLocation(prog, 'u_viewMax');
+      const uGridStep = gl.getUniformLocation(prog, 'u_gridStep');
+      const uDpr = gl.getUniformLocation(prog, 'u_dpr');
+      const uBgColor = gl.getUniformLocation(prog, 'u_bgColor');
+      const uGridColor = gl.getUniformLocation(prog, 'u_gridColor');
+      const uAxisColor = gl.getUniformLocation(prog, 'u_axisColor');
+      const uGridOpacity = gl.getUniformLocation(prog, 'u_gridOpacity');
+      const uShowMajor = gl.getUniformLocation(prog, 'u_showMajor');
+      const uShowMinor = gl.getUniformLocation(prog, 'u_showMinor');
 
-    gl.uniform2f(uRes, canvas.width, canvas.height);
-    gl.uniform2f(uMin, xMin, yMin);
-    gl.uniform2f(uMax, xMax, yMax);
-    if (uGridStep) gl.uniform1f(uGridStep, gridStep);
-    if (uDpr) gl.uniform1f(uDpr, dpr);
-    if (uBgColor) gl.uniform3f(uBgColor, bgRGB[0], bgRGB[1], bgRGB[2]);
-    if (uGridColor) gl.uniform3f(uGridColor, gridRGB[0], gridRGB[1], gridRGB[2]);
-    if (uAxisColor) gl.uniform3f(uAxisColor, axisRGB[0], axisRGB[1], axisRGB[2]);
-    if (uGridOpacity) gl.uniform1f(uGridOpacity, gridOpacity);
-    if (uShowMajor) gl.uniform1f(uShowMajor, showMajor);
-    if (uShowMinor) gl.uniform1f(uShowMinor, showMinor);
+      gl.uniform2f(uRes, canvas.width, canvas.height);
+      gl.uniform2f(uMin, xMin, yMin);
+      gl.uniform2f(uMax, xMax, yMax);
+      if (uGridStep) gl.uniform1f(uGridStep, gridStep);
+      if (uDpr) gl.uniform1f(uDpr, dpr);
+      if (uBgColor) gl.uniform3f(uBgColor, bgRGB[0], bgRGB[1], bgRGB[2]);
+      if (uGridColor) gl.uniform3f(uGridColor, gridRGB[0], gridRGB[1], gridRGB[2]);
+      if (uAxisColor) gl.uniform3f(uAxisColor, axisRGB[0], axisRGB[1], axisRGB[2]);
+      if (uGridOpacity) gl.uniform1f(uGridOpacity, gridOpacity);
+      if (uShowMajor) gl.uniform1f(uShowMajor, showMajor);
+      if (uShowMinor) gl.uniform1f(uShowMinor, showMinor);
 
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
 
     // --- Canvas2D Render (Matrix transformations, Vector Fields and Explicit Functions) ---
     const ctx = overlay.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, overlay.width, overlay.height);
+    if (!gl || !prog) {
+      // No WebGL pass: paint the background and axes so the 2D curves stay readable.
+      ctx.fillStyle = rgbToCss(bgRGB);
+      ctx.fillRect(0, 0, overlay.width, overlay.height);
+      ctx.strokeStyle = rgbToCss(axisRGB);
+      ctx.lineWidth = 1.5 * dpr;
+      const ax = (-xMin / (xMax - xMin)) * overlay.width;
+      const ay = (yMax / (yMax - yMin)) * overlay.height;
+      ctx.beginPath();
+      ctx.moveTo(ax, 0);
+      ctx.lineTo(ax, overlay.height);
+      ctx.moveTo(0, ay);
+      ctx.lineTo(overlay.width, ay);
+      ctx.stroke();
+    }
 
     const scaleX = overlay.width / (xMax - xMin);
     const scaleY = overlay.height / (yMax - yMin);
@@ -399,7 +418,10 @@ export default function WebGLGraphCanvas({
         ctx.beginPath();
 
         if (expr.type === 'explicit-y') {
-          plotExplicitY(ctx, expr.evaluate, overlay.width, overlay.height, xMin, xMax, mathToPxY, expr.domainConstraints);
+          plotExplicitY(ctx, expr.evaluate, overlay.width, overlay.height, xMin, xMax, mathToPxY, expr.domainConstraints, {
+            holeFill: rgbToCss(bgRGB),
+            pixelRatio: dpr,
+          });
         } else if (expr.type === 'explicit-x') {
           plotExplicitX(ctx, expr.evaluate, overlay.width, overlay.height, yMin, yMax, scaleX, originX);
         }
@@ -891,7 +913,7 @@ export default function WebGLGraphCanvas({
   const labels = renderLabels();
   void renderCount;
 
-  const hasActiveVectorField = expressions.some((e) => e.visible && e.isVector);
+  const hasActiveVectorField = expressions.some((e) => e.visible && e.type === 'math' && e.isVector);
 
   return (
     <div className={`relative overflow-hidden ${className || ''}`}>

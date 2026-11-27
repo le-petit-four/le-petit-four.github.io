@@ -10,7 +10,7 @@ This document records the development roadmap and abstract feature backlog for f
 - [x] **Per-Cell Vector Controls**: Individual cell popovers for Single vs Field, Arrow Length Scale slider, Normalize switch (vector field mode), and Color Mapping mode (Expression Color vs Heatmap).
 - [x] **100% Linear Average-Anchored Vector Scaling**: Exact 1:1 magnitude linearity preservation anchored to viewport average magnitude $\bar{M} \implies 1.0 \cdot vStep$.
 - [x] **Dynamic Contrast Color Resolution**: Theme-aware `resolveVisibleColor` mapping dark/black colors (`#000000`) to white (`#ffffff`) on dark and OLED themes.
-- [x] **WebGL 2x HiDPI Engine Default**: Hardware-accelerated 2x HiDPI rendering default for razor-sharp curves and text.
+- [x] **Native-Resolution WebGL Canvas**: Renders at 1× device pixels by default, clamped to the GPU's maximum canvas size; 1.5× and 2× remain available in settings.
 
 ---
 

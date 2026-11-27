@@ -8,6 +8,41 @@ export class GLSLCompileError extends Error {
 }
 
 /**
+ * Classifies a constant exponent for real-valued powers of a negative base.
+ * 'even': b^e = |b|^e (even integer, or p/q with p even and q odd).
+ * 'odd':  b^e = sign(b)|b|^e (odd integer, or p/q with p and q odd).
+ * 'none': undefined for b < 0.
+ */
+function exponentParity(exp: ManifoldNode): 'even' | 'odd' | 'none' {
+  const intParity = (v: number): 'even' | 'odd' | 'none' =>
+    Number.isInteger(v) ? (Math.abs(v) % 2 === 0 ? 'even' : 'odd') : 'none';
+
+  if (exp.type === 'Constant') return intParity(exp.value);
+  if (exp.type === 'Operator' && exp.operator === '-' && exp.args.length === 1) return exponentParity(exp.args[0]);
+  if (exp.type === 'Operator' && exp.operator === '/' && exp.args[0].type === 'Constant' && exp.args[1].type === 'Constant') {
+    const num = intParity(exp.args[0].value);
+    const den = intParity(exp.args[1].value);
+    if (den !== 'odd' || num === 'none') return 'none';
+    return num;
+  }
+  return 'none';
+}
+
+/** Functions compiled to `m_<name>(...)` helpers defined in the shader preamble. */
+const GLSL_HELPER_FUNCTIONS = new Set([
+  'sec', 'csc', 'cot', 'asec', 'acsc', 'acot',
+  'sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth',
+  'asinh', 'acosh', 'atanh',
+]);
+
+/**
+ * Value the shader uses for "undefined here". It is constant over any
+ * undefined region, so the gradient there is zero and nothing is drawn, and
+ * the second-difference test rejects the boundary of the region.
+ */
+export const GLSL_UNDEFINED = '1e30';
+
+/**
  * Compiles a Manifold AST Node into a valid GLSL float expression string.
  * @param node The AST node
  * @param varPrefix The prefix for x and y variables (e.g. 'mathCoord')
@@ -40,13 +75,13 @@ export function compileToGLSL(node: ManifoldNode, varPrefix: string = 'mathCoord
       if (node.operator === '^') {
         const baseGLSL = compileToGLSL(node.args[0], varPrefix);
         const expGLSL = compileToGLSL(node.args[1], varPrefix);
-        if (node.args[1].type === 'Constant' && Number.isInteger(node.args[1].value)) {
-          const expVal = node.args[1].value;
-          if (expVal % 2 !== 0) {
-            return `(sign(${baseGLSL}) * pow(abs(${baseGLSL}), ${expGLSL}))`;
-          }
-        }
-        return `pow(abs(${baseGLSL}), ${expGLSL})`;
+        const parity = exponentParity(node.args[1]);
+        // Even integer: b^n = |b|^n. Odd integer or odd root (1/3, 2/5 with odd
+        // denominator and numerator): sign-preserving. Anything else is only
+        // real for b >= 0, so mpow() leaves negative bases undefined.
+        if (parity === 'even') return `pow(abs(${baseGLSL}), ${expGLSL})`;
+        if (parity === 'odd') return `(sign(${baseGLSL}) * pow(abs(${baseGLSL}), ${expGLSL}))`;
+        return `mpow(${baseGLSL}, ${expGLSL})`;
       }
       throw new GLSLCompileError(`Unsupported operator: ${node.operator}`);
 
@@ -62,8 +97,19 @@ export function compileToGLSL(node: ManifoldNode, varPrefix: string = 'mathCoord
       }
       if (fnName === 'ln') return `log(${compileToGLSL(node.args[0], varPrefix)})`;
       if (fnName === 'log10') return `(log(${compileToGLSL(node.args[0], varPrefix)}) / log(10.0))`;
-      if (['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'abs', 'sqrt', 'exp', 'floor', 'ceil', 'round'].includes(fnName)) {
+      if (['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'abs', 'sqrt', 'exp', 'floor', 'ceil'].includes(fnName)) {
         return `${fnName}(${compileToGLSL(node.args[0], varPrefix)})`;
+      }
+      if (fnName === 'round') return `floor(${compileToGLSL(node.args[0], varPrefix)} + 0.5)`;
+      // Reciprocal, hyperbolic and inverse hyperbolic functions are defined as
+      // helpers in the fragment shader preamble (GLSL ES 1.0 lacks them).
+      if (GLSL_HELPER_FUNCTIONS.has(fnName)) {
+        return `m_${fnName}(${compileToGLSL(node.args[0], varPrefix)})`;
+      }
+      if ((fnName === 'min' || fnName === 'max') && node.args.length >= 1) {
+        return node.args
+          .map((arg) => compileToGLSL(arg, varPrefix))
+          .reduce((acc, cur) => `${fnName}(${acc}, ${cur})`);
       }
       throw new GLSLCompileError(`Unsupported function: ${node.fn}`);
 
@@ -82,8 +128,12 @@ export function compileToGLSL(node: ManifoldNode, varPrefix: string = 'mathCoord
   }
 }
 
+/** Variable name the implicit-curve GLSL must be compiled with (`compileToGLSL(node, IMPLICIT_GLSL_VAR)`). */
+export const IMPLICIT_GLSL_VAR = 'p';
+
 export interface CompiledExpression {
   id: string;
+  /** GLSL float expression of the residual F(p.x, p.y), compiled with IMPLICIT_GLSL_VAR. */
   glsl: string;
   color: [number, number, number];
 }
@@ -92,6 +142,12 @@ export interface CompiledExpression {
  * Generates the full fragment shader string.
  */
 export function generateFragmentShader(compiledExpressions: CompiledExpression[]): string {
+  // One function per implicit curve so the residual can be sampled at
+  // neighbouring pixels to estimate its gradient.
+  const residualFns = compiledExpressions
+    .map((expr, i) => `    float F${i}(vec2 ${IMPLICIT_GLSL_VAR}) { return ${expr.glsl}; }`)
+    .join('\n');
+
   let shaderCode = `
     precision highp float;
 
@@ -107,11 +163,35 @@ export function generateFragmentShader(compiledExpressions: CompiledExpression[]
     uniform float u_showMajor;
     uniform float u_showMinor;
 
+    // Real power: undefined (sentinel) for negative bases and for 0^e, e <= 0.
+    float mpow(float b, float e) {
+      if (b > 0.0) return pow(b, e);
+      if (b == 0.0 && e > 0.0) return 0.0;
+      return ${GLSL_UNDEFINED};
+    }
+
+    float m_sec(float x) { return 1.0 / cos(x); }
+    float m_csc(float x) { return 1.0 / sin(x); }
+    float m_cot(float x) { return cos(x) / sin(x); }
+    float m_asec(float x) { return abs(x) >= 1.0 ? acos(1.0 / x) : ${GLSL_UNDEFINED}; }
+    float m_acsc(float x) { return abs(x) >= 1.0 ? asin(1.0 / x) : ${GLSL_UNDEFINED}; }
+    float m_acot(float x) { return atan(1.0 / x); }
+    float m_sinh(float x) { return 0.5 * (exp(x) - exp(-x)); }
+    float m_cosh(float x) { return 0.5 * (exp(x) + exp(-x)); }
+    float m_tanh(float x) { float t = exp(-2.0 * abs(x)); return sign(x) * (1.0 - t) / (1.0 + t); }
+    float m_sech(float x) { return 1.0 / m_cosh(x); }
+    float m_csch(float x) { return 1.0 / m_sinh(x); }
+    float m_coth(float x) { return 1.0 / m_tanh(x); }
+    float m_asinh(float x) { return sign(x) * log(abs(x) + sqrt(x * x + 1.0)); }
+    float m_acosh(float x) { return x >= 1.0 ? log(x + sqrt(x * x - 1.0)) : ${GLSL_UNDEFINED}; }
+    float m_atanh(float x) { return abs(x) < 1.0 ? 0.5 * log((1.0 + x) / (1.0 - x)) : ${GLSL_UNDEFINED}; }
+
+${residualFns}
+
     void main() {
       vec2 mathCoord = u_viewMin + (gl_FragCoord.xy / u_resolution) * (u_viewMax - u_viewMin);
       vec2 mathPerPixel = (u_viewMax - u_viewMin) / u_resolution;
       float pixelSize = max(mathPerPixel.x, mathPerPixel.y);
-      float thickness = pixelSize * 2.5;
 
       vec4 finalColor = vec4(u_bgColor, 1.0);
       float d;
@@ -153,18 +233,48 @@ export function generateFragmentShader(compiledExpressions: CompiledExpression[]
       }
   `;
 
-  for (const expr of compiledExpressions) {
+  if (compiledExpressions.length > 0) {
+    shaderCode += `
+      // Implicit curves are drawn by distance to the zero set, |F| / |grad F|,
+      // measured in device pixels, so every curve has the same visible width
+      // as the Canvas2D explicit curves (lineWidth 2.5 CSS px) regardless of
+      // how steep F is. The gradient comes from central differences one
+      // pixel apart; a second difference much larger than the gradient means
+      // we are next to a pole (e.g. 1/x), not a root, and the pixel is skipped.
+      float curveHalfWidth = 1.25 * u_dpr;
+      float curveAA = max(1.0, 0.5 * u_dpr);
+      vec2 stepX = vec2(mathPerPixel.x, 0.0);
+      vec2 stepY = vec2(0.0, mathPerPixel.y);
+      float f0; float fxp; float fxm; float fyp; float fym; float gradLen; float gradMax; float curv; vec2 grad;
+    `;
+  }
+
+  compiledExpressions.forEach((expr, i) => {
     shaderCode += `
     {
-      d = abs(${expr.glsl});
-      if (d < thickness) {
-        alpha = smoothstep(thickness, thickness * 0.5, d);
-        vec4 exprColor = vec4(${expr.color[0].toFixed(3)}, ${expr.color[1].toFixed(3)}, ${expr.color[2].toFixed(3)}, alpha);
-        finalColor = vec4(mix(finalColor.rgb, exprColor.rgb, exprColor.a), 1.0);
+      f0 = F${i}(mathCoord);
+      fxp = F${i}(mathCoord + stepX);
+      fxm = F${i}(mathCoord - stepX);
+      fyp = F${i}(mathCoord + stepY);
+      fym = F${i}(mathCoord - stepY);
+      grad = vec2(fxp - fxm, fyp - fym) * 0.5;
+      // Scale before length(): squaring large differences (huge coefficients,
+      // or the GLSL_UNDEFINED sentinel) would overflow to infinity and make
+      // every such pixel look like it lies on the curve.
+      gradMax = max(abs(grad.x), abs(grad.y));
+      gradLen = gradMax > 0.0 ? gradMax * length(grad / gradMax) : 0.0;
+      curv = max(abs(fxp + fxm - 2.0 * f0), abs(fyp + fym - 2.0 * f0));
+      if (gradLen > 0.0 && curv < gradLen) {
+        d = abs(f0) / gradLen;
+        if (d < curveHalfWidth + curveAA) {
+          alpha = 1.0 - smoothstep(curveHalfWidth - curveAA, curveHalfWidth + curveAA, d);
+          vec3 exprColor = vec3(${expr.color[0].toFixed(3)}, ${expr.color[1].toFixed(3)}, ${expr.color[2].toFixed(3)});
+          finalColor = vec4(mix(finalColor.rgb, exprColor, alpha), 1.0);
+        }
       }
     }
     `;
-  }
+  });
 
   shaderCode += `
       gl_FragColor = finalColor;

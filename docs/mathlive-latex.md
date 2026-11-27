@@ -1,6 +1,6 @@
 # MathLive & LaTeX Integration Architecture
 
-This document explains the technical design choices behind using [MathLive](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/src/components/MathInput.tsx) for interactive mathematical input, as well as the custom Web Component shadow DOM styling and keyboard event interception logic built into Manifold.
+This document explains the technical design choices behind using [MathLive](../src/components/MathInput.tsx) for interactive mathematical input, as well as the custom Web Component shadow DOM styling and keyboard event interception logic built into Manifold.
 
 ---
 
@@ -138,7 +138,7 @@ User focused inside empty limit: \int^{\placeholder{}}_{\placeholder{}}
 
 When typing unfinished bracket structures (e.g. nested matrices or vectors like `[[1, 2, [3, 4]]`), MathLive inserts null ghost delimiters (`\right.`, `\left.`) into emitted LaTeX.
 
-To prevent MathLive from force-autocompleting or rendering synthetic trailing faint brackets, `materializeGhostFences` in [`src/engine/latexUtils.ts`](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/src/engine/latexUtils.ts) strips null delimiters:
+To prevent MathLive from force-autocompleting or rendering synthetic trailing faint brackets, `materializeGhostFences` in [`src/engine/latexUtils.ts`](../src/engine/latexUtils.ts) strips null delimiters:
 
 ```typescript
 export function materializeGhostFences(latex: string): string {
@@ -154,9 +154,26 @@ This keeps all brackets 100% visible and consistent in solid text color without 
 
 ---
 
-## 7. Related Documentation
+## 7. LaTeX Autocomplete, Cortex-JS Validation & Live Math Preview (`TextCellInput.tsx`)
 
-- **[architecture.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/architecture.md)**: Overall application component hierarchy.
-- **[parser.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/parser.md)**: How LaTeX is converted to MathJSON and parsed by CortexJS.
-- **[react-vite.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/react-vite.md)**: Web application foundation and Web Component integration.
+In addition to WYSIWYG MathLive fields (`MathInput.tsx`), Manifold supports rich Markdown cells (`TextCellInput.tsx`) featuring inline `$math$` and block `$$math$$` formulas.
+
+### Key Capabilities:
+1. **Interactive LaTeX Command Autocomplete**:
+   - Maintains `LATEX_AUTOCOMPLETE_DATABASE` mapping LaTeX commands (`\frac`, `\int`, `\sum`, `\lim`, `\begin{bmatrix}`, `\partial`, `\alpha`, `\beta`, etc.) to snippet templates and cursor offsets.
+   - Detects `\` trigger keystrokes, rendering a floating autocompletion menu with `ArrowUp` / `ArrowDown` navigation and `Tab` / `Enter` snippet insertion.
+2. **Cortex-JS Systematic Math Validation**:
+   - Employs `@cortex-js/compute-engine` (`ce.parse(latex)`) to systematically parse math blocks.
+   - Detects actual LaTeX syntax faults (e.g. `parsed.json[0] === 'Error'`) and displays compact warning badges in the top-right micro-toolbar.
+3. **Real-Time Live Math Preview**:
+   - Toggleable via the `[ Live Preview ]` button.
+   - Renders a live preview panel directly below the raw editor, dynamically evaluating MathLive shadow DOM equations in real time as characters are typed.
+
+---
+
+## 8. Related Documentation
+
+- **[architecture.md](./architecture.md)**: Overall application component hierarchy.
+- **[parser.md](./parser.md)**: How LaTeX is converted to MathJSON and parsed by CortexJS.
+- **[react-vite.md](./react-vite.md)**: Web application foundation and Web Component integration.
 

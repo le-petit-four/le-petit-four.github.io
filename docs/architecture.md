@@ -1,6 +1,6 @@
 # Manifold System Architecture
 
-This document provides a high-level architectural overview of **Manifold**, an interactive mathematical scratchpad and grapher embedded within [Peter Hunt's personal website](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/README.md).
+This document provides a high-level architectural overview of **Manifold**, an interactive mathematical scratchpad and grapher embedded within [Peter Hunt's personal website](../README.md).
 
 ---
 
@@ -56,12 +56,15 @@ The UI is structured around React 19 functional components utilizing strict Type
 
 1. **`App.tsx`**: Top-level router entry point using `HashRouter` for GitHub Pages compatibility.
 2. **`ManifoldApp.tsx`**: Primary container for the Manifold scratchpad layout. It maintains:
-   - `expressions`: List of formula blocks containing LaTeX strings, parsed ASTs, color properties, visibility toggles, evaluation errors, and per-cell vector settings (`vectorRenderMode`, `vectorLengthScale`, `vectorColorMode`, `vectorLengthMode`, `vectorNormalize`).
+   - `expressions`: List of polymorphic cell items (`CellItem = MathCellItem | TextCellItem | PlainCellItem`) managed via `useExpressions.ts`.
    - `viewport`: Mathematical coordinate boundaries (`xMin`, `xMax`, `yMin`, `yMax`).
    - `gridStep`: Dynamically calculated grid line spacing based on the current zoom level.
    - `astPreview`: Toggle state for inspecting raw AST structures.
-3. **`ExpressionRow.tsx`**: Individual draggable mathematical input row. Wrapped in `@dnd-kit/sortable` for fluid drag-and-drop re-ordering. Integrates [MathInput.tsx](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/src/components/MathInput.tsx) and per-cell options popovers for vector field visualization. *See [linear-algebra-and-vector-fields.md](./linear-algebra-and-vector-fields.md).*
-4. **`MathInput.tsx`**: React wrapper around the `<math-field>` Web Component from [MathLive](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/mathlive-latex.md).
+3. **`ExpressionRow.tsx`**: Individual draggable cell container. Wrapped in `@dnd-kit/sortable` for fluid drag-and-drop re-ordering. Polymorphically delegates rendering to:
+   - **`MathInput.tsx`**: WYSIWYG LaTeX input wrapper around `<math-field>` from MathLive. *See [mathlive-latex.md](./mathlive-latex.md).*
+   - **`TextCellInput.tsx`**: Borderless Markdown editor with `JetBrains Mono` typography, floating LaTeX autocompletion popover, Cortex-JS syntax validation, auto-pairing, and toggleable real-time live preview.
+   - **`PlainCellInput.tsx`**: Lightweight unformatted text cell for quick descriptions, scratch notes, and logs.
+4. **`NewCellPopover.tsx`**: Top toolbar creation menu supporting explicit cell instantiation (`Math`, `Markdown`, `Plain Text`) and mathematical template cards.
 5. **`WebGLGraphCanvas.tsx`**: High-performance interactive canvas component. Orchestrates WebGL context initialization, GLSL shader compilation, uniform uploads, and mouse drag/wheel gesture handlers.
 6. **`VisualAST.tsx`**: Structural inspector tree view for visualizing `ManifoldNode` expressions.
 
@@ -126,8 +129,8 @@ This guarantees that the point under the cursor remains stationary on screen dur
 
 ## 6. Related Documentation
 
-- **[engine.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/engine.md)**: Deep dive into GLSL compilation, marching squares, vector fields, adaptive subdivision, and asymptote handling.
-- **[parser.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/parser.md)**: Parsing pipeline from LaTeX to MathJSON, mathjs, and GLSL ASTs.
-- **[mathlive-latex.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS styling, and backspace event handling.
-- **[react-vite.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/react-vite.md)**: Web application tech stack, Vite build architecture, Tailwind CSS v4, and GitHub Pages deployment.
-- **[infrastructure-and-tools.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/infrastructure-and-tools.md)**: Oxlint, Vitest test suite, Puppeteer headless scripts, and CI/CD pipelines.
+- **[engine.md](./engine.md)**: Deep dive into GLSL compilation, marching squares, vector fields, adaptive subdivision, and asymptote handling.
+- **[parser.md](./parser.md)**: Parsing pipeline from LaTeX to MathJSON, mathjs, and GLSL ASTs.
+- **[mathlive-latex.md](./mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS styling, and backspace event handling.
+- **[react-vite.md](./react-vite.md)**: Web application tech stack, Vite build architecture, Tailwind CSS v4, and GitHub Pages deployment.
+- **[infrastructure-and-tools.md](./infrastructure-and-tools.md)**: Oxlint, Vitest test suite, Puppeteer headless scripts, and CI/CD pipelines.

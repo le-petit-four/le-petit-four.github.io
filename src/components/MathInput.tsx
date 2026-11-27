@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import 'mathlive';
+import '../engine/mathliveSetup';
 import type { MathfieldElement } from 'mathlive';
-import { ComputeEngine } from '@cortex-js/compute-engine';
 import { hasUnbalancedLatexBrackets, parseLatexToMathJSON } from '../engine/evaluator';
 import { materializeGhostFences, convertVectorOrMatrixToBmatrix } from '../engine/latexUtils';
+import { createFlushableDebounce } from '../hooks/flushableDebounce';
 
 interface MathInputProps {
   value: string;
@@ -91,6 +91,17 @@ function injectShadowBoundsStyles(mf: MathfieldElement) {
 export default function MathInput({ value, onChange, onEnter, autoFocus }: MathInputProps) {
   const mfRef = useRef<MathfieldElement>(null);
 
+  // Parents pass inline callbacks; keep the latest in refs so the listener
+  // effect below never re-runs (re-running it used to cancel a pending
+  // debounced edit). autoFocus is honoured once, on mount.
+  const onChangeRef = useRef(onChange);
+  const onEnterRef = useRef(onEnter);
+  const autoFocusOnMountRef = useRef(autoFocus);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onEnterRef.current = onEnter;
+  });
+
   // Sync value from props when Mathfield is not focused
   useEffect(() => {
     const mf = mfRef.current;
@@ -107,13 +118,10 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
     if (!mf) return;
 
     let focusTimer: number | null = null;
-    if (autoFocus) {
+    if (autoFocusOnMountRef.current) {
       focusTimer = window.setTimeout(() => mf.focus(), 50);
     }
 
-    const baseUrl = import.meta.env.BASE_URL || '/';
-    (window as any).MathfieldElement.fontsDirectory = `${baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'}fonts`;
-    (window as any).MathfieldElement.soundsDirectory = null;
 
     mf.macros = {
       ...(mf.macros || {})
@@ -302,22 +310,29 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
       } catch {}
     }
 
-    if (typeof window !== 'undefined' && (window as any).MathfieldElement && !(window as any).MathfieldElement.computeEngine) {
-      (window as any).MathfieldElement.computeEngine = new ComputeEngine();
-    }
 
     return () => {
       if (focusTimer !== null) clearTimeout(focusTimer);
       clearTimeout(styleTimer);
     };
-  }, [autoFocus]);
+  }, []);
 
   // Handle Input and Keydown Events
   useEffect(() => {
     const mf = mfRef.current;
     if (!mf) return;
 
-    let debounceTimer: number | null = null;
+    // Debounced edit delivery. Flushed (not dropped) on Enter, blur and
+    // cleanup, so a pending edit always reaches the parent.
+    const pendingEdit = createFlushableDebounce<{ latex: string; latexExpanded: string }>(
+      300,
+      ({ latex, latexExpanded }) => {
+        const isUnbalanced = hasUnbalancedLatexBrackets(latex);
+        const mathJSON = isUnbalanced ? null : parseLatexToMathJSON(latexExpanded);
+        onChangeRef.current(latex, mathJSON);
+      }
+    );
+    const flushPendingEdit = pendingEdit.flush;
 
     const materializeCurrentValue = () => {
       const latex = mf.value;
@@ -327,7 +342,8 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
         mf.value = materialized;
         const latexExpanded = mf.getValue('latex-expanded') || materialized;
         const mathJSON = parseLatexToMathJSON(latexExpanded);
-        onChange(materialized, mathJSON);
+        pendingEdit.cancel();
+        onChangeRef.current(materialized, mathJSON);
       }
     };
 
@@ -346,22 +362,15 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
 
       const latexExpanded = mf.getValue('latex-expanded') || latex;
 
-      if (debounceTimer !== null) {
-        window.clearTimeout(debounceTimer);
-      }
-
-      debounceTimer = window.setTimeout(() => {
-        const isUnbalanced = hasUnbalancedLatexBrackets(latex);
-        const mathJSON = isUnbalanced ? null : parseLatexToMathJSON(latexExpanded);
-        onChange(latex, mathJSON);
-      }, 300);
+      pendingEdit.schedule({ latex, latexExpanded });
     };
 
     const handleKeydown = (ev: Event) => {
       const e = ev as KeyboardEvent;
       if (e.key === 'Enter') {
+        flushPendingEdit();
         materializeCurrentValue();
-        if (onEnter) onEnter();
+        onEnterRef.current?.();
       } else if (e.key === 'Backspace') {
         if (mf && mf.shadowRoot) {
           const caretNode = mf.shadowRoot.querySelector(
@@ -423,7 +432,8 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
 
                     const latexExpanded = mf.getValue('latex-expanded') || newLatex;
                     const mathJSON = parseLatexToMathJSON(latexExpanded);
-                    onChange(newLatex, mathJSON);
+                    pendingEdit.cancel();
+                    onChangeRef.current(newLatex, mathJSON);
                     return;
                   }
                 }
@@ -435,6 +445,7 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
     };
 
     const handleBlur = () => {
+      flushPendingEdit();
       materializeCurrentValue();
     };
 
@@ -445,16 +456,14 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
     mf.addEventListener('change', handleBlur);
 
     return () => {
-      if (debounceTimer !== null) {
-        window.clearTimeout(debounceTimer);
-      }
+      flushPendingEdit();
       mf.removeEventListener('input', handleInput);
       mf.removeEventListener('keydown', handleKeydown);
       mf.removeEventListener('blur', handleBlur);
       mf.removeEventListener('focusout', handleBlur);
       mf.removeEventListener('change', handleBlur);
     };
-  }, [onChange, onEnter, autoFocus]);
+  }, []);
 
   return React.createElement('math-field', {
     ref: mfRef,

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -16,13 +16,14 @@ import NewCellPopover from '../components/NewCellPopover';
 import AlgebraSandbox from '../components/AlgebraSandbox';
 
 export default function ManifoldApp() {
-  const [activeTab, setActiveTab] = useState<'algebra' | 'geometry' | 'sets'>('algebra');
   const [mainView, setMainView] = useState<'graph' | 'sandbox'>('graph');
 
   const {
     expressions,
     setExpressions,
     updateExpression,
+    updateTextCell,
+    updatePlainCell,
     deleteExpression,
     toggleVisibility,
     setColor,
@@ -32,6 +33,8 @@ export default function ManifoldApp() {
     setVectorLengthMode,
     setVectorNormalize,
     addNewExpression,
+    addNewExpressionAfterId,
+    markCellSeen,
   } = useExpressions();
 
   const { settings, updateSetting, resetToDefaults } = useVisualSettings();
@@ -40,14 +43,39 @@ export default function ManifoldApp() {
   const [astLayoutMode, setAstLayoutMode] = useState<'full' | 'split'>('full');
   const [astSplitHeight, setAstSplitHeight] = useState<number>(50); // percentage
 
+  const [focusedCellId, setFocusedCellId] = useState<string | null>(null);
+  const focusedIndex = focusedCellId ? expressions.findIndex((e) => e.id === focusedCellId) : -1;
+  const insertIndex = focusedIndex >= 0 ? focusedIndex : undefined;
+
+  // Last-focused cell: decides where toolbar-created cells are inserted. It is
+  // not passed down as a focus prop; focusing is a one-shot `isNew` request.
+  const handleCellEnter = useCallback((id: string) => {
+    addNewExpressionAfterId(id, '', 'math');
+  }, [addNewExpressionAfterId]);
+
+  const handleFocusCell = useCallback((id: string) => {
+    setFocusedCellId(id);
+    markCellSeen(id);
+  }, [markCellSeen]);
+
+  // Per-cell errors reported by the canvas (implicit curves the GPU cannot draw).
+  const [renderErrors, setRenderErrors] = useState<Record<string, string>>({});
+  const handleRenderErrors = useCallback((errors: Record<string, string>) => {
+    setRenderErrors((prev) => (JSON.stringify(prev) === JSON.stringify(errors) ? prev : errors));
+  }, []);
+
+  const handlePlay = useCallback((id: string) => {
+    setAnimatingMatrixId((current) => (current === id ? null : id));
+  }, []);
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'appearance' | 'animation' | 'grid' | 'vectors' | 'performance'>('appearance');
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
-  const handleOpenSettings = (tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => {
+  const handleOpenSettings = useCallback((tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => {
     if (tab) setSettingsTab(tab);
     setIsSettingsOpen(true);
-  };
+  }, []);
 
   const [animatingMatrixId, setAnimatingMatrixId] = useState<string | null>(null);
 
@@ -55,7 +83,7 @@ export default function ManifoldApp() {
   useEffect(() => {
     if (animatingMatrixId) {
       const activeExpr = expressions.find((e) => e.id === animatingMatrixId);
-      if (!activeExpr || !activeExpr.visible || !activeExpr.isMatrix || activeExpr.error) {
+      if (!activeExpr || !activeExpr.visible || (activeExpr.type === 'math' && (!activeExpr.isMatrix || activeExpr.error))) {
         setAnimatingMatrixId(null);
       }
     }
@@ -118,10 +146,17 @@ export default function ManifoldApp() {
   const isAstResizingRef = useRef(false);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('manifold_sidebar_width', sidebarWidth.toString());
-    } catch {}
-  }, [sidebarWidth]);
+    window.addEventListener('mouseleave', stopResizing);
+    window.addEventListener('blur', stopResizing);
+    return () => {
+      window.removeEventListener('mouseleave', stopResizing);
+      window.removeEventListener('blur', stopResizing);
+    };
+  }, []);
+
+  const stopResizing = () => {
+    isResizingRef.current = false;
+  };
 
   const handlePointerDownResize = () => {
     isResizingRef.current = true;
@@ -133,6 +168,9 @@ export default function ManifoldApp() {
       }
       const newWidth = Math.min(700, Math.max(320, ev.clientX));
       setSidebarWidth(newWidth);
+      try {
+        localStorage.setItem('manifold_sidebar_width', String(newWidth));
+      } catch {}
     };
 
     const stopResizing = () => {
@@ -140,15 +178,11 @@ export default function ManifoldApp() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', stopResizing);
       window.removeEventListener('pointercancel', stopResizing);
-      window.removeEventListener('mouseleave', stopResizing);
-      window.removeEventListener('blur', stopResizing);
     };
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', stopResizing);
     window.addEventListener('pointercancel', stopResizing);
-    window.addEventListener('mouseleave', stopResizing);
-    window.addEventListener('blur', stopResizing);
   };
 
   const handlePointerDownAstResize = () => {
@@ -170,15 +204,11 @@ export default function ManifoldApp() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', stopResizing);
       window.removeEventListener('pointercancel', stopResizing);
-      window.removeEventListener('mouseleave', stopResizing);
-      window.removeEventListener('blur', stopResizing);
     };
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', stopResizing);
     window.addEventListener('pointercancel', stopResizing);
-    window.addEventListener('mouseleave', stopResizing);
-    window.addEventListener('blur', stopResizing);
   };
 
   return (
@@ -222,43 +252,65 @@ export default function ManifoldApp() {
 
         <div className="flex border-b border-border p-2 gap-2 bg-background/50 backdrop-blur-sm">
           <button
-            onClick={() => setActiveTab('algebra')}
-            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'algebra' ? 'bg-primary/20 text-primary font-semibold' : 'text-text-secondary hover:bg-surface-hover'
-            }`}
+            type="button"
+            aria-current="page"
+            className="flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors cursor-default bg-primary/20 text-primary font-semibold"
           >
             <Calculator size={20} />
             <span className="text-xs font-medium">Algebra</span>
           </button>
-          <button
-            onClick={() => setActiveTab('geometry')}
-            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'geometry' ? 'bg-primary/20 text-primary font-semibold' : 'text-text-secondary hover:bg-surface-hover'
-            }`}
-          >
-            <Triangle size={20} />
-            <span className="text-xs font-medium">Geometry</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('sets')}
-            className={`flex-1 flex flex-col items-center gap-1 p-2 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'sets' ? 'bg-primary/20 text-primary font-semibold' : 'text-text-secondary hover:bg-surface-hover'
-            }`}
-          >
-            <Layers size={20} />
-            <span className="text-xs font-medium">Sets</span>
-          </button>
+          {/* Geometry and Sets workspaces are not built yet: shown, but disabled. */}
+          {[
+            { label: 'Geometry', Icon: Triangle },
+            { label: 'Sets', Icon: Layers },
+          ].map(({ label, Icon }) => (
+            <button
+              key={label}
+              type="button"
+              disabled
+              aria-disabled="true"
+              title={`${label} workspace is coming soon`}
+              className="relative flex-1 flex flex-col items-center gap-1 p-2 rounded-lg text-text-secondary/50 cursor-not-allowed"
+            >
+              <Icon size={20} />
+              <span className="text-xs font-medium">{label}</span>
+              <span className="absolute top-1 right-1 px-1 rounded text-[8px] font-semibold uppercase tracking-wide bg-surface-hover text-text-secondary/80 border border-border/60">
+                Soon
+              </span>
+            </button>
+          ))}
         </div>
 
-        {/* Expression List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {/* Top Cell Creation Controls */}
+        <div className="p-3 border-b border-border/60 bg-surface/50">
+          <NewCellPopover
+            onAddMathCell={(latex) => addNewExpression(insertIndex, latex, 'math')}
+            onAddTextCell={(content) => addNewExpression(insertIndex, content, 'text')}
+            onAddPlainCell={(content) => addNewExpression(insertIndex, content, 'plain')}
+            dropDirection="down"
+          />
+        </div>
+
+        {/* Expression List & Click-to-add Container */}
+        <div
+          onClick={(e) => {
+            // Desmos-style: click in empty space below or between rows adds a new cell
+            if (e.target === e.currentTarget) {
+              addNewExpression(undefined, '', 'math');
+            }
+          }}
+          className="flex-1 overflow-y-auto p-4 space-y-3 cursor-text select-none flex flex-col"
+        >
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={expressions} strategy={verticalListSortingStrategy}>
-              {expressions.map((expr, i) => (
+              {expressions.map((expr) => (
                 <ExpressionRow
                   key={expr.id}
                   expr={expr}
+                  renderError={renderErrors[expr.id]}
                   updateExpression={updateExpression}
+                  updateTextCell={updateTextCell}
+                  updatePlainCell={updatePlainCell}
                   deleteExpression={deleteExpression}
                   toggleVisibility={toggleVisibility}
                   setColor={setColor}
@@ -267,8 +319,9 @@ export default function ManifoldApp() {
                   setVectorColorMode={setVectorColorMode}
                   setVectorLengthMode={setVectorLengthMode}
                   setVectorNormalize={setVectorNormalize}
-                  onEnter={() => addNewExpression(i)}
-                  onPlay={() => setAnimatingMatrixId(animatingMatrixId === expr.id ? null : expr.id)}
+                  onEnter={handleCellEnter}
+                  onFocusCell={handleFocusCell}
+                  onPlay={handlePlay}
                   isAnimating={animatingMatrixId === expr.id}
                   settings={settings}
                   updateSetting={updateSetting}
@@ -279,12 +332,21 @@ export default function ManifoldApp() {
             </SortableContext>
           </DndContext>
 
-          {/* New Cell & Structure Template Popover */}
-          <div className="mt-4 pt-2 border-t border-border/40">
-            <NewCellPopover
-              onSelectTemplate={(latex) => addNewExpression(undefined, latex)}
-            />
-          </div>
+          {/* Desmos-style Ghost Prompt Row */}
+          <button
+            type="button"
+            onClick={() => addNewExpression(undefined, '', 'math')}
+            className="w-full py-2.5 px-3 border border-dashed border-border/60 hover:border-primary/50 bg-transparent hover:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary text-xs font-mono transition-all text-left flex items-center gap-2 cursor-pointer mt-2"
+          >
+            <span className="text-primary font-bold">+</span>
+            <span>Click here to add an expression...</span>
+          </button>
+
+          {/* Expandable spacer for catching clicks anywhere down the empty list */}
+          <div
+            onClick={() => addNewExpression(undefined, '', 'math')}
+            className="flex-1 min-h-[120px] w-full cursor-text"
+          />
         </div>
 
         {/* Bottom Toolbar */}
@@ -356,6 +418,7 @@ export default function ManifoldApp() {
                 settings={settings}
                 updateSetting={updateSetting}
                 onOpenSettings={handleOpenSettings}
+                onRenderErrors={handleRenderErrors}
                 className="absolute inset-0 cursor-crosshair z-0 w-full h-full"
               />
             </div>
@@ -391,6 +454,7 @@ export default function ManifoldApp() {
               settings={settings}
               updateSetting={updateSetting}
               onOpenSettings={handleOpenSettings}
+              onRenderErrors={handleRenderErrors}
               className="absolute inset-0 cursor-crosshair z-0 w-full h-full"
             />
           </div>

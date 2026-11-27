@@ -1,11 +1,8 @@
 import { parse } from 'mathjs';
 import type { MathNode, OperatorNode } from 'mathjs';
-import { ComputeEngine } from '@cortex-js/compute-engine';
 import type { AlgebraTransformationResult, FactorAnalysis } from './types';
 import { extractDomainConstraints } from './domain';
 import { convertMathJsToManifold } from '../evaluator';
-
-const ce = new ComputeEngine();
 
 /**
  * Unwraps MathJS ParenthesisNode wrappers recursively.
@@ -184,35 +181,22 @@ export function transformEquation(mathjsString: string, latex?: string): Algebra
   const parsedEvalNode = unwrapParentheses(parse(evalString));
   const domainConstraints = extractDomainConstraints(parsedEvalNode);
 
-  // Perform Positive Factor Cancellation (Layer 1 CAS Pass)
-  const { node: canceledNode, analysis: factorAnalysis } = cancelPositiveExponentialFactors(parsedEvalNode);
+  // Positive factor cancellation (Layer 1 CAS pass). Dropping a strictly
+  // positive factor only preserves meaning for the zero set of an equation
+  // residual F = 0, so it must never run on a plain expression or on the
+  // right-hand side of y = f(x) / x = g(y), where it would change the value.
+  const emptyAnalysis = { canceledFactors: [], preservedFactors: [], hasPositiveExponentialFactor: false };
+  const { node: canceledNode, analysis: factorAnalysis } =
+    plotType === 'implicit'
+      ? cancelPositiveExponentialFactors(parsedEvalNode)
+      : { node: parsedEvalNode, analysis: emptyAnalysis };
 
   let finalEvalNode = canceledNode;
   let simplifiedMathJS = canceledNode.toString();
 
-  // Try ComputeEngine simplification
-  if (factorAnalysis.canceledFactors.length === 0 && plotType === 'implicit') {
-    try {
-      const ceBoxed = ce.parse(simplifiedMathJS);
-      const simplifiedCE = ceBoxed.simplify();
-      if (simplifiedCE && simplifiedCE.json) {
-        const ceMathJS = String(simplifiedCE);
-        if (ceMathJS && ceMathJS !== 'Nothing' && !ceMathJS.includes('Error')) {
-          try {
-            const testParse = unwrapParentheses(parse(ceMathJS));
-            if (ceMathJS.length < simplifiedMathJS.length) {
-              finalEvalNode = testParse;
-              simplifiedMathJS = ceMathJS;
-            }
-          } catch {
-            // Fall back to canceledNode
-          }
-        }
-      }
-    } catch {
-      // Fall back gracefully
-    }
-  }
+  // Note: a Cortex ComputeEngine `simplify()` pass used to run here, but it fed
+  // a mathjs string to the LaTeX parser (so `x ^ 10` read as `x^1 * 0`) and
+  // produced wrong residuals. It was removed; the residual above is exact.
 
   // If simplified implicit equation is of form y - c = 0, convert to explicit-y path y = c
   if (plotType === 'implicit') {

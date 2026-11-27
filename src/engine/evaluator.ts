@@ -1,11 +1,10 @@
 import { parse } from 'mathjs';
 import type { MathNode, SymbolNode as MathSymbolNode, ConstantNode as MathConstantNode, OperatorNode as MathOperatorNode, AssignmentNode as MathAssignmentNode, FunctionNode as MathFunctionNode, ArrayNode as MathArrayNode } from 'mathjs';
-import { ComputeEngine } from '@cortex-js/compute-engine';
 import type { ManifoldNode } from './ast';
 import { mathJSONToMathJS, formatCortexError, isPlaceholderOrTransientToken } from './mathjson';
 import { transformEquation, type DomainConstraint } from './algebra';
+import { ce } from './computeEngine';
 
-const ce = new ComputeEngine();
 
 export function parseLatexToMathJSON(latex: string): any {
   try {
@@ -113,6 +112,14 @@ export interface ParseResult {
   mathjsString?: string;
   evalString?: string;
   plotType?: 'explicit-y' | 'explicit-x' | 'implicit';
+  /**
+   * Set for well-formed input that is shown but not evaluated or drawn
+   * (integrals, derivatives, limits, sums, determinants, 3D vectors, 3x3
+   * matrices). Not an error.
+   */
+  displayOnly?: string;
+  /** Simplified residual F(x, y) of an implicit equation F = 0, for the GLSL compiler. */
+  implicitNode?: ManifoldNode;
   mathJSON?: any;
   domainConstraints?: DomainConstraint[];
 }
@@ -185,6 +192,36 @@ function detectMathJSONError(json: any): string | null {
   return null;
 }
 
+const DISPLAY_ONLY_HEADS: Record<string, string> = {
+  Integrate: 'integrals',
+  D: 'derivatives',
+  Derivative: 'derivatives',
+  PartialDerivative: 'derivatives',
+  Limit: 'limits',
+  Sum: 'sums',
+  Product: 'products',
+  Determinant: 'determinants',
+};
+
+/** First display-only operator found in a MathJSON tree, if any. */
+function findDisplayOnlyHead(json: any): string | null {
+  if (!Array.isArray(json) || json.length === 0) return null;
+  if (typeof json[0] === 'string' && DISPLAY_ONLY_HEADS[json[0]]) return json[0];
+  for (let i = 1; i < json.length; i++) {
+    const found = findDisplayOnlyHead(json[i]);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Drops `Limits` bounds so an indefinite integral's empty bounds are not read as missing input. */
+function withoutLimits(json: any): any {
+  if (!Array.isArray(json)) return json;
+  return json.filter((part) => !(Array.isArray(part) && part[0] === 'Limits')).map(withoutLimits);
+}
+
+
+
 export function parseExpression(mathJSON: any, latex?: string): ParseResult {
   try {
     if (latex && latex.trim() !== '' && hasUnbalancedLatexBrackets(latex)) {
@@ -196,6 +233,17 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
 
     if ((mathJSON === null || mathJSON === undefined) && latex && latex.trim() !== '') {
       mathJSON = parseLatexToMathJSON(latex);
+    }
+
+    const displayOnlyHead = findDisplayOnlyHead(mathJSON);
+    if (displayOnlyHead) {
+      const innerError = detectMathJSONError(withoutLimits(mathJSON));
+      if (innerError) return { node: { type: 'Constant', value: 0 }, error: innerError };
+      return {
+        node: { type: 'Constant', value: 0 },
+        mathJSON,
+        displayOnly: `Display only: ${DISPLAY_ONLY_HEADS[displayOnlyHead]} are not evaluated yet`,
+      };
     }
 
     const errorMsg = detectMathJSONError(mathJSON);
@@ -226,33 +274,30 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
     // Pass through Algebra Engine (Layer 1 CAS / Simplification & Domain Analysis)
     const algebraRes = transformEquation(mathjsString, latex);
     
-    let evalString = algebraRes.evalString;
-    let plotType: 'explicit-y' | 'explicit-x' | 'implicit' = algebraRes.plotType;
-    let evalNode = parse(evalString);
+    // The algebra layer owns plot classification: it returns the right-hand
+    // side for y = f(x) / x = g(y), and the (possibly simplified) residual
+    // F(x, y) for implicit equations F = 0.
+    const evalString = algebraRes.evalString;
+    const plotType: 'explicit-y' | 'explicit-x' | 'implicit' = algebraRes.plotType;
+    const evalNode = parse(evalString);
 
+    // Only 2D vectors and 2x2 matrices can be drawn; other shapes are shown only.
     // @ts-expect-error mathjs types
-    if (rootNode.isOperatorNode && rootNode.op === '==') {
-      const left = (rootNode as any).args[0];
-      const right = (rootNode as any).args[1];
-
-      if (left.isSymbolNode && left.name === 'y') {
-        plotType = 'explicit-y';
-        evalNode = right;
-        evalString = right.toString();
-      } else if (left.isSymbolNode && left.name === 'x') {
-        plotType = 'explicit-x';
-        evalNode = right;
-        evalString = right.toString();
-      } else {
-        plotType = 'implicit';
-        // Use simplified equation from algebra engine if positive factors were canceled
-        evalString = algebraRes.simplifiedMathJS;
-        try {
-          evalNode = parse(evalString);
-        } catch {
-          evalString = `(${left.toString()}) - (${right.toString()})`;
-          evalNode = parse(evalString);
-        }
+    if (rootNode.isArrayNode) {
+      const rows = (rootNode as MathArrayNode).items;
+      // @ts-expect-error mathjs types
+      const cols = rows.length > 0 && rows[0].isArrayNode ? (rows[0] as MathArrayNode).items.length : 1;
+      const isVectorShape = cols === 1;
+      const drawable = isVectorShape ? rows.length === 2 : rows.length === 2 && cols === 2;
+      if (!drawable) {
+        return {
+          node: convertMathJsToManifold(rootNode),
+          mathjsString,
+          mathJSON,
+          displayOnly: isVectorShape
+            ? `Display only: ${rows.length}D vectors are not drawn (2D only)`
+            : `Display only: ${rows.length}×${cols} matrices are not drawn (2×2 only)`,
+        };
       }
     }
 
@@ -269,7 +314,8 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
 
       if (Array.isArray(val)) {
-        if (val.length === 2 && Array.isArray(val[0]) && val[0].length === 2) {
+        const is2x2 = val.length === 2 && Array.isArray(val[0]) && val[0].length === 2;
+        if (is2x2) {
           // 2x2 Matrix (Linear Transformation)
           isMatrix = true;
         } else if (val.length === 2) {
@@ -332,6 +378,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       mathjsString,
       evalString,
       plotType,
+      implicitNode: plotType === 'implicit' ? algebraRes.simplifiedNode : undefined,
       mathJSON,
       domainConstraints: algebraRes.domainConstraints
     };

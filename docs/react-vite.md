@@ -90,6 +90,6 @@ Instead of standard HTML5 pushState routing (`BrowserRouter`), the application u
 
 ## 6. Related Documentation
 
-- **[architecture.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/architecture.md)**: High-level system architecture.
-- **[mathlive-latex.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/mathlive-latex.md)**: Web Component integration for MathLive.
-- **[infrastructure-and-tools.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/infrastructure-and-tools.md)**: Oxlint, Vitest, and deployment workflows.
+- **[architecture.md](./architecture.md)**: High-level system architecture.
+- **[mathlive-latex.md](./mathlive-latex.md)**: Web Component integration for MathLive.
+- **[infrastructure-and-tools.md](./infrastructure-and-tools.md)**: Oxlint, Vitest, and deployment workflows.

@@ -188,6 +188,33 @@ export function mathJSONToMathJS(json: any): string {
     case 'Atan':
     case 'Arctan': return `atan(${args[0]})`;
 
+    // Reciprocal trigonometry
+    case 'Sec': return `sec(${args[0]})`;
+    case 'Csc': return `csc(${args[0]})`;
+    case 'Cot': return `cot(${args[0]})`;
+    case 'Arcsec': return `asec(${args[0]})`;
+    case 'Arccsc': return `acsc(${args[0]})`;
+    case 'Arccot': return `acot(${args[0]})`;
+
+    // Hyperbolic functions
+    case 'Sinh': return `sinh(${args[0]})`;
+    case 'Cosh': return `cosh(${args[0]})`;
+    case 'Tanh': return `tanh(${args[0]})`;
+    case 'Sech': return `sech(${args[0]})`;
+    case 'Csch': return `csch(${args[0]})`;
+    case 'Coth': return `coth(${args[0]})`;
+    case 'Arsinh': return `asinh(${args[0]})`;
+    case 'Arcosh': return `acosh(${args[0]})`;
+    case 'Artanh': return `atanh(${args[0]})`;
+
+    // Rounding and extrema
+    case 'Floor': return `floor(${args[0]})`;
+    case 'Ceil':
+    case 'Ceiling': return `ceil(${args[0]})`;
+    case 'Round': return `round(${args[0]})`;
+    case 'Min': return `min(${args.join(', ')})`;
+    case 'Max': return `max(${args.join(', ')})`;
+
     // Logarithms
     case 'Ln':
       return `log(${args[0]})`; // MathJS natural log is log()

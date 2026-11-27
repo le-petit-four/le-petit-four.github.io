@@ -41,56 +41,42 @@ npm run test:watch
 
 ---
 
-## 3. Automation & Headless Scratchpad Testing
+## 3. Component & Hook Tests (happy-dom)
 
-For complex UI components like MathLive's Web Component shadow DOM, unit tests alone are insufficient. The codebase includes automated E2E scratchpad test scripts in `scripts/tests/` and `tests/scratchpad/`.
+Most unit tests run in plain Node. Tests that need to mount a React component
+or hook opt into a DOM with a docblock on the first line:
 
-### Headless E2E Scripts (`test-puppeteer.js`, `test-backspace.mjs`)
-- **Puppeteer Browser Automation**: Launches a headless Chrome browser to interactively mount MathLive elements.
-- **Keyboard Event Simulation**: Simulates typing math strings and pressing `Backspace` inside sub/superscript containers.
-- **CortexJS Dictionary Exploration**: Validates raw MathJSON outputs from CortexJS across edge-case LaTeX commands.
+```ts
+// @vitest-environment happy-dom
+```
+
+They render with `react-dom/client` and `act` directly (no Testing Library).
+Examples: `tests/unit/cellFocus.test.tsx` (cell focus and caret behaviour) and
+`tests/unit/useExpressions.test.ts` (drives the real `useExpressions` hook
+under `StrictMode`).
+
+MathLive's `<math-field>` is not fully defined under happy-dom, so logic that
+must be tested is kept out of the component where possible (for example
+`src/hooks/flushableDebounce.ts` and `src/engine/autoPair.ts`). Behaviour that
+depends on MathLive's shadow DOM, such as the integral-bound Backspace handling
+in `MathInput.tsx`, is checked by hand in the running app.
 
 ---
 
 ## 4. Continuous Integration & Deployment (CI/CD)
 
-Deployments to GitHub Pages are completely automated using **GitHub Actions** (`.github/workflows/deploy.yml`).
+Deployments to GitHub Pages are automated with **GitHub Actions**
+(`.github/workflows/deploy.yml`). On every push to `main` the workflow:
 
-```yaml
-name: Deploy to GitHub Pages
-
-on:
-  push:
-    branches: [ main, master ]
-
-jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run test
-      - run: npm run build
-      - uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          folder: dist
-```
-
-### Deployment Flow:
-1. Triggered on push to `main`.
-2. Installs dependencies (`npm ci`).
-3. Executes code quality checks (`npm run lint`, `npm run test`).
-4. Compiles TypeScript and builds production bundles into `dist/` via Vite (`npm run build`).
-5. Publishes static build artifacts directly to `gh-pages`.
+1. Installs dependencies with `npm ci` on Node 24 (LTS).
+2. Runs `npm run lint`, `npx tsc -b` and `npm test`. Any failure stops the deploy.
+3. Builds with `npm run build` (typecheck, Vite build, SPA `404.html` fallback).
+4. Uploads `dist/` and publishes it with `actions/deploy-pages`.
 
 ---
 
 ## 5. Related Documentation
 
-- **[architecture.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/architecture.md)**: Overall application system architecture.
-- **[react-vite.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/react-vite.md)**: Web application foundation and Vite configuration.
-- **[mathlive-latex.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/mathlive-latex.md)**: MathLive shadow DOM testing and mechanics.
+- **[architecture.md](./architecture.md)**: Overall application system architecture.
+- **[react-vite.md](./react-vite.md)**: Web application foundation and Vite configuration.
+- **[mathlive-latex.md](./mathlive-latex.md)**: MathLive shadow DOM testing and mechanics.

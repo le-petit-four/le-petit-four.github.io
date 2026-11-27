@@ -130,6 +130,6 @@ If $\Delta y_{\text{px}} > \frac{\text{canvasHeight}}{2}$ and the direction of s
 
 ## 5. Related Documentation
 
-- **[architecture.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/architecture.md)**: System design and state management overview.
-- **[parser.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/parser.md)**: AST parsing and translation pipeline.
-- **[mathlive-latex.md](file:///Users/peterhunt/Documents/github/peter-hunt.github.io/docs/mathlive-latex.md)**: LaTeX editor integration and event handling.
+- **[architecture.md](./architecture.md)**: System design and state management overview.
+- **[parser.md](./parser.md)**: AST parsing and translation pipeline.
+- **[mathlive-latex.md](./mathlive-latex.md)**: LaTeX editor integration and event handling.

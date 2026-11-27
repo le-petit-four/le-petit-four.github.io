@@ -1,15 +1,23 @@
-import { useState, useCallback } from 'react';
-import { parseExpression } from '../engine/evaluator';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { parseExpression, type ParseResult } from '../engine/evaluator';
 
-export interface ExpressionItem {
+export type CellType = 'math' | 'text' | 'plain';
+
+export interface BaseCellItem {
   id: string;
+  type: CellType;
+  visible: boolean;
+  collapsed?: boolean;
+}
+
+export interface MathCellItem extends BaseCellItem {
+  type: 'math';
   latex: string;
   mathJSON: any;
   mathjsString?: string;
   evalString?: string;
   plotType?: 'explicit-y' | 'explicit-x' | 'implicit';
   color: string;
-  visible: boolean;
   isNew?: boolean;
   error?: string;
   isMatrix?: boolean;
@@ -20,22 +28,93 @@ export interface ExpressionItem {
   vectorColorMode?: 'monochrome' | 'magnitude';
   vectorLengthMode?: 'grid-relative' | 'absolute';
   vectorNormalize?: boolean;
+  /** Set when the cell is valid but shown only (not evaluated or drawn). */
+  displayOnly?: string;
+  /** Full parse result for the current latex, reused by the graph canvas. */
+  parsed?: ParseResult;
 }
+
+export interface TextCellItem extends BaseCellItem {
+  type: 'text';
+  content: string;
+  mode?: 'raw' | 'preview';
+  isNew?: boolean;
+  pinToCanvas?: boolean;
+  canvasPosition?: [number, number];
+}
+
+export interface PlainCellItem extends BaseCellItem {
+  type: 'plain';
+  content: string;
+  isNew?: boolean;
+}
+
+export type CellItem = MathCellItem | TextCellItem | PlainCellItem;
+
+// Backward compatibility alias for existing components
+export type ExpressionItem = CellItem;
 
 export const GRAPH_COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#000000', '#f19e38'];
 
-export function useExpressions(initialExpressions?: ExpressionItem[]) {
-  const [expressions, setExpressions] = useState<ExpressionItem[]>(initialExpressions || [
-    { id: '1', latex: 'y = \\sin(x)', mathJSON: ["Equal", "y", ["Sin", "x"]], mathjsString: '(y == sin(x))', evalString: 'sin(x)', plotType: 'explicit-y', color: GRAPH_COLORS[0], visible: true },
-    { id: '2', latex: 'y = \\frac{x^2}{10}', mathJSON: ["Equal", "y", ["Divide", ["Power", "x", 2], 10]], mathjsString: '(y == ((x ^ 2) / 10))', evalString: '((x ^ 2) / 10)', plotType: 'explicit-y', color: GRAPH_COLORS[1], visible: true },
-    { id: '3', latex: '\\begin{bmatrix} -y \\\\ -x \\end{bmatrix}', mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]], mathjsString: '[-y, -x]', evalString: '[-y, -x]', color: GRAPH_COLORS[2], visible: false, isVector: true, isConstantVector: false, vectorRenderMode: 'field' }
+let cellIdCounter = 0;
+
+/** Unique cell id. Generated outside state updaters so they stay pure. */
+export function createCellId(): string {
+  const uuid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
+  // randomUUID is unavailable in insecure contexts (plain http on a LAN IP).
+  return uuid ?? `cell-${Date.now().toString(36)}-${(++cellIdCounter).toString(36)}`;
+}
+
+export function useExpressions(initialExpressions?: CellItem[]) {
+  const [expressions, setExpressions] = useState<CellItem[]>(initialExpressions || [
+    {
+      id: '1',
+      type: 'math',
+      latex: 'y = \\sin(x)',
+      mathJSON: ["Equal", "y", ["Sin", "x"]],
+      mathjsString: '(y == sin(x))',
+      evalString: 'sin(x)',
+      plotType: 'explicit-y',
+      color: GRAPH_COLORS[0],
+      visible: true
+    },
+    {
+      id: '2',
+      type: 'math',
+      latex: 'y = \\frac{x^2}{10}',
+      mathJSON: ["Equal", "y", ["Divide", ["Power", "x", 2], 10]],
+      mathjsString: '((x ^ 2) / 10)',
+      evalString: '((x ^ 2) / 10)',
+      plotType: 'explicit-y',
+      color: GRAPH_COLORS[1],
+      visible: true
+    },
+    {
+      id: '3',
+      type: 'math',
+      latex: '\\begin{bmatrix} -y \\\\ -x \\end{bmatrix}',
+      mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]],
+      mathjsString: '[-y, -x]',
+      evalString: '[-y, -x]',
+      color: GRAPH_COLORS[2],
+      visible: false,
+      isVector: true,
+      isConstantVector: false,
+      vectorRenderMode: 'field'
+    }
   ]);
+
+  const expressionsRef = useRef(expressions);
+  useEffect(() => {
+    expressionsRef.current = expressions;
+  }, [expressions]);
 
   const updateExpression = useCallback((id: string, latex: string, mathJSON: any) => {
     const parseRes = parseExpression(mathJSON, latex);
     setExpressions(prev => prev.map(e =>
-      e.id === id ? {
+      e.id === id && e.type === 'math' ? {
         ...e,
+        type: 'math',
         latex,
         mathJSON: mathJSON || parseRes.mathJSON || null,
         mathjsString: parseRes.mathjsString,
@@ -45,7 +124,28 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
         isMatrix: parseRes.isMatrix,
         isVector: parseRes.isVector,
         isConstantVector: parseRes.isConstantVector,
-      } : e
+        displayOnly: parseRes.displayOnly,
+        parsed: parseRes,
+      } as MathCellItem : e
+    ));
+  }, []);
+
+  const updateTextCell = useCallback((id: string, content: string, mode?: 'raw' | 'preview') => {
+    setExpressions(prev => prev.map(e =>
+      e.id === id && e.type === 'text' ? {
+        ...e,
+        content,
+        mode: mode ?? e.mode ?? 'raw',
+      } as TextCellItem : e
+    ));
+  }, []);
+
+  const updatePlainCell = useCallback((id: string, content: string) => {
+    setExpressions(prev => prev.map(e =>
+      e.id === id && e.type === 'plain' ? {
+        ...e,
+        content,
+      } as PlainCellItem : e
     ));
   }, []);
 
@@ -58,70 +158,100 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
   }, []);
 
   const setColor = useCallback((id: string, color: string) => {
-    setExpressions(prev => prev.map(e => e.id === id ? { ...e, color } : e));
+    setExpressions(prev => prev.map(e => e.id === id ? (e.type === 'math' ? { ...e, color } : e) : e));
   }, []);
 
   const setVectorRenderMode = useCallback((id: string, mode: 'single' | 'field') => {
-    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorRenderMode: mode } : e));
+    setExpressions(prev => prev.map(e => e.id === id ? (e.type === 'math' ? { ...e, vectorRenderMode: mode } : e) : e));
   }, []);
 
   const setVectorLengthScale = useCallback((id: string, scale: number) => {
-    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorLengthScale: scale } : e));
+    setExpressions(prev => prev.map(e => e.id === id ? (e.type === 'math' ? { ...e, vectorLengthScale: scale } : e) : e));
   }, []);
 
   const setVectorColorMode = useCallback((id: string, mode: 'monochrome' | 'magnitude') => {
-    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorColorMode: mode } : e));
+    setExpressions(prev => prev.map(e => e.id === id ? (e.type === 'math' ? { ...e, vectorColorMode: mode } : e) : e));
   }, []);
 
   const setVectorLengthMode = useCallback((id: string, mode: 'grid-relative' | 'absolute') => {
-    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorLengthMode: mode } : e));
+    setExpressions(prev => prev.map(e => e.id === id ? (e.type === 'math' ? { ...e, vectorLengthMode: mode } : e) : e));
   }, []);
 
   const setVectorNormalize = useCallback((id: string, normalize: boolean) => {
-    setExpressions(prev => prev.map(e => e.id === id ? { ...e, vectorNormalize: normalize } : e));
+    setExpressions(prev => prev.map(e => e.id === id ? (e.type === 'math' ? { ...e, vectorNormalize: normalize } : e) : e));
   }, []);
 
-  const addNewExpression = useCallback((insertAfterIndex?: number, initialLatex: string = '') => {
+  const addNewExpression = useCallback((
+    insertAfterIndex?: number,
+    initialContent: string = '',
+    type: CellType = 'math'
+  ) => {
+    const newId = createCellId();
     setExpressions(prev => {
-      const newId = Date.now().toString();
-      const newColor = GRAPH_COLORS[prev.length % GRAPH_COLORS.length];
 
-      let isMatrix = false;
-      let isVector = false;
-      let isConstantVector = false;
-      let plotType: 'explicit-y' | 'explicit-x' | 'implicit' | undefined = undefined;
-      let mathjsString: string | undefined = undefined;
-      let evalString: string | undefined = undefined;
-      let error: string | undefined = undefined;
-      let mathJSON: any = null;
+      let newItem: CellItem;
 
-      if (initialLatex) {
-        const parseRes = parseExpression(null, initialLatex);
-        mathJSON = parseRes.mathJSON || null;
-        mathjsString = parseRes.mathjsString;
-        evalString = parseRes.evalString;
-        isMatrix = parseRes.isMatrix || false;
-        isVector = parseRes.isVector || false;
-        isConstantVector = parseRes.isConstantVector || false;
-        plotType = parseRes.plotType;
-        error = parseRes.error;
+      if (type === 'text') {
+        newItem = {
+          id: newId,
+          type: 'text',
+          content: initialContent || '',
+          visible: true,
+          isNew: true
+        };
+      } else if (type === 'plain') {
+        newItem = {
+          id: newId,
+          type: 'plain',
+          content: initialContent || '',
+          visible: true,
+          isNew: true
+        };
+      } else {
+        const mathCount = prev.filter(c => c.type === 'math').length;
+        const newColor = GRAPH_COLORS[mathCount % GRAPH_COLORS.length];
+        let isMatrix = false;
+        let isVector = false;
+        let isConstantVector = false;
+        let plotType: 'explicit-y' | 'explicit-x' | 'implicit' | undefined = undefined;
+        let mathjsString: string | undefined = undefined;
+        let evalString: string | undefined = undefined;
+        let error: string | undefined = undefined;
+        let mathJSON: any = null;
+        let parsed: ParseResult | undefined = undefined;
+
+        if (initialContent) {
+          const parseRes = parseExpression(null, initialContent);
+          parsed = parseRes;
+          mathJSON = parseRes.mathJSON || null;
+          mathjsString = parseRes.mathjsString;
+          evalString = parseRes.evalString;
+          isMatrix = parseRes.isMatrix || false;
+          isVector = parseRes.isVector || false;
+          isConstantVector = parseRes.isConstantVector || false;
+          plotType = parseRes.plotType;
+          error = parseRes.error;
+        }
+
+        newItem = {
+          id: newId,
+          type: 'math',
+          latex: initialContent,
+          mathJSON,
+          mathjsString,
+          evalString,
+          color: newColor,
+          visible: true,
+          isNew: true,
+          isMatrix,
+          isVector,
+          isConstantVector,
+          plotType,
+          error,
+          displayOnly: parsed?.displayOnly,
+          parsed
+        };
       }
-
-      const newItem: ExpressionItem = {
-        id: newId,
-        latex: initialLatex,
-        mathJSON,
-        mathjsString,
-        evalString,
-        color: newColor,
-        visible: true,
-        isNew: true,
-        isMatrix,
-        isVector,
-        isConstantVector,
-        plotType,
-        error
-      };
 
       if (insertAfterIndex !== undefined) {
         const newExprs = [...prev];
@@ -130,6 +260,21 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
       } else {
         return [...prev, newItem];
       }
+    });
+  }, []);
+
+  /** Inserts a new cell directly below the cell with the given id. */
+  const addNewExpressionAfterId = useCallback((afterId: string, initialContent: string = '', type: CellType = 'math') => {
+    // Resolve the index at call time from the latest committed list.
+    const index = expressionsRef.current.findIndex(e => e.id === afterId);
+    addNewExpression(index >= 0 ? index : undefined, initialContent, type);
+  }, [addNewExpression]);
+
+  /** Clears the one-shot `isNew` (autofocus) flag once the cell has received focus. */
+  const markCellSeen = useCallback((id: string) => {
+    setExpressions(prev => {
+      if (!prev.some(e => e.id === id && e.isNew)) return prev;
+      return prev.map(e => (e.id === id && e.isNew ? { ...e, isNew: false } : e));
     });
   }, []);
 
@@ -146,6 +291,8 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
     expressions,
     setExpressions,
     updateExpression,
+    updateTextCell,
+    updatePlainCell,
     deleteExpression,
     toggleVisibility,
     setColor,
@@ -155,6 +302,9 @@ export function useExpressions(initialExpressions?: ExpressionItem[]) {
     setVectorLengthMode,
     setVectorNormalize,
     addNewExpression,
+    addNewExpressionAfterId,
+    markCellSeen,
     reorderExpressions
   };
 }
+
