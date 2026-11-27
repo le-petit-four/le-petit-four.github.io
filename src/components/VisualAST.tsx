@@ -1,17 +1,21 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { RotateCcw, GripVertical } from 'lucide-react';
 import type { ManifoldNode } from '../engine/ast';
 import NodePill from './ast/NodePill';
 import {
   buildLayout,
-  findLayoutNodeByPath,
-  collectSubtreePaths,
   flattenTreeRaw,
   calculateConnectorPath,
   getRawChildren,
+  dragDrivenPaths,
+  stepNodePositions,
+  stepSprings,
+  edgeFromBoxes,
+  HEADER_DRAG_PATH,
   NODE_HEIGHT,
   type LayoutNode,
-  type Edge,
+  type EdgeLink,
+  type NodeBox,
   type SpringOffset,
 } from '../engine/astLayout';
 
@@ -51,10 +55,18 @@ export default function VisualAST({
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
   const [dragOffsets, setDragOffsets] = useState<Map<string, { x: number; y: number }>>(new Map());
 
-  // Direct SVG DOM manipulation for lag-free 60fps spring physics
+  // Node pills and connector lines are both positioned by one animation loop
+  // that writes to the DOM directly. Lines are computed from the same displayed
+  // node positions as the pills, so they stay attached while nodes are dragged,
+  // eased after collapse/expand or reset, and while the connector springs ring.
   const springOffsetsRef = useRef<Map<string, SpringOffset>>(new Map());
-  const pathRefs = useRef<Map<string, SVGPathElement | null>>(new Map());
-  const shadowPathRefs = useRef<Map<string, SVGPathElement | null>>(new Map());
+  const displayedBoxesRef = useRef<Map<string, NodeBox>>(new Map());
+  const targetBoxesRef = useRef<Map<string, NodeBox>>(new Map());
+  const linksRef = useRef<EdgeLink[]>([]);
+  const instantPathsRef = useRef<Set<string>>(new Set());
+  const nodeElRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const pathRefs = useRef<Map<string, SVGPathElement>>(new Map());
+  const shadowPathRefs = useRef<Map<string, SVGPathElement>>(new Map());
   const prevDragPosRef = useRef<{ x: number; y: number; scrollX: number; scrollY: number } | null>(null);
   const animFrameRef = useRef<number | null>(null);
 
@@ -205,16 +217,18 @@ export default function VisualAST({
     });
   }, [canvasWidth, canvasHeight, minX, maxX, minY, maxY, flatNodes, onBoundsChange]);
 
-  const flatEdges = useMemo(() => {
-    return rawFlatEdges.map((edge) => ({
-      id: edge.id,
-      from: { x: edge.fromRaw.x, y: edge.fromRaw.y },
-      to: { x: edge.toRaw.x, y: edge.toRaw.y },
-    }));
-  }, [rawFlatEdges]);
+  const targetBoxes = useMemo(() => {
+    const boxes = new Map<string, NodeBox>();
+    rawFlatNodes.forEach(({ layout, rawX, rawY }) => {
+      boxes.set(layout.path, { x: rawX, y: rawY, height: layout.height });
+    });
+    return boxes;
+  }, [rawFlatNodes]);
 
-  const flatEdgesRef = useRef<Edge[]>(flatEdges);
-  flatEdgesRef.current = flatEdges;
+  const links = useMemo<EdgeLink[]>(
+    () => rawFlatEdges.map(({ id, fromPath, toPath }) => ({ id, fromPath, toPath })),
+    [rawFlatEdges]
+  );
 
   // Passive Node Repelling Resolution Algorithm (Runs on pointerup)
   const resolveNodeOverlaps = useCallback(() => {
@@ -260,8 +274,26 @@ export default function VisualAST({
     });
   }, [flatNodes]);
 
-  // Direct DOM Spring Physics Animation Loop
-  const startPhysicsLoop = useCallback(() => {
+  // Write the displayed node positions and the connectors derived from them
+  const paint = useCallback(() => {
+    const boxes = displayedBoxesRef.current;
+    boxes.forEach((box, path) => {
+      const el = nodeElRefs.current.get(path);
+      if (el) {
+        el.style.left = `${box.x}px`;
+        el.style.top = `${box.y}px`;
+      }
+    });
+    linksRef.current.forEach((link) => {
+      const edge = edgeFromBoxes(link, boxes);
+      const d = edge ? calculateConnectorPath(edge.from, edge.to, springOffsetsRef.current.get(link.id)) : '';
+      pathRefs.current.get(link.id)?.setAttribute('d', d);
+      shadowPathRefs.current.get(link.id)?.setAttribute('d', d);
+    });
+  }, []);
+
+  // Single animation loop: node easing and connector springs share each frame
+  const startAnimationLoop = useCallback(() => {
     if (animFrameRef.current !== null) return;
 
     let lastTime = performance.now();
@@ -271,50 +303,42 @@ export default function VisualAST({
       const dt = Math.min((now - lastTime) / 1000, 0.033);
       lastTime = now;
 
-      const k = 220;
-      const c = 14;
-      let hasActiveMotion = false;
-      const edgesMap = new Map(flatEdgesRef.current.map((e) => [e.id, e]));
+      const nodesMoving = stepNodePositions(
+        displayedBoxesRef.current,
+        targetBoxesRef.current,
+        dt,
+        instantPathsRef.current
+      );
 
-      springOffsetsRef.current.forEach((spring, edgeId) => {
-        const edge = edgesMap.get(edgeId);
-        if (!edge) {
-          springOffsetsRef.current.delete(edgeId);
-          return;
-        }
-
-        const ax = -k * spring.x - c * spring.vx;
-        const ay = -k * spring.y - c * spring.vy;
-        const vx = spring.vx + ax * dt;
-        const vy = spring.vy + ay * dt;
-        const x = spring.x + vx * dt;
-        const y = spring.y + vy * dt;
-
-        const pathEl = pathRefs.current.get(edgeId);
-        const shadowPathEl = shadowPathRefs.current.get(edgeId);
-
-        if (Math.abs(x) < 0.15 && Math.abs(y) < 0.15 && Math.abs(vx) < 0.5 && Math.abs(vy) < 0.5) {
-          springOffsetsRef.current.delete(edgeId);
-          const straightD = calculateConnectorPath(edge.from, edge.to, { x: 0, y: 0, vx: 0, vy: 0 });
-          if (pathEl) pathEl.setAttribute('d', straightD);
-          if (shadowPathEl) shadowPathEl.setAttribute('d', straightD);
-        } else {
-          hasActiveMotion = true;
-          springOffsetsRef.current.set(edgeId, { x, y, vx, vy });
-          const curvedD = calculateConnectorPath(edge.from, edge.to, { x, y, vx, vy });
-          if (pathEl) pathEl.setAttribute('d', curvedD);
-          if (shadowPathEl) shadowPathEl.setAttribute('d', curvedD);
-        }
+      const liveEdgeIds = new Set(linksRef.current.map((l) => l.id));
+      springOffsetsRef.current.forEach((_, id) => {
+        if (!liveEdgeIds.has(id)) springOffsetsRef.current.delete(id);
       });
+      const springsMoving = stepSprings(springOffsetsRef.current, dt);
 
-      if (hasActiveMotion && springOffsetsRef.current.size > 0) {
-        animFrameRef.current = requestAnimationFrame(loop);
-      } else {
-        animFrameRef.current = null;
-      }
+      paint();
+
+      animFrameRef.current = nodesMoving || springsMoving ? requestAnimationFrame(loop) : null;
     };
     animFrameRef.current = requestAnimationFrame(loop);
-  }, []);
+  }, [paint]);
+
+  // Nodes under the active drag follow the pointer 1:1; everything else eases
+  const instantPaths = useMemo(
+    () => dragDrivenPaths(layoutRoot, activeDragState?.path ?? null),
+    [layoutRoot, activeDragState?.path]
+  );
+
+  // Apply new targets before paint: new nodes appear in place, dragged nodes
+  // jump, the rest keep their displayed position and ease from there.
+  useLayoutEffect(() => {
+    targetBoxesRef.current = targetBoxes;
+    linksRef.current = links;
+    instantPathsRef.current = instantPaths;
+    const moving = stepNodePositions(displayedBoxesRef.current, targetBoxes, 0, instantPaths);
+    paint();
+    if (moving || springOffsetsRef.current.size > 0) startAnimationLoop();
+  }, [targetBoxes, links, instantPaths, paint, startAnimationLoop]);
 
   // Pointer Lifecycle Event Listeners
   useEffect(() => {
@@ -359,7 +383,7 @@ export default function VisualAST({
         setActiveDragState((prev) => (prev ? { ...prev, hasDragged: true } : null));
       }
 
-      const isHeaderDrag = activeDragState.path === '__HEADER__';
+      const isHeaderDrag = activeDragState.path === HEADER_DRAG_PATH;
 
       if (prevDragPosRef.current) {
         const moveX = (e.clientX - prevDragPosRef.current.x + (currentScrollLeft - prevDragPosRef.current.scrollX)) / zoom;
@@ -380,11 +404,10 @@ export default function VisualAST({
         if (Math.hypot(moveX, moveY) > 0.5) {
           const subtreePathsSet = new Set(activeDragState.initialOffsets.keys());
           const connectedEdges = isHeaderDrag
-            ? flatEdgesRef.current
-            : flatEdgesRef.current.filter((edge) => {
-                const [fromPath, toPath] = edge.id.split('->');
-                return subtreePathsSet.has(fromPath) || subtreePathsSet.has(toPath);
-              });
+            ? linksRef.current
+            : linksRef.current.filter(
+                (link) => subtreePathsSet.has(link.fromPath) || subtreePathsSet.has(link.toPath)
+              );
 
           if (connectedEdges.length > 0) {
             connectedEdges.forEach((edge) => {
@@ -397,7 +420,7 @@ export default function VisualAST({
                 vy: current.vy - moveY * 1.4,
               });
             });
-            startPhysicsLoop();
+            startAnimationLoop();
           }
         }
       }
@@ -414,7 +437,7 @@ export default function VisualAST({
       const duration = performance.now() - activeDragState.startTime;
       const distance = Math.hypot(e.clientX - activeDragState.startX, e.clientY - activeDragState.startY);
 
-      if (distance < 6 && duration < 350 && activeDragState.path !== '__HEADER__') {
+      if (distance < 6 && duration < 350 && activeDragState.path !== HEADER_DRAG_PATH) {
         toggleCollapse(activeDragState.path);
       }
 
@@ -441,7 +464,7 @@ export default function VisualAST({
       window.removeEventListener('pointerup', handleWindowPointerUp);
       window.removeEventListener('pointercancel', handleWindowPointerUp);
     };
-  }, [activeDragState, resolveNodeOverlaps, startPhysicsLoop, toggleCollapse, zoom]);
+  }, [activeDragState, resolveNodeOverlaps, startAnimationLoop, toggleCollapse, zoom]);
 
   if (!node || !layoutRoot) return null;
 
@@ -459,8 +482,7 @@ export default function VisualAST({
     const initialScrollTop = container ? container.scrollTop : 0;
 
     const initialOffsets = new Map<string, { x: number; y: number }>();
-    const targetLayoutNode = findLayoutNodeByPath(layoutRoot, path);
-    const subtreePaths = targetLayoutNode ? collectSubtreePaths(targetLayoutNode) : [path];
+    const subtreePaths = dragDrivenPaths(layoutRoot, path);
 
     subtreePaths.forEach((p) => {
       const currentOffset = dragOffsets.get(p) || { x: 0, y: 0 };
@@ -516,7 +538,7 @@ export default function VisualAST({
     };
 
     setActiveDragState({
-      path: '__HEADER__',
+      path: HEADER_DRAG_PATH,
       pointerId: e.pointerId,
       targetEl,
       startTime: performance.now(),
@@ -600,42 +622,37 @@ export default function VisualAST({
           className="absolute inset-0 pointer-events-none w-full h-full overflow-visible z-0"
           style={{ width: canvasWidth, height: canvasHeight }}
         >
-          {flatEdges.map((edge) => {
-            const spring = springOffsetsRef.current.get(edge.id) || { x: 0, y: 0, vx: 0, vy: 0 };
-            const pathD = calculateConnectorPath(edge.from, edge.to, spring);
-            if (!pathD) return null;
-
-            return (
-              <g key={edge.id}>
-                {/* Background line shadow */}
-                <path
-                  ref={(el) => {
-                    shadowPathRefs.current.set(edge.id, el);
-                  }}
-                  d={pathD}
-                  fill="none"
-                  stroke="rgba(0,0,0,0.4)"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-                {/* Glowing connector line */}
-                <path
-                  ref={(el) => {
-                    pathRefs.current.set(edge.id, el);
-                  }}
-                  d={pathD}
-                  fill="none"
-                  stroke="rgba(167, 139, 250, 0.65)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </g>
-            );
-          })}
+          {/* Path data is written by paint() from the displayed node positions */}
+          {links.map((link) => (
+            <g key={link.id}>
+              {/* Background line shadow */}
+              <path
+                ref={(el) => {
+                  if (el) shadowPathRefs.current.set(link.id, el);
+                  else shadowPathRefs.current.delete(link.id);
+                }}
+                fill="none"
+                stroke="rgba(0,0,0,0.4)"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+              />
+              {/* Glowing connector line */}
+              <path
+                ref={(el) => {
+                  if (el) pathRefs.current.set(link.id, el);
+                  else pathRefs.current.delete(link.id);
+                }}
+                fill="none"
+                stroke="rgba(167, 139, 250, 0.65)"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </g>
+          ))}
         </svg>
 
         {/* Node Pills Layer */}
-        {flatNodes.map(({ layout, renderX, renderY }) => {
+        {flatNodes.map(({ layout }) => {
           const rawChildren = getRawChildren(layout.node);
           const hasChildren = rawChildren && rawChildren.length > 0;
           const isDraggingThisNode = activeDragState?.path === layout.path;
@@ -643,10 +660,13 @@ export default function VisualAST({
           return (
             <div
               key={layout.path}
-              className={`absolute ${!isDraggingThisNode ? 'transition-all duration-300 ease-out' : ''}`}
+              ref={(el) => {
+                if (el) nodeElRefs.current.set(layout.path, el);
+                else nodeElRefs.current.delete(layout.path);
+              }}
+              className="absolute"
+              // left/top are written by paint(), in the same frame as the connectors
               style={{
-                left: renderX,
-                top: renderY,
                 transform: 'translate(-50%, 0)',
                 zIndex: isDraggingThisNode ? 30 : 10,
                 userSelect: 'none',
