@@ -4,6 +4,7 @@ import type { MathfieldElement } from 'mathlive';
 import { hasUnbalancedLatexBrackets, parseLatexToMathJSON } from '../engine/evaluator';
 import { materializeGhostFences, convertVectorOrMatrixToBmatrix } from '../engine/latexUtils';
 import { createFlushableDebounce } from '../hooks/flushableDebounce';
+import { planBigOperatorBackspace, type AtomFact } from '../engine/bigOperatorBackspace';
 
 interface MathInputProps {
   value: string;
@@ -324,13 +325,14 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
 
     // Debounced edit delivery. Flushed (not dropped) on Enter, blur and
     // cleanup, so a pending edit always reaches the parent.
+    const deliverEdit = ({ latex, latexExpanded }: { latex: string; latexExpanded: string }) => {
+      const isUnbalanced = hasUnbalancedLatexBrackets(latex);
+      const mathJSON = isUnbalanced ? null : parseLatexToMathJSON(latexExpanded);
+      onChangeRef.current(latex, mathJSON);
+    };
     const pendingEdit = createFlushableDebounce<{ latex: string; latexExpanded: string }>(
       300,
-      ({ latex, latexExpanded }) => {
-        const isUnbalanced = hasUnbalancedLatexBrackets(latex);
-        const mathJSON = isUnbalanced ? null : parseLatexToMathJSON(latexExpanded);
-        onChangeRef.current(latex, mathJSON);
-      }
+      deliverEdit
     );
     const flushPendingEdit = pendingEdit.flush;
 
@@ -371,77 +373,41 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
         flushPendingEdit();
         materializeCurrentValue();
         onEnterRef.current?.();
-      } else if (e.key === 'Backspace') {
-        if (mf && mf.shadowRoot) {
-          const caretNode = mf.shadowRoot.querySelector(
-            '.ML__caret, .ML__contains-caret, .ML__selected, .ML__focused'
-          ) || mf.shadowRoot.activeElement;
-
-          if (caretNode) {
-            const supContainer = caretNode.closest('.ML__sup');
-            const subContainer = caretNode.closest('.ML__sub');
-            const isSup = !!supContainer;
-            const isSub = !!subContainer;
-
-            // --- CASE 1: Focused inside a subscript or superscript bound ---
-            if (isSup || isSub) {
-              const text = (caretNode.textContent || '').trim();
-              const isPlaceholder = caretNode.classList?.contains('ML__placeholder') || !!caretNode.closest('.ML__placeholder');
-              const isEmptyBound = isPlaceholder || text === '' || text === '?' || text === '\\placeholder{}' || text === '​';
-
-              if (isEmptyBound) {
-                const latex = mf.value;
-
-                // Identify position of current integral among all integrals in expression
-                const allSubsups = Array.from(mf.shadowRoot.querySelectorAll('.ML__subsup'));
-                const focusedSubsup = caretNode.closest('.ML__subsup');
-                const intIndex = focusedSubsup ? allSubsups.indexOf(focusedSubsup) : 0;
-
-                const matches = Array.from(
-                  latex.matchAll(/(\\displaystyle)?\\int(_\{([^{}]*)\}\^\{([^{}]*)\}|\^\{([^{}]*)\}_\{([^{}]*)\})/g)
-                );
-
-                if (matches.length > 0) {
-                  const match = matches[intIndex >= 0 && intIndex < matches.length ? intIndex : 0];
-                  let subVal = '';
-                  let supVal = '';
-                  if (match[2].startsWith('_')) {
-                    subVal = (match[3] || '').trim();
-                    supVal = (match[4] || '').trim();
-                  } else {
-                    supVal = (match[5] || '').trim();
-                    subVal = (match[6] || '').trim();
-                  }
-
-                  const isSupEmpty = !supVal || supVal === '\\placeholder{}' || supVal === '#?';
-                  const isSubEmpty = !subVal || subVal === '\\placeholder{}' || subVal === '#?';
-
-                  if ((isSup && isSupEmpty) || (isSub && isSubEmpty)) {
-                    let survivor = '';
-                    if (isSup && isSupEmpty) {
-                      survivor = isSubEmpty ? '' : subVal;
-                    } else if (isSub && isSubEmpty) {
-                      survivor = isSupEmpty ? '' : supVal;
-                    }
-
-                    e.preventDefault();
-                    e.stopPropagation();
-
-                    const newLatex = latex.replace(match[0], survivor);
-                    mf.value = newLatex;
-
-                    const latexExpanded = mf.getValue('latex-expanded') || newLatex;
-                    const mathJSON = parseLatexToMathJSON(latexExpanded);
-                    pendingEdit.cancel();
-                    onChangeRef.current(newLatex, mathJSON);
-                    return;
-                  }
-                }
-              }
-            }
-          }
-        }
       }
+    };
+
+    // Backspace around \int, \sum, \prod... with bounds. Registered in the
+    // capture phase: MathLive handles keys on a textarea inside its shadow
+    // root, so a bubbling listener on the host would run after MathLive has
+    // already moved the caret into the bounds.
+    const handleBackspaceCapture = (ev: Event) => {
+      const e = ev as KeyboardEvent;
+      if (e.key !== 'Backspace' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+
+      const { ranges } = mf.selection;
+      if (ranges.length !== 1) return;
+      const atoms: AtomFact[] = [];
+      for (let offset = 0; offset <= mf.lastOffset; offset++) {
+        const info = mf.getElementInfo(offset);
+        atoms.push({ depth: info?.depth ?? -1, latex: info?.latex });
+      }
+      const plan = planBigOperatorBackspace(atoms, ranges[0]);
+      if (!plan) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      // Select the operator atom (bounds included) and delete it; the caret
+      // lands where the operator was.
+      mf.selection = { ranges: [plan.range], direction: 'forward' };
+      mf.executeCommand('deleteBackward');
+      if (plan.replacement) {
+        mf.insert(plan.replacement, { format: 'latex', selectionMode: 'after' });
+      }
+
+      pendingEdit.cancel();
+      const latex = mf.value;
+      deliverEdit({ latex, latexExpanded: mf.getValue('latex-expanded') || latex });
     };
 
     const handleBlur = () => {
@@ -451,6 +417,7 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
 
     mf.addEventListener('input', handleInput);
     mf.addEventListener('keydown', handleKeydown);
+    mf.addEventListener('keydown', handleBackspaceCapture, { capture: true });
     mf.addEventListener('blur', handleBlur);
     mf.addEventListener('focusout', handleBlur);
     mf.addEventListener('change', handleBlur);
@@ -459,6 +426,7 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
       flushPendingEdit();
       mf.removeEventListener('input', handleInput);
       mf.removeEventListener('keydown', handleKeydown);
+      mf.removeEventListener('keydown', handleBackspaceCapture, { capture: true });
       mf.removeEventListener('blur', handleBlur);
       mf.removeEventListener('focusout', handleBlur);
       mf.removeEventListener('change', handleBlur);
