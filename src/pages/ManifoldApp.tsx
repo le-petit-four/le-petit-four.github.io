@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard } from 'lucide-react';
+import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard, Plus } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -332,14 +332,18 @@ export default function ManifoldApp() {
             </SortableContext>
           </DndContext>
 
-          {/* Desmos-style Ghost Prompt Row */}
+          {/* Desmos-style ghost row: same box as an empty math row (ExpressionRow:
+              p-2 + 1px border around a 40px-tall content line, rounded-xl). */}
           <button
             type="button"
+            aria-label="Add expression"
+            title="Add expression"
             onClick={() => addNewExpression(undefined, '', 'math')}
-            className="w-full py-2.5 px-3 border border-dashed border-border/60 hover:border-primary/50 bg-transparent hover:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary text-xs font-mono transition-all text-left flex items-center gap-2 cursor-pointer mt-2"
+            className="group w-full shrink-0 p-2 border border-dashed border-border/70 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
           >
-            <span className="text-primary font-bold">+</span>
-            <span>Click here to add an expression...</span>
+            <span className="w-full h-10 flex items-center justify-center" aria-hidden="true">
+              <Plus size={18} className="transition-transform group-hover:scale-110" />
+            </span>
           </button>
 
           {/* Expandable spacer for catching clicks anywhere down the empty list */}
