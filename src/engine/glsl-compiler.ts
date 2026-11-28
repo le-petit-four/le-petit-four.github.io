@@ -1,4 +1,4 @@
-import type { ManifoldNode } from './ast';
+import type { ExprNode } from './ast';
 
 export class GLSLCompileError extends Error {
   constructor(message: string) {
@@ -13,7 +13,7 @@ export class GLSLCompileError extends Error {
  * 'odd':  b^e = sign(b)|b|^e (odd integer, or p/q with p and q odd).
  * 'none': undefined for b < 0.
  */
-function exponentParity(exp: ManifoldNode): 'even' | 'odd' | 'none' {
+function exponentParity(exp: ExprNode): 'even' | 'odd' | 'none' {
   const intParity = (v: number): 'even' | 'odd' | 'none' =>
     Number.isInteger(v) ? (Math.abs(v) % 2 === 0 ? 'even' : 'odd') : 'none';
 
@@ -90,11 +90,11 @@ export const GLSL_GAMMA_SOURCE = `
     }`;
 
 /**
- * Compiles a Manifold AST Node into a valid GLSL float expression string.
+ * Compiles an ExprNode into a valid GLSL float expression string.
  * @param node The AST node
  * @param varPrefix The prefix for x and y variables (e.g. 'mathCoord')
  */
-export function compileToGLSL(node: ManifoldNode, varPrefix: string = 'mathCoord'): string {
+export function compileToGLSL(node: ExprNode, varPrefix: string = 'mathCoord'): string {
   switch (node.type) {
     case 'Constant':
       return Number.isInteger(node.value) ? `${node.value}.0` : `${node.value}`;

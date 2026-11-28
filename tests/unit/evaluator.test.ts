@@ -4,7 +4,7 @@ import { compileToGLSL } from '../../src/engine/glsl-compiler';
 import { materializeGhostFences } from '../../src/engine/latexUtils';
 import type { ConstantNode, OperatorNode, AssignmentNode, EquationNode } from '../../src/engine/ast';
 
-describe('Manifold AST Evaluator', () => {
+describe('Expression AST evaluator', () => {
   it('parses basic constants', () => {
     const { node: res } = parseExpression('42');
     expect(res.type).toBe('Constant');

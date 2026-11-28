@@ -119,8 +119,8 @@ export function drawTransformedGrid(
 
   // Draw Basis Vectors i-hat (transformed (1,0)) and j-hat (transformed (0,1))
   if (options?.showBasisVectors) {
-    drawBasisVector(ctx, m11, m21, scaleX, scaleY, originX, originY, '#10b981', 'î'); // Green i-hat
-    drawBasisVector(ctx, m12, m22, scaleX, scaleY, originX, originY, '#8b5cf6', 'ĵ'); // Purple j-hat
+    drawBasisVector(ctx, m11, m21, scaleX, scaleY, originX, originY, '#5e9c3a', 'î'); // Pistache i-hat
+    drawBasisVector(ctx, m12, m22, scaleX, scaleY, originX, originY, '#7c5cc4', 'ĵ'); // Lavande j-hat
   }
 }
 
@@ -136,7 +136,7 @@ export function plotExplicitY(
   /** holeFill: the canvas background colour, so domain holes read as open circles in every theme. */
   holeStyle: { holeFill?: string; pixelRatio?: number } = {}
 ) {
-  const holeFill = holeStyle.holeFill ?? '#0f172a';
+  const holeFill = holeStyle.holeFill ?? '#fbf5ea';
   const pixelRatio = holeStyle.pixelRatio ?? 1;
   const points: { px: number; py: number; mathX: number; mathY: number; valid: boolean }[] = [];
   const domainHoles: { px: number; py: number }[] = [];

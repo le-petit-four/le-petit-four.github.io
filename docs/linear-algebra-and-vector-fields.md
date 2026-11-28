@@ -1,12 +1,12 @@
-# Linear Algebra & Vector Fields in Manifold
+# Linear Algebra & Vector Fields in Croissant
 
-This document provides a comprehensive technical overview of **Linear Algebra, 2x2 Matrix Transformations, Constant Position Vectors, and Vector Field Scaling Algorithms** in Manifold.
+This document provides a comprehensive technical overview of **Linear Algebra, 2x2 Matrix Transformations, Constant Position Vectors, and Vector Field Scaling Algorithms** in Croissant.
 
 ---
 
 ## 1. Vector Representations
 
-Manifold supports two primary vector visual representations: **Singular Origin Position Vectors** and **Grid-Sampled Vector Fields**.
+Croissant supports two primary vector visual representations: **Singular Origin Position Vectors** and **Grid-Sampled Vector Fields**.
 
 ### Constant Vectors & Singular Origin Visualization
 When a 2D vector expression (such as $\begin{bmatrix} 3 \\ 4 \end{bmatrix}$ or $[1, 2]$) does not contain free variables $x$ or $y$:
@@ -34,17 +34,17 @@ When a 2D vector expression contains $x$ or $y$ (such as $\begin{bmatrix} -y \\ 
 
 ## 2. 2x2 Matrix Transformations
 
-Manifold visualizes 2x2 linear matrix transformations $\mathbf{A} = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$ applied to 2D space:
+Croissant visualizes 2x2 linear matrix transformations $\mathbf{A} = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$ applied to 2D space:
 
 - **Grid Deformations**: `drawTransformedGrid` (`src/engine/plotters.ts`) transforms grid lines under linear mapping $\vec{v} \mapsto \mathbf{A}\vec{v}$ on the Canvas 2D overlay, with the transformed axes highlighted, to visually illustrate shearing, rotation, scaling, and determinant orientation flipping.
-- **Basis Vectors** (optional, off by default; `matrixShowBasisVectors` in Visual Settings): Draws the transformed basis vectors $\mathbf{A}\hat{i}$ (green, labelled `î`) and $\mathbf{A}\hat{j}$ (purple, labelled `ĵ`).
+- **Basis Vectors** (optional, off by default; `matrixShowBasisVectors` in Visual Settings): Draws the transformed basis vectors $\mathbf{A}\hat{i}$ (Pistache green, labelled `î`) and $\mathbf{A}\hat{j}$ (Lavande purple, labelled `ĵ`).
 - **Animated Matrix Interpolation**: A matrix row's play button interpolates the grid from the identity to $\mathbf{A}$ over a configurable duration (default $1500\text{ms}$) with configurable easing functions (`cubic`, `smoothstep`, `linear`).
 
 ---
 
 ## 3. Vector Field Scaling Algorithms
 
-Manifold provides three distinct vector scaling algorithms in `WebGLGraphCanvas.tsx`:
+Croissant provides three distinct vector scaling algorithms in `WebGLGraphCanvas.tsx`:
 
 ### A. Grid Adaptive Mode (100% Linear Magnitude Scaling) — Default
 Preserves **100% mathematical magnitude linearity** ($\|\vec{V}_A\| = 2 \|\vec{V}_B\| \implies \text{Length}_A = 2 \text{Length}_B$).
@@ -88,5 +88,5 @@ Each control falls back to the global value in Visual Settings → Vectors when 
 ## 5. Dynamic Contrast & Theme Resolution
 
 To guarantee high visibility across light, dark, and OLED themes:
-- `resolveVisibleColor(color, theme)` maps dark/black colors (`#000000`, `black`, `rgb(0,0,0)`) to white (`#ffffff`) when dark or OLED theme is active.
+- `resolveVisibleColor(color, theme)` swaps each macaron filling for its brighter night tone, and black (`#000000`, `black`, `rgb(0,0,0)`) for white, when the Night bakery or Midnight theme is active.
 - Applied uniformly across canvas curves, singular vectors, origin anchor dots, tip labels, expression row indicators, and color picker swatch options.

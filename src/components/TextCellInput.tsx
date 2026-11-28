@@ -107,7 +107,7 @@ function renderMarkdownWithMath(text: string) {
         if (block.startsWith('$$') && block.endsWith('$$')) {
           const latex = block.slice(2, -2).trim();
           return (
-            <div key={`block-math-${blockIdx}`} className="my-2 p-3 bg-surface/80 border border-purple-500/30 rounded-xl shadow-2xs text-center flex items-center justify-center overflow-x-auto text-purple-300">
+            <div key={`block-math-${blockIdx}`} className="my-2 p-3 bg-surface/80 border border-primary/30 rounded-xl shadow-2xs text-center flex items-center justify-center overflow-x-auto text-primary">
               <ReadOnlyMathField latex={latex} style={{ fontSize: '16px' }} />
             </div>
           );
@@ -126,7 +126,7 @@ function renderMarkdownWithMath(text: string) {
 
           if (lang === 'math' || lang === 'latex') {
             return (
-              <div key={`code-math-${blockIdx}`} className="my-2 p-3 bg-surface/80 border border-purple-500/30 rounded-xl shadow-2xs text-center flex items-center justify-center overflow-x-auto text-purple-300">
+              <div key={`code-math-${blockIdx}`} className="my-2 p-3 bg-surface/80 border border-primary/30 rounded-xl shadow-2xs text-center flex items-center justify-center overflow-x-auto text-primary">
                 <ReadOnlyMathField latex={code.trim()} style={{ fontSize: '16px' }} />
               </div>
             );
@@ -150,21 +150,21 @@ function renderMarkdownWithMath(text: string) {
               // Headers
               if (trimmed.startsWith('# ')) {
                 return (
-                  <h1 key={lineIdx} className="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary via-purple-300 to-accent mt-1 mb-0.5">
+                  <h1 key={lineIdx} className="text-lg font-serif font-semibold text-text-primary mt-1 mb-0.5">
                     {renderInlineContent(trimmed.slice(2))}
                   </h1>
                 );
               }
               if (trimmed.startsWith('## ')) {
                 return (
-                  <h2 key={lineIdx} className="text-base font-bold text-purple-300 mt-1 mb-0.5 border-b border-border/40 pb-0.5">
+                  <h2 key={lineIdx} className="text-base font-bold text-primary mt-1 mb-0.5 border-b border-border/40 pb-0.5">
                     {renderInlineContent(trimmed.slice(3))}
                   </h2>
                 );
               }
               if (trimmed.startsWith('### ')) {
                 return (
-                  <h3 key={lineIdx} className="text-sm font-semibold text-purple-400 mt-0.5">
+                  <h3 key={lineIdx} className="text-sm font-semibold text-primary mt-0.5">
                     {renderInlineContent(trimmed.slice(4))}
                   </h3>
                 );
@@ -228,7 +228,7 @@ function renderInlineContent(text: string): React.ReactNode[] {
     if (token.startsWith('$$') && token.endsWith('$$')) {
       const latex = token.slice(2, -2);
       parts.push(
-        <span key={idx} className="inline-block my-0.5 px-2 py-0.5 bg-surface-hover rounded-md border border-border/40 font-mono text-purple-300">
+        <span key={idx} className="inline-block my-0.5 px-2 py-0.5 bg-surface-hover rounded-md border border-border/40 font-mono text-primary">
           <ReadOnlyMathField latex={latex} />
         </span>
       );
@@ -251,7 +251,7 @@ function renderInlineContent(text: string): React.ReactNode[] {
           );
         } else if (bToken.startsWith('`') && bToken.endsWith('`')) {
           parts.push(
-            <code key={`${idx}-c-${bIdx}`} className="px-1.5 py-0.5 bg-surface-hover rounded border border-border/40 font-mono text-xs text-purple-300">
+            <code key={`${idx}-c-${bIdx}`} className="px-1.5 py-0.5 bg-surface-hover rounded border border-border/40 font-mono text-xs text-primary">
               {bToken.slice(1, -1)}
             </code>
           );
@@ -624,7 +624,7 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
             type="button"
             onClick={() => setShowLivePreview(prev => !prev)}
             className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold transition-all cursor-pointer shadow-2xs ${
-              showLivePreview ? 'bg-purple-500/25 text-purple-300 border border-purple-500/40' : 'text-text-secondary hover:text-text-primary bg-surface-hover/80 border border-border/40'
+              showLivePreview ? 'bg-primary/25 text-primary border border-primary/40' : 'text-text-secondary hover:text-text-primary bg-surface-hover/80 border border-border/40'
             }`}
           >
             {showLivePreview ? 'Hide Live Preview' : 'Live Preview'}
@@ -661,7 +661,7 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
 
       {/* Real-Time Live Math & Markdown Preview Container */}
       {showLivePreview && (
-        <div className="mt-2 p-2.5 border-t border-purple-500/30 text-xs text-text-primary bg-purple-500/5 rounded-xl overflow-x-auto">
+        <div className="mt-2 p-2.5 border-t border-primary/30 text-xs text-text-primary bg-primary/5 rounded-xl overflow-x-auto">
           {renderMarkdownWithMath(value)}
         </div>
       )}
@@ -684,7 +684,7 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
                 idx === autocomplete.selectedIndex ? 'bg-primary/25 text-primary font-bold border border-primary/40' : 'text-text-primary hover:bg-surface-hover/70'
               }`}
             >
-              <span className="font-mono text-purple-300 font-medium">{s.label}</span>
+              <span className="font-mono text-primary font-medium">{s.label}</span>
               <span className="text-[10px] text-text-secondary/80 font-sans">{s.description}</span>
             </button>
           ))}

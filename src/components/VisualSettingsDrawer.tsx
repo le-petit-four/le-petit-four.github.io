@@ -119,9 +119,9 @@ export default function VisualSettingsDrawer({
                 <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Color Theme</label>
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { id: 'dark', name: 'Dark', bg: '#0f1115', border: '#2e3340', preview: '#1a1d24' },
-                    { id: 'light', name: 'Light', bg: '#f8fafc', border: '#cbd5e1', preview: '#ffffff' },
-                    { id: 'oled', name: 'OLED Black', bg: '#000000', border: '#222226', preview: '#08080a' },
+                    { id: 'light', name: 'Shop window', bg: '#fbf5ea', border: '#eedfcb', preview: '#ffffff' },
+                    { id: 'dark', name: 'Night bakery', bg: '#1e1714', border: '#3c2f28', preview: '#2a201b' },
+                    { id: 'oled', name: 'Midnight', bg: '#000000', border: '#2a211c', preview: '#0d0a08' },
                   ].map((t) => (
                     <button
                       key={t.id}
@@ -135,7 +135,7 @@ export default function VisualSettingsDrawer({
                       <div className="w-full h-10 rounded-lg flex items-center justify-center relative overflow-hidden border border-border shadow-xs" style={{ backgroundColor: t.bg }}>
                         <div className="w-4 h-4 rounded-full border border-primary/60" style={{ backgroundColor: t.preview }} />
                         {settings.theme === t.id && (
-                          <div className="absolute top-1 right-1 bg-primary text-white rounded-full p-0.5">
+                          <div className="absolute top-1 right-1 bg-primary text-on-primary rounded-full p-0.5">
                             <Check size={10} />
                           </div>
                         )}
@@ -700,7 +700,7 @@ export default function VisualSettingsDrawer({
         <div className="p-4 border-t border-border bg-surface flex justify-end">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-primary text-white font-medium text-sm hover:bg-primary-hover transition-colors shadow-lg shadow-primary/25"
+            className="px-5 py-2.5 rounded-xl bg-primary text-on-primary font-medium text-sm hover:bg-primary-hover transition-colors shadow-lg shadow-primary/25"
           >
             Done
           </button>

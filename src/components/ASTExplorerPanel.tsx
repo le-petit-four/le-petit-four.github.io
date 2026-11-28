@@ -375,7 +375,7 @@ export default function ASTExplorerPanel({
               const isMath = expr.type === 'math';
               const label = isMath ? (expr.mathjsString || expr.latex || `Expr ${index + 1}`) : (expr.content?.slice(0, 20) || 'Text Note');
               const isSelected = selectedExprId === expr.id;
-              const dotColor = isMath ? expr.color : '#8b5cf6';
+              const dotColor = isMath ? expr.color : 'var(--color-primary)';
 
               return (
                 <button
@@ -434,7 +434,7 @@ export default function ASTExplorerPanel({
       {/* Main Workspace Stage */}
       <div
         ref={workspaceRef}
-        className="flex-1 overflow-auto relative p-8 bg-background/95 bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:24px_24px] bg-fixed"
+        className="flex-1 overflow-auto relative p-8 bg-background/95 bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:24px_24px] bg-fixed"
       >
         <div
           className="inline-block min-w-full min-h-full"

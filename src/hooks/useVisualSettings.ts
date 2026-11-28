@@ -38,7 +38,7 @@ export interface VisualSettings {
 }
 
 export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
-  theme: 'dark',
+  theme: 'light',
   highContrast: false,
   matrixAnimationDuration: 1500,
   matrixEasing: 'cubic',
@@ -63,36 +63,27 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   resolutionScale: 1.0,
 };
 
-const SETTINGS_STORAGE_KEY = 'manifold_visual_settings_v2';
-const LEGACY_SETTINGS_STORAGE_KEY = 'manifold_visual_settings_v1';
+const SETTINGS_STORAGE_KEY = 'croissant_visual_settings_v1';
 
 /**
- * Upgrades settings saved under the v1 key. v1 persisted every setting,
- * including the then-default resolutionScale of 2.0 (4x pixels per axis on a
- * Retina display), so a stored 2.0 is treated as "default" and reset to 1.0.
+ * Saved settings, or the defaults with the theme following the system: "Shop
+ * window" (light) unless the system prefers dark, then "Night bakery".
  */
-export function migrateVisualSettings(legacy: Partial<VisualSettings>): Partial<VisualSettings> {
-  const migrated = { ...legacy };
-  if (migrated.resolutionScale === 2.0) migrated.resolutionScale = 1.0;
-  return migrated;
+export function loadVisualSettings(): VisualSettings {
+  try {
+    const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (saved) {
+      return { ...DEFAULT_VISUAL_SETTINGS, ...JSON.parse(saved) };
+    }
+  } catch {
+    // Fall back on the defaults if localStorage cannot be read.
+  }
+  const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  return { ...DEFAULT_VISUAL_SETTINGS, theme: prefersDark ? 'dark' : 'light' };
 }
 
 export function useVisualSettings() {
-  const [settings, setSettings] = useState<VisualSettings>(() => {
-    try {
-      const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (saved) {
-        return { ...DEFAULT_VISUAL_SETTINGS, ...JSON.parse(saved) };
-      }
-      const legacy = localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY);
-      if (legacy) {
-        return { ...DEFAULT_VISUAL_SETTINGS, ...migrateVisualSettings(JSON.parse(legacy)) };
-      }
-    } catch {
-      // Fallback on default if localStorage read fails
-    }
-    return DEFAULT_VISUAL_SETTINGS;
-  });
+  const [settings, setSettings] = useState<VisualSettings>(loadVisualSettings);
 
   useEffect(() => {
     try {

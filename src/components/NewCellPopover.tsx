@@ -37,7 +37,7 @@ function MathTemplateCard({ tpl, onSelect }: { tpl: TemplateOption; onSelect: ()
     >
       <div className="flex items-center justify-between w-full pointer-events-none">
         <span className="text-xs font-semibold text-text-primary group-hover:text-primary transition-colors flex items-center gap-1.5">
-          {tpl.type === 'text' && <FileText size={13} className="text-purple-400" />}
+          {tpl.type === 'text' && <FileText size={13} className="text-primary" />}
           {tpl.title}
         </span>
         {tpl.displayOnly && (
@@ -53,7 +53,7 @@ function MathTemplateCard({ tpl, onSelect }: { tpl: TemplateOption; onSelect: ()
 
       <div className="w-full flex items-center justify-center py-2 px-1 bg-surface/70 rounded-lg border border-border/40 pointer-events-none min-h-[42px] overflow-hidden text-xs text-text-secondary">
         {tpl.type !== 'math' ? (
-          <span className="font-mono text-[11px] line-clamp-2 text-purple-300 px-1">{tpl.content}</span>
+          <span className="font-mono text-[11px] line-clamp-2 text-primary px-1">{tpl.content}</span>
         ) : (
           React.createElement('math-field', {
             ref: mfRef,
@@ -129,7 +129,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
       label: 'Markdown',
       title: 'Formatted Markdown note with inline $math$ and block $$math$$',
       Icon: FileText,
-      iconClass: 'text-purple-400',
+      iconClass: 'text-primary',
       run: () => onAddTextCell(''),
     },
   ];
@@ -139,7 +139,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
       label: 'Plain text',
       title: 'Unformatted plain text note or log',
       Icon: AlignLeft,
-      iconClass: 'text-blue-400',
+      iconClass: 'text-myrtille',
       run: () => onAddPlainCell(''),
     });
   }
@@ -282,7 +282,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
           onClick={() => setOpenPanel(templatesOpen ? 'none' : 'templates')}
           className={`shrink-0 py-2 px-2.5 border rounded-xl font-medium text-xs flex items-center justify-center gap-1 whitespace-nowrap transition-all shadow-2xs cursor-pointer ${
             templatesOpen
-              ? 'bg-primary text-white border-primary shadow-md'
+              ? 'bg-primary text-on-primary border-primary shadow-md'
               : 'bg-surface hover:bg-primary/10 text-primary border-primary/40 hover:border-primary'
           }`}
           title="Browse Mathematical & Text Templates"
@@ -331,7 +331,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
               {CATEGORY_TABS.map(({ id, label, Icon }) => {
                 const selected = categoryTab === id;
                 const selectedClass = id === 'text'
-                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
+                  ? 'bg-primary/20 text-primary border-primary/30'
                   : 'bg-primary/20 text-primary border-primary/30';
                 return (
                   <button

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeBackingSize } from '../../src/engine/canvasSizing';
-import { DEFAULT_VISUAL_SETTINGS, migrateVisualSettings } from '../../src/hooks/useVisualSettings';
+import { DEFAULT_VISUAL_SETTINGS } from '../../src/hooks/useVisualSettings';
 
 describe('B1: canvas backing size', () => {
   it('rounds fractional products to whole pixels', () => {
@@ -26,8 +26,4 @@ describe('B1: canvas backing size', () => {
     expect(DEFAULT_VISUAL_SETTINGS.resolutionScale).toBe(1.0);
   });
 
-  it('migrates the old persisted 2.0 default to 1.0 but keeps other choices', () => {
-    expect(migrateVisualSettings({ resolutionScale: 2.0 }).resolutionScale).toBe(1.0);
-    expect(migrateVisualSettings({ resolutionScale: 1.5 }).resolutionScale).toBe(1.5);
-  });
 });

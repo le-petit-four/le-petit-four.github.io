@@ -11,11 +11,11 @@ import ExpressionRow from '../components/ExpressionRow';
 import { useExpressions } from '../hooks/useExpressions';
 import { useVisualSettings } from '../hooks/useVisualSettings';
 import VisualSettingsDrawer from '../components/VisualSettingsDrawer';
-import ManifoldLogo from '../components/ManifoldLogo';
+import CroissantLogo from '../components/CroissantLogo';
 import NewCellPopover from '../components/NewCellPopover';
 import AlgebraSandbox from '../components/AlgebraSandbox';
 
-export default function ManifoldApp() {
+export default function CroissantApp() {
   const [mainView, setMainView] = useState<'graph' | 'sandbox'>('graph');
 
   const {
@@ -82,6 +82,11 @@ export default function ManifoldApp() {
 
   const [animatingMatrixId, setAnimatingMatrixId] = useState<string | null>(null);
 
+  useEffect(() => {
+    document.title = 'Croissant · Petit Four';
+    return () => { document.title = 'Petit Four'; };
+  }, []);
+
   // Auto-reset matrix animation if active matrix is deleted, hidden, or invalid
   useEffect(() => {
     if (animatingMatrixId) {
@@ -139,7 +144,7 @@ export default function ManifoldApp() {
 
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
     try {
-      const saved = localStorage.getItem('manifold_sidebar_width');
+      const saved = localStorage.getItem('croissant_sidebar_width');
       if (saved) return Math.min(700, Math.max(320, Number(saved)));
     } catch {}
     return 420;
@@ -172,7 +177,7 @@ export default function ManifoldApp() {
       const newWidth = Math.min(700, Math.max(320, ev.clientX));
       setSidebarWidth(newWidth);
       try {
-        localStorage.setItem('manifold_sidebar_width', String(newWidth));
+        localStorage.setItem('croissant_sidebar_width', String(newWidth));
       } catch {}
     };
 
@@ -230,10 +235,10 @@ export default function ManifoldApp() {
         {/* Brand Header */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-surface/90">
           <Link to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
-            <ManifoldLogo
+            <CroissantLogo
               size={44}
               showText
-              textClassName="text-xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-primary via-purple-300 to-accent"
+              textClassName="font-serif text-xl font-semibold tracking-tight text-text-primary"
             />
           </Link>
           <div className="flex items-center gap-2">
@@ -244,7 +249,7 @@ export default function ManifoldApp() {
               onClick={() => setMainView(mainView === 'graph' ? 'sandbox' : 'graph')}
               className={`text-xs font-semibold px-2.5 py-1 rounded-md transition-colors cursor-pointer border ${
                 mainView === 'sandbox'
-                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                  ? 'bg-primary/20 text-primary border-primary/40'
                   : 'bg-surface-hover text-text-secondary hover:text-text-primary border-border/60'
               }`}
             >
@@ -477,7 +482,7 @@ export default function ManifoldApp() {
             const kv = (window as any).mathVirtualKeyboard;
             if (kv) kv.hide();
           }}
-          className="fixed left-6 z-[9999] bg-[#18181c] text-text-primary border-t border-x border-border/80 shadow-2xl rounded-t-xl px-4 py-1.5 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-2 cursor-pointer text-xs"
+          className="fixed left-6 z-[9999] bg-surface text-text-primary border-t border-x border-border/80 shadow-2xl rounded-t-xl px-4 py-1.5 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-2 cursor-pointer text-xs"
           style={{ bottom: 'var(--keyboard-height, 0px)' }}
           title="Close Virtual Math Keyboard (Esc)"
         >

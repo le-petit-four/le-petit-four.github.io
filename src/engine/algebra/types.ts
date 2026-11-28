@@ -1,4 +1,4 @@
-import type { ManifoldNode } from '../ast';
+import type { ExprNode } from '../ast';
 
 export interface DomainConstraint {
   type: 'non-zero' | 'strictly-positive' | 'non-negative';
@@ -23,7 +23,7 @@ export interface AlgebraTransformationResult {
   canonicalMathJS: string;
   simplifiedMathJS: string;
   simplifiedLatex?: string;
-  simplifiedNode: ManifoldNode;
+  simplifiedNode: ExprNode;
   domainConstraints: DomainConstraint[];
   factorAnalysis: FactorAnalysis;
   pipelineStage: PipelineStage;

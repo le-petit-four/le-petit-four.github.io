@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { MACARONS } from '../engine/colorUtils';
 import { parseExpression, type ParseResult } from '../engine/evaluator';
 import {
   applyEmptyCellBackspace,
@@ -63,7 +64,8 @@ export type CellItem = MathCellItem | TextCellItem | PlainCellItem;
 // Backward compatibility alias for existing components
 export type ExpressionItem = CellItem;
 
-export const GRAPH_COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#000000', '#f19e38'];
+/** Cell colours, in the order new cells take them: the macaron fillings. */
+export const GRAPH_COLORS: string[] = MACARONS.map((m) => m.filling);
 
 let cellIdCounter = 0;
 

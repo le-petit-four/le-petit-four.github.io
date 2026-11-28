@@ -1,34 +1,36 @@
 import { lazy, Suspense } from 'react';
-import { HashRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Landing from './pages/Landing';
 
 // The sandbox pulls in MathLive, mathjs and the Cortex compute engine; load it
 // on demand so the landing page stays small.
-const ManifoldApp = lazy(() => import('./pages/ManifoldApp'));
+const CroissantApp = lazy(() => import('./pages/CroissantApp'));
 
 function SandboxLoading() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-background text-text-secondary text-sm" role="status">
-      Loading Manifold…
+      Loading Croissant…
     </div>
   );
 }
 
 function App() {
   return (
-    <HashRouter>
+    <BrowserRouter>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route
-          path="/manifold"
+          path="/croissant"
           element={
             <Suspense fallback={<SandboxLoading />}>
-              <ManifoldApp />
+              <CroissantApp />
             </Suspense>
           }
         />
+        {/* GitHub Pages serves 404.html (a copy of index.html) for unknown paths. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </HashRouter>
+    </BrowserRouter>
   );
 }
 

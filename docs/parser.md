@@ -1,6 +1,6 @@
 # Math Parsing & Evaluation Logic
 
-Manifold relies on a multi-stage parsing pipeline that translates raw LaTeX input into semantic mathematical Abstract Syntax Trees (ASTs), preparing them for symbolic evaluation or GLSL shader transpilation.
+Croissant relies on a multi-stage parsing pipeline that translates raw LaTeX input into semantic mathematical Abstract Syntax Trees (ASTs), preparing them for symbolic evaluation or GLSL shader transpilation.
 
 ---
 
@@ -27,10 +27,10 @@ Manifold relies on a multi-stage parsing pipeline that translates raw LaTeX inpu
                  "sin(x) + log(x, 2)"
                           │
                           ▼
-     [mathjs `parse` + convertMathJsToManifold]
+     [mathjs `parse` + convertMathJsToExpr]
                           │
                           ▼
-                 `ManifoldNode` AST
+                 `ExprNode` AST
                           │
                           ▼
      [transformEquation, algebra/simplifier.ts]
@@ -51,10 +51,10 @@ All of this runs in `parseExpression` (`src/engine/evaluator.ts`) except the las
 
 ## 2. AST Data Structures (`src/engine/ast.ts`)
 
-The central internal tree representation is defined by `ManifoldNode`:
+The central internal tree representation is defined by `ExprNode`:
 
 ```typescript
-export type ManifoldNode =
+export type ExprNode =
   | ConstantNode
   | SymbolNode
   | OperatorNode
@@ -65,11 +65,11 @@ export type ManifoldNode =
 
 export interface ConstantNode   { type: 'Constant'; value: number; }
 export interface SymbolNode     { type: 'Symbol'; name: string; }
-export interface OperatorNode   { type: 'Operator'; operator: string; args: ManifoldNode[]; }
-export interface FunctionNode   { type: 'Function'; fn: string; args: ManifoldNode[]; }
-export interface AssignmentNode { type: 'Assignment'; name: string; value: ManifoldNode; }
-export interface EquationNode   { type: 'Equation'; left: ManifoldNode; right: ManifoldNode; }
-export interface MatrixNode     { type: 'Matrix'; elements: ManifoldNode[][]; }
+export interface OperatorNode   { type: 'Operator'; operator: string; args: ExprNode[]; }
+export interface FunctionNode   { type: 'Function'; fn: string; args: ExprNode[]; }
+export interface AssignmentNode { type: 'Assignment'; name: string; value: ExprNode; }
+export interface EquationNode   { type: 'Equation'; left: ExprNode; right: ExprNode; }
+export interface MatrixNode     { type: 'Matrix'; elements: ExprNode[][]; }
 ```
 
 ---

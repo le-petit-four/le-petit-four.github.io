@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { ManifoldNode } from '../../engine/ast';
+import type { ExprNode } from '../../engine/ast';
 
 interface NodePillProps {
-  node: ManifoldNode;
+  node: ExprNode;
   hasChildren: boolean;
   collapsed: boolean;
   isDragging: boolean;
@@ -22,17 +22,17 @@ export default function NodePill({
   const getBadgeStyle = () => {
     switch (node.type) {
       case 'Constant':
-        return 'bg-blue-500/15 text-blue-300 border-blue-500/30';
+        return 'bg-myrtille/15 text-myrtille border-myrtille/30';
       case 'Symbol':
-        return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        return 'bg-accent/15 text-accent border-accent/30';
       case 'Operator':
-        return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+        return 'bg-primary/15 text-primary border-primary/30';
       case 'Assignment':
         return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
       case 'Equation':
         return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
       case 'Function':
-        return 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
+        return 'bg-lavande/15 text-lavande border-lavande/30';
       case 'Matrix':
         return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
       default:
@@ -58,7 +58,7 @@ export default function NodePill({
       case 'Equation':
         return <span className="font-mono text-xs font-bold text-amber-400">==</span>;
       case 'Function':
-        return <span className="font-mono text-xs font-semibold text-cyan-300">{node.fn}()</span>;
+        return <span className="font-mono text-xs font-semibold text-lavande">{node.fn}()</span>;
       case 'Matrix':
         return (
           <span className="font-mono text-xs font-semibold text-rose-300">

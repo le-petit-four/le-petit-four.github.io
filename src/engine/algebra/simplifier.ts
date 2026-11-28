@@ -2,7 +2,7 @@ import { parse } from 'mathjs';
 import type { MathNode, OperatorNode } from 'mathjs';
 import type { AlgebraTransformationResult, FactorAnalysis } from './types';
 import { extractDomainConstraints } from './domain';
-import { convertMathJsToManifold } from '../evaluator';
+import { convertMathJsToExpr } from '../evaluator';
 
 /**
  * Unwraps MathJS ParenthesisNode wrappers recursively.
@@ -224,13 +224,13 @@ export function transformEquation(mathjsString: string, latex?: string): Algebra
     pipelineStage = 'layer-1-cas-simplified';
   }
 
-  const manifoldNode = convertMathJsToManifold(finalEvalNode);
+  const exprNode = convertMathJsToExpr(finalEvalNode);
 
   return {
     originalLatex: latex,
     canonicalMathJS,
     simplifiedMathJS,
-    simplifiedNode: manifoldNode,
+    simplifiedNode: exprNode,
     domainConstraints,
     factorAnalysis,
     pipelineStage,

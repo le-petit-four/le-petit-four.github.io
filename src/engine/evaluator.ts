@@ -1,6 +1,6 @@
 import { parse } from 'mathjs';
 import type { MathNode, SymbolNode as MathSymbolNode, ConstantNode as MathConstantNode, OperatorNode as MathOperatorNode, AssignmentNode as MathAssignmentNode, FunctionNode as MathFunctionNode, ArrayNode as MathArrayNode } from 'mathjs';
-import type { ManifoldNode } from './ast';
+import type { ExprNode } from './ast';
 import { mathJSONToMathJS, formatCortexError, isPlaceholderOrTransientToken } from './mathjson';
 import { transformEquation, type DomainConstraint } from './algebra';
 import { ce } from './computeEngine';
@@ -16,9 +16,9 @@ export function parseLatexToMathJSON(latex: string): any {
 }
 
 /**
- * Converts a mathjs AST Node into our custom Manifold AST.
+ * Converts a mathjs AST Node into our expression AST (ExprNode).
  */
-export function convertMathJsToManifold(node: MathNode): ManifoldNode {
+export function convertMathJsToExpr(node: MathNode): ExprNode {
   // @ts-expect-error mathjs node types
   if (node.isConstantNode) {
     return {
@@ -42,15 +42,15 @@ export function convertMathJsToManifold(node: MathNode): ManifoldNode {
     if (opNode.op === '==') {
       return {
         type: 'Equation',
-        left: convertMathJsToManifold(opNode.args[0]),
-        right: convertMathJsToManifold(opNode.args[1])
+        left: convertMathJsToExpr(opNode.args[0]),
+        right: convertMathJsToExpr(opNode.args[1])
       };
     }
 
     return {
       type: 'Operator',
       operator: opNode.op,
-      args: opNode.args.map(convertMathJsToManifold)
+      args: opNode.args.map(convertMathJsToExpr)
     };
   }
 
@@ -60,7 +60,7 @@ export function convertMathJsToManifold(node: MathNode): ManifoldNode {
     return {
       type: 'Assignment',
       name: assignNode.name,
-      value: convertMathJsToManifold(assignNode.value)
+      value: convertMathJsToExpr(assignNode.value)
     };
   }
 
@@ -70,13 +70,13 @@ export function convertMathJsToManifold(node: MathNode): ManifoldNode {
     return {
       type: 'Function',
       fn: fnNode.fn.name,
-      args: fnNode.args.map(convertMathJsToManifold)
+      args: fnNode.args.map(convertMathJsToExpr)
     };
   }
 
   // @ts-expect-error mathjs node types
   if (node.isParenthesisNode) {
-    return convertMathJsToManifold((node as any).content);
+    return convertMathJsToExpr((node as any).content);
   }
 
   // @ts-expect-error mathjs node types
@@ -86,9 +86,9 @@ export function convertMathJsToManifold(node: MathNode): ManifoldNode {
     const elements = arrNode.items.map(item => {
       // @ts-expect-error mathjs node types
       if (item.isArrayNode) {
-        return (item as MathArrayNode).items.map(convertMathJsToManifold);
+        return (item as MathArrayNode).items.map(convertMathJsToExpr);
       }
-      return [convertMathJsToManifold(item)];
+      return [convertMathJsToExpr(item)];
     });
 
     return {
@@ -101,7 +101,7 @@ export function convertMathJsToManifold(node: MathNode): ManifoldNode {
 }
 
 export interface ParseResult {
-  node: ManifoldNode;
+  node: ExprNode;
   error?: string;
   isMatrix?: boolean;
   isVector?: boolean;
@@ -119,7 +119,7 @@ export interface ParseResult {
    */
   displayOnly?: string;
   /** Simplified residual F(x, y) of an implicit equation F = 0, for the GLSL compiler. */
-  implicitNode?: ManifoldNode;
+  implicitNode?: ExprNode;
   mathJSON?: any;
   domainConstraints?: DomainConstraint[];
 }
@@ -291,7 +291,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       const drawable = isVectorShape ? rows.length === 2 : rows.length === 2 && cols === 2;
       if (!drawable) {
         return {
-          node: convertMathJsToManifold(rootNode),
+          node: convertMathJsToExpr(rootNode),
           mathjsString,
           mathJSON,
           displayOnly: isVectorShape
@@ -366,10 +366,10 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       }
     }
 
-    const manifoldNode: ManifoldNode = convertMathJsToManifold(rootNode);
+    const exprNode: ExprNode = convertMathJsToExpr(rootNode);
 
     return {
-      node: manifoldNode,
+      node: exprNode,
       error: undefined,
       isMatrix,
       isVector,

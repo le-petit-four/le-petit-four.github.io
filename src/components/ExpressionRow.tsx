@@ -10,7 +10,7 @@ import type { CellInputHandle } from './cellInputHandle';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { GRAPH_COLORS } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
-import { resolveVisibleColor } from '../engine/colorUtils';
+import { MACARONS, resolveVisibleColor } from '../engine/colorUtils';
 
 interface ExpressionRowProps {
   expr: CellItem;
@@ -112,7 +112,7 @@ const ExpressionRow = memo(({
 
   const hasContent = mathExpr ? (!!mathExpr.mathjsString && !mathExpr.error) : false;
   const isRowActive = isHovered || isFocused;
-  const displayColor = mathExpr ? resolveVisibleColor(mathExpr.color, settings?.theme) : '#8b5cf6';
+  const displayColor = mathExpr ? resolveVisibleColor(mathExpr.color, settings?.theme) : 'var(--color-primary)';
 
   const updateRowTop = useCallback(() => {
     const row = rowRef.current;
@@ -258,11 +258,11 @@ const ExpressionRow = memo(({
         {/* Color / Visibility Toggle OR Text / Plain Icon */}
         <div className="relative flex-shrink-0 w-8 h-8 flex items-center justify-center">
           {expr.type === 'text' ? (
-            <div className="w-6 h-6 rounded-md bg-purple-500/15 text-purple-400 flex items-center justify-center" title="Markdown Note ($math$ enabled)">
+            <div className="w-6 h-6 rounded-md bg-primary/15 text-primary flex items-center justify-center" title="Markdown Note ($math$ enabled)">
               <FileText size={14} />
             </div>
           ) : expr.type === 'plain' ? (
-            <div className="w-6 h-6 rounded-md bg-blue-500/15 text-blue-400 flex items-center justify-center" title="Plain Text Note">
+            <div className="w-6 h-6 rounded-md bg-myrtille/15 text-myrtille flex items-center justify-center" title="Plain Text Note">
               <AlignLeft size={14} />
             </div>
           ) : (
@@ -316,9 +316,10 @@ const ExpressionRow = memo(({
                           className="w-6 h-6 rounded-full border-2 hover:scale-110 transition-all shadow-xs"
                           style={{
                             backgroundColor: swatchColor,
-                            borderColor: isSelected ? 'var(--color-primary)' : c === '#000000' ? 'rgba(255, 255, 255, 0.4)' : 'transparent'
+                            borderColor: isSelected ? 'var(--color-text-primary)' : 'transparent'
                           }}
-                          title={c === '#000000' && (settings?.theme === 'dark' || settings?.theme === 'oled') ? 'Black (adapts to white in dark mode)' : c}
+                          title={MACARONS.find((m) => m.filling === c)?.name ?? c}
+                          aria-label={MACARONS.find((m) => m.filling === c)?.name ?? c}
                         />
                       );
                     })}

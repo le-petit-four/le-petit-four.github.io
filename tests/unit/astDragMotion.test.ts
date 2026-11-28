@@ -10,7 +10,7 @@ import {
   type NodeBox,
   type SpringOffset,
 } from '../../src/engine/astLayout';
-import type { ManifoldNode } from '../../src/engine/ast';
+import type { ExprNode } from '../../src/engine/ast';
 
 // (x + 1) * y : root '0' with children '0-0' (x + 1) and '0-1' (y);
 // '0-0' has children '0-0-0' (x) and '0-0-1' (1).
@@ -28,7 +28,7 @@ const tree = {
     },
     { type: 'Symbol', name: 'y' },
   ],
-} as unknown as ManifoldNode;
+} as unknown as ExprNode;
 
 function boxesFor(offsets: Map<string, { x: number; y: number }>) {
   const { nodes, edges } = flattenTreeRaw(buildLayout(tree), offsets, 0, 16);

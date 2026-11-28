@@ -1,6 +1,6 @@
 # Web Application Stack: React 19 & Vite Infrastructure
 
-This document details the choices behind using **React 19**, **TypeScript 6**, and **Vite 8** for Peter Hunt's personal website and the Manifold interactive math scratchpad.
+This document details the choices behind using **React 19**, **TypeScript 6**, and **Vite 8** for Peter Hunt's personal website and the Croissant interactive math scratchpad.
 
 ---
 
@@ -37,8 +37,8 @@ Traditional bundlers (like Webpack or Create React App) bundle the entire projec
 
 - **Instant Server Cold Start**: Vite serves source files over ESM on demand without pre-bundling.
 - **Lightning Hot Module Replacement (HMR)**: Updating a React component re-executes only the edited module in <50ms.
-- **Optimized Production Bundles**: Vite 8 bundles with Rolldown, writing CSS and JS assets to `dist/`. The `/manifold` route is a separate lazy-loaded chunk (`React.lazy` in `src/App.tsx`), so the landing page does not load MathLive, mathjs or Cortex.
-- **Build Command**: `npm run build` runs `tsc -b`, then `vite build`, then copies `dist/index.html` to `dist/404.html`.
+- **Optimized Production Bundles**: Vite 8 bundles with Rolldown, writing CSS and JS assets to `dist/`. The `/croissant` route is a separate lazy-loaded chunk (`React.lazy` in `src/App.tsx`), so the landing page does not load MathLive, mathjs or Cortex.
+- **Build Command**: `npm run build` runs `tsc -b`, then `vite build`, then `scripts/spa-routes.mjs`, which copies `dist/index.html` to `dist/404.html` and to `dist/<route>/index.html` for each known route.
 
 ### Vite Configuration (`vite.config.ts`)
 ```typescript
@@ -56,11 +56,11 @@ export default defineConfig({
 
 ## 3. React 19 & Component Architecture
 
-Manifold relies on React 19 for declarative UI rendering and state synchronization.
+Croissant relies on React 19 for declarative UI rendering and state synchronization.
 
 ### Key Architectural Patterns
 1. **Unidirectional State Flow**:
-   Cells are held by the `useExpressions` hook (`src/hooks/useExpressions.ts`), used in `ManifoldApp.tsx`. Updates flow down to `ExpressionRow.tsx` and `WebGLGraphCanvas.tsx`. `ExpressionRow` is memoised, so row callbacks take the cell id instead of being new closures per render.
+   Cells are held by the `useExpressions` hook (`src/hooks/useExpressions.ts`), used in `CroissantApp.tsx`. Updates flow down to `ExpressionRow.tsx` and `WebGLGraphCanvas.tsx`. `ExpressionRow` is memoised, so row callbacks take the cell id instead of being new closures per render.
 2. **Web Component Interop**:
    MathLive operates via the `<math-field>` custom HTML element. React 19 bridges references via `useRef` and attaches native DOM event listeners (`input`, `keydown`, `blur`).
 3. **Fluid Drag & Drop (`@dnd-kit`)**:
@@ -72,20 +72,22 @@ Manifold relies on React 19 for declarative UI rendering and state synchronizati
 
 The project leverages **Tailwind CSS v4** via the `@tailwindcss/vite` plugin.
 
-- **Dark Mode First**: Dark is the default theme, with light and OLED themes selectable in Visual Settings (`useVisualSettings.ts`, persisted to `localStorage`). Subtle glassmorphism (`backdrop-blur-md`) on panels.
-- **Expression Colors**: New math cells cycle through `GRAPH_COLORS` in `src/hooks/useExpressions.ts` (red `#c74440`, blue `#2d70b3`, green `#388c46`, purple `#6042a6`, black `#000000`, orange `#f19e38`); the same color is used for the row indicator and the plotted curve. `resolveVisibleColor` shows black as white on dark and OLED themes.
+- **Themes**: "Shop window" (light, the default) and "Night bakery" (dark), plus "Midnight" (Night bakery on true black), selectable in Visual Settings (`useVisualSettings.ts`, persisted to `localStorage`). With no saved settings the theme follows the system. Colours are tokens in `src/index.css`; see [brand.md](./brand.md).
+- **Expression Colors**: New math cells cycle through `GRAPH_COLORS`, the macaron fillings in `src/engine/colorUtils.ts` (Framboise, Myrtille, Pistache, Lavande, Chocolat, Citron); the same colour is used for the row indicator and the plotted curve. On dark themes `resolveVisibleColor` swaps each filling for its brighter night tone.
 
 ---
 
-## 5. GitHub Pages Routing Architecture (`HashRouter`)
+## 5. GitHub Pages Routing Architecture (`BrowserRouter`)
 
-Static hosting services like GitHub Pages do not provide server-side rewrite rules (e.g. redirecting `/manifold` to `index.html`).
+Static hosting services like GitHub Pages do not provide server-side rewrite rules (e.g. serving `index.html` for `/croissant`).
 
-### The Solution: `HashRouter`
-Instead of standard HTML5 pushState routing (`BrowserRouter`), the application uses React Router's `HashRouter`:
+### The Solution: a copy of `index.html` per route
+The application uses React Router's `BrowserRouter`, so URLs have no `#`:
 
-- **URL Format**: `https://peter-hunt.github.io/#/manifold`
-- **Mechanism**: The portion after `#` is handled entirely client-side by JavaScript. Reloading or bookmarking deep pages works cleanly without triggering GitHub Pages 404 HTTP errors.
+- **URL Format**: `https://peter-hunt.github.io/croissant`
+- **Known routes** get their own `dist/<route>/index.html` (a copy of `index.html`), so GitHub Pages serves them with HTTP 200. The list lives in `scripts/spa-routes.mjs` and must match the `<Route>` paths in `src/App.tsx`.
+- **Any other path** is served `dist/404.html`, also a copy of `index.html`. The app loads (with HTTP status 404) and the catch-all route redirects to `/`.
+- **Assets** use absolute paths (`base: '/'` in `vite.config.ts`), so they load from any depth.
 
 ---
 

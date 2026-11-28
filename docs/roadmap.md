@@ -1,6 +1,6 @@
-# Manifold Development Roadmap & Future TODO Backlog
+# Croissant Development Roadmap & Future TODO Backlog
 
-This document records the development roadmap and abstract feature backlog for future Manifold iterations.
+This document records the development roadmap and abstract feature backlog for future Croissant iterations.
 
 ---
 

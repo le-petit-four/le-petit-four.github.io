@@ -1,12 +1,12 @@
-# Manifold Graphing Engine Implementation & Logic
+# Croissant Graphing Engine Implementation & Logic
 
-The Manifold mathematical engine powers 2D math plotting. It uses a **Dual Rendering Pipeline**: a WebGL fragment shader draws the grid, axes and implicit curves, and a Canvas 2D overlay draws explicit curves, vectors and matrix grids. Each kind of curve has exactly one renderer; there is no fallback from one to the other.
+The Croissant mathematical engine powers 2D math plotting. It uses a **Dual Rendering Pipeline**: a WebGL fragment shader draws the grid, axes and implicit curves, and a Canvas 2D overlay draws explicit curves, vectors and matrix grids. Each kind of curve has exactly one renderer; there is no fallback from one to the other.
 
 ---
 
 ## 1. WebGL Fragment Shader: Implicit Curves
 
-Implicit equations $F(x, y) = 0$ are transpiled from their `ManifoldNode` residual into GLSL (`compileToGLSL` in `src/engine/glsl-compiler.ts`), so panning and zooming only update uniforms. Explicit curves ($y = f(x)$, $x = g(y)$) are **not** compiled to GLSL; they are drawn on the Canvas 2D overlay (Section 2).
+Implicit equations $F(x, y) = 0$ are transpiled from their `ExprNode` residual into GLSL (`compileToGLSL` in `src/engine/glsl-compiler.ts`), so panning and zooming only update uniforms. Explicit curves ($y = f(x)$, $x = g(y)$) are **not** compiled to GLSL; they are drawn on the Canvas 2D overlay (Section 2).
 
 Implicit curves are drawn **only** by this shader. If WebGL is unavailable, or the driver rejects a curve's shader, that curve is not drawn and its row shows a "Cannot draw" error (`glslErrors` from `buildGraphScene` plus driver failures found in `WebGLGraphCanvas.tsx`). A CPU path for implicit curves is planned, not built; see [roadmap.md](./roadmap.md).
 

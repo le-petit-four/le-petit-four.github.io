@@ -2,40 +2,65 @@
 
 @theme {
   --font-sans: "Inter", "Outfit", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-background: #0f1115;
-  --color-surface: #1a1d24;
-  --color-surface-hover: #252a34;
-  --color-border: #2e3340;
+  /* "Shop window", the default light theme. See docs/brand.md. */
+  --color-background: #fbf5ea;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f6eedf;
+  --color-border: #eedfcb;
 
-  --color-text-primary: #f3f4f6;
-  --color-text-secondary: #9ca3af;
+  --color-text-primary: #3b2a20;
+  --color-text-secondary: #8a7262;
 
-  --color-primary: #8b5cf6;
-  --color-primary-hover: #7c3aed;
-  --color-accent: #10b981;
+  --color-primary: #9c6324;
+  --color-primary-hover: #7e4e1a;
+  --color-on-primary: #ffffff;
+  --color-accent: #5e9c3a;
+  --color-crust: #d99a4e;
+
+  /* Macaron fillings: content colours in light mode. */
+  --color-framboise: #d6336c;
+  --color-pistache: #5e9c3a;
+  --color-lavande: #7c5cc4;
+  --color-citron: #c99a06;
+  --color-myrtille: #3e63c4;
+  --color-chocolat: #6b3e26;
 }
 
 @layer base {
-  :root[data-theme="light"] {
-    --color-background: #f8fafc;
-    --color-surface: #ffffff;
-    --color-surface-hover: #f1f5f9;
-    --color-border: #e2e8f0;
+  /* "Night bakery": pastel line art on chocolate. Content uses the brighter night tones. */
+  :root[data-theme="dark"],
+  :root[data-theme="oled"] {
+    --color-background: #1e1714;
+    --color-surface: #2a201b;
+    --color-surface-hover: #352922;
+    --color-border: #3c2f28;
 
-    --color-text-primary: #0f172a;
-    --color-text-secondary: #64748b;
+    --color-text-primary: #f3e6d3;
+    --color-text-secondary: #b49e86;
+
+    --color-primary: #f2c27b;
+    --color-primary-hover: #f6d49e;
+    --color-on-primary: #1e1714;
+    --color-accent: #a6d47e;
+    --color-crust: #f2c27b;
+
+    --color-framboise: #f27a9c;
+    --color-pistache: #a6d47e;
+    --color-lavande: #b49cf0;
+    --color-citron: #f2d45c;
+    --color-myrtille: #8fa8ee;
+    --color-chocolat: #d9b49a;
   }
 
+  /* "Midnight": Night bakery on true black for OLED screens. */
   :root[data-theme="oled"] {
     --color-background: #000000;
-    --color-surface: #08080a;
-    --color-surface-hover: #121215;
-    --color-border: #222226;
-
-    --color-text-primary: #ffffff;
-    --color-text-secondary: #909090;
+    --color-surface: #0d0a08;
+    --color-surface-hover: #17120f;
+    --color-border: #2a211c;
   }
 
   body {
@@ -47,7 +72,7 @@
     --color: currentColor;
     --primary-color: var(--color-primary);
     --smart-fence-color: currentColor;
-    --placeholder-color: rgba(167, 139, 250, 0.85);
+    --placeholder-color: color-mix(in srgb, var(--color-primary) 85%, transparent);
     --placeholder-opacity: 1;
     --contains-highlight-background-color: transparent;
     background-color: transparent;
@@ -67,7 +92,7 @@
 
   math-field::part(placeholder),
   math-field::part(prompt) {
-    border: 1px dashed rgba(139, 92, 246, 0.6);
+    border: 1px dashed color-mix(in srgb, var(--color-primary) 60%, transparent);
     border-radius: 2px;
     padding: 0 2px;
     min-width: 10px;

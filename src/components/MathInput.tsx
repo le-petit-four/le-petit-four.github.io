@@ -45,7 +45,7 @@ function injectShadowBoundsStyles(mf: MathfieldElement) {
         display: inline-block !important;
         min-width: 10px !important;
         min-height: 14px !important;
-        border: 1px dashed rgba(167, 139, 250, 0.7) !important;
+        border: 1px dashed color-mix(in srgb, var(--color-primary) 70%, transparent) !important;
         border-radius: 2px !important;
         vertical-align: middle !important;
         box-sizing: border-box !important;

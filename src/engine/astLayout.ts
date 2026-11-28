@@ -1,9 +1,9 @@
 import { hierarchy, tree as d3Tree } from 'd3-hierarchy';
-import type { ManifoldNode } from './ast';
+import type { ExprNode } from './ast';
 
 export interface LayoutNode {
   path: string;
-  node: ManifoldNode;
+  node: ExprNode;
   x: number; // center X relative to tree bounds
   y: number; // top Y relative to tree bounds
   width: number;
@@ -29,7 +29,7 @@ export interface SpringOffset {
 
 export interface HierarchyItem {
   path: string;
-  node: ManifoldNode;
+  node: ExprNode;
   children?: HierarchyItem[];
 }
 
@@ -39,7 +39,7 @@ export const NODE_HEIGHT = 36;
 /**
  * Extract raw child nodes for an AST node, including Matrix/Vector elements
  */
-export function getRawChildren(node: ManifoldNode): ManifoldNode[] | null {
+export function getRawChildren(node: ExprNode): ExprNode[] | null {
   switch (node.type) {
     case 'Operator':
       return node.args;
@@ -59,7 +59,7 @@ export function getRawChildren(node: ManifoldNode): ManifoldNode[] | null {
 /**
  * Estimate node pill width based on type and content length
  */
-export function estimateNodeWidth(node: ManifoldNode): number {
+export function estimateNodeWidth(node: ExprNode): number {
   const rawChildren = getRawChildren(node);
   const extraPadding = rawChildren && rawChildren.length > 0 ? 28 : 0;
 
@@ -95,7 +95,7 @@ export function estimateNodeWidth(node: ManifoldNode): number {
 }
 
 export function buildHierarchyItem(
-  node: ManifoldNode,
+  node: ExprNode,
   path: string = '0',
   collapsedPaths: Set<string> = new Set()
 ): HierarchyItem {
@@ -118,7 +118,7 @@ export function buildHierarchyItem(
  * Uses d3.hierarchy and d3.tree (Reingold-Tilford algorithm) with dynamic pill-width separation.
  */
 export function buildLayout(
-  node: ManifoldNode,
+  node: ExprNode,
   path: string = '0',
   collapsedPaths: Set<string> = new Set()
 ): LayoutNode {

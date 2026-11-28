@@ -1,12 +1,12 @@
-# Manifold System Architecture
+# Croissant System Architecture
 
-This document provides a high-level architectural overview of **Manifold**, an interactive mathematical scratchpad and grapher embedded within [Peter Hunt's personal website](../README.md).
+This document provides a high-level architectural overview of **Croissant**, an interactive mathematical scratchpad and grapher embedded within [Peter Hunt's personal website](../README.md).
 
 ---
 
 ## 1. High-Level System Overview
 
-Manifold is designed as a modular, responsive Single-Page Application (SPA). It bridges interactive LaTeX mathematical input with real-time symbolic evaluation and WebGL/Canvas rendering.
+Croissant is designed as a modular, responsive Single-Page Application (SPA). It bridges interactive LaTeX mathematical input with real-time symbolic evaluation and WebGL/Canvas rendering.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -25,7 +25,7 @@ Manifold is designed as a modular, responsive Single-Page Application (SPA). It 
 │   LaTeX ──► Cortex ComputeEngine ──► MathJSON ──► mathJSONToMathJS          │
 │                                                          │                  │
 │                                                          ▼                  │
-│                           mathjs string ──► mathjs AST ──► ManifoldNode     │
+│                           mathjs string ──► mathjs AST ──► ExprNode     │
 └──────────────────────────────┬──────────────────────────────────────────────┘
                                │
                                ▼
@@ -59,8 +59,8 @@ Manifold is designed as a modular, responsive Single-Page Application (SPA). It 
 
 The UI is structured around React 19 functional components utilizing strict TypeScript types:
 
-1. **`App.tsx`**: Top-level router entry point using `HashRouter` for GitHub Pages compatibility. `/` renders `pages/Landing.tsx`; `/manifold` lazy-loads `pages/ManifoldApp.tsx` so the landing page stays small.
-2. **`ManifoldApp.tsx`**: Primary container for the Manifold scratchpad layout. It holds:
+1. **`App.tsx`**: Top-level router entry point using `BrowserRouter`; GitHub Pages serves a copy of `index.html` for each route (see [react-vite.md](./react-vite.md)). `/` renders `pages/Landing.tsx`; `/croissant` lazy-loads `pages/CroissantApp.tsx` so the landing page stays small.
+2. **`CroissantApp.tsx`**: Primary container for the Croissant scratchpad layout. It holds:
    - The cell list (`CellItem = MathCellItem | TextCellItem | PlainCellItem`) from `useExpressions.ts`.
    - Visual settings from `useVisualSettings.ts` (persisted to `localStorage`, as is the sidebar width).
    - UI state: the AST Explorer toggle and layout (`showInspector`, `astLayoutMode`), the Algebra CAS sandbox view (`mainView`, rendering `AlgebraSandbox.tsx`), the settings drawer and per-cell render errors.
@@ -71,7 +71,7 @@ The UI is structured around React 19 functional components utilizing strict Type
    - **`PlainCellInput.tsx`**: Lightweight unformatted text cell for quick descriptions, scratch notes, and logs.
 4. **`NewCellPopover.tsx`**: Top toolbar creation menu supporting explicit cell instantiation (`Math`, `Markdown`, `Plain Text`) and mathematical template cards.
 5. **`WebGLGraphCanvas.tsx`**: Interactive graph component. Builds the scene with `buildGraphScene`, owns the WebGL context and shader program, uploads uniforms, draws the Canvas 2D overlay, and handles pointer drag, wheel and trackpad-pinch gestures.
-6. **`ASTExplorerPanel.tsx`** / **`VisualAST.tsx`**: The AST Explorer, a structural inspector for `ManifoldNode` expressions (tree layout in `src/engine/astLayout.ts`), shown full screen or split with the graph.
+6. **`ASTExplorerPanel.tsx`** / **`VisualAST.tsx`**: The AST Explorer, a structural inspector for `ExprNode` expressions (tree layout in `src/engine/astLayout.ts`), shown full screen or split with the graph.
 
 ---
 
@@ -80,7 +80,7 @@ The UI is structured around React 19 functional components utilizing strict Type
 Each math cell is parsed and classified on its own. There is **no variable scope across rows**: typing $r = 5$ in one cell does not define $r$ for another, and a cell that uses an unknown symbol is simply not drawn (an implicit equation that reaches the GLSL compiler reports "Unrecognized symbol" on its row). Cross-row variable scope is planned work; see [roadmap.md](./roadmap.md).
 
 ### Pipeline (`src/engine/evaluator.ts`, `src/engine/algebra/`)
-1. **Parsing**: `parseExpression` converts LaTeX to MathJSON with the shared Cortex engine (`src/engine/computeEngine.ts`), then to a mathjs string (`mathJSONToMathJS` in `src/engine/mathjson.ts`), a mathjs AST, and finally a `ManifoldNode` (`convertMathJsToManifold`). Integrals, sums, products, limits, derivatives, determinants, 3D vectors and matrices larger than 2x2 are marked `displayOnly`: shown, not evaluated.
+1. **Parsing**: `parseExpression` converts LaTeX to MathJSON with the shared Cortex engine (`src/engine/computeEngine.ts`), then to a mathjs string (`mathJSONToMathJS` in `src/engine/mathjson.ts`), a mathjs AST, and finally a `ExprNode` (`convertMathJsToExpr`). Integrals, sums, products, limits, derivatives, determinants, 3D vectors and matrices larger than 2x2 are marked `displayOnly`: shown, not evaluated.
 2. **Classification**: `transformEquation` (`src/engine/algebra/simplifier.ts`) picks the plot type. `y = f(x)` is `explicit-y`, `x = g(y)` is `explicit-x`, any other equation is `implicit` with residual $F = \text{left} - \text{right}$, and a plain expression is plotted as `explicit-y`. Domain constraints (e.g. $x \neq -1$ for a denominator $x + 1$, or a positive logarithm argument) come from `extractDomainConstraints` in `algebra/domain.ts`. Strictly positive factors (such as $e^x$) are cancelled from implicit residuals only.
 3. **Vectors & matrices**: `parseExpression` test-evaluates the expression to detect 2D vectors (and whether they are constant) and 2x2 matrices.
 4. **State**: `useExpressions.ts` stores the parse result on each math cell.
@@ -134,7 +134,7 @@ This guarantees that the point under the cursor remains stationary on screen dur
 ## 6. Related Documentation
 
 - **[engine.md](./engine.md)**: Deep dive into GLSL compilation of implicit curves, vector fields, adaptive subdivision, and asymptote handling.
-- **[parser.md](./parser.md)**: Parsing pipeline from LaTeX to MathJSON, mathjs, `ManifoldNode` and GLSL.
+- **[parser.md](./parser.md)**: Parsing pipeline from LaTeX to MathJSON, mathjs, `ExprNode` and GLSL.
 - **[mathlive-latex.md](./mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS styling, and backspace event handling.
 - **[react-vite.md](./react-vite.md)**: Web application tech stack, Vite build architecture, Tailwind CSS v4, and GitHub Pages deployment.
 - **[infrastructure-and-tools.md](./infrastructure-and-tools.md)**: Oxlint, Vitest test suite, and CI/CD pipelines.

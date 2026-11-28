@@ -14,9 +14,9 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        // Split the Manifold route's heavy math libraries into their own
+        // Split the Croissant route's heavy math libraries into their own
         // vendor chunks. They are only reachable from the lazy-loaded
-        // ManifoldApp chunk, so the landing page never loads them.
+        // CroissantApp chunk, so the landing page never loads them.
         // `codeSplitting.groups` is Rolldown's replacement for the
         // deprecated `manualChunks` / `advancedChunks` options.
         codeSplitting: {

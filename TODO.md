@@ -8,6 +8,27 @@ Add an item as a checkbox with enough detail for someone else (or an agent) to
 pick it up: what is wrong, where, and how to see it. Tick it off or delete it
 when it is done.
 
+## Next commit (rebrand, steps 2 and 3 of docs/brand.md)
+
+- [ ] **New Croissant pages start empty.** `useExpressions` in
+  `src/hooks/useExpressions.ts` still seeds `y = sin(x)`, `y = x^2/10` and a
+  hidden vector field. Start with one empty math cell instead, and show a
+  quiet "Start from a sample" link while the page is empty.
+- [ ] **Whole-page samples menu.** A sample is a ready-made list of cells that
+  replaces the page (unlike templates in `NewCellPopover.tsx`, which add one
+  cell). First samples: the folium of Descartes (`x^3 + y^3 = 3xy`, its
+  asymptote `x + y = -1`, and a short text note), a vector field (the cells
+  seeded today), and a matrix-transformed grid. Saving and multiple graphs
+  stay in docs/roadmap.md for later.
+- [ ] **Split the code by app.** Move to `src/site/` (landing page, shared
+  layout), `src/apps/croissant/` (engine, components, hooks, `CroissantApp`)
+  and `src/shared/` (logos, theme helpers). Update import paths, tests,
+  `vite.config.ts` chunk rules and the file paths in AGENTS.md and `docs/`.
+- [ ] **If the site moves to a new GitHub account**, the Pages URL becomes
+  `<account>.github.io` and the repository must be renamed to match. Update
+  the URLs in README.md, `docs/react-vite.md` and `index.html`. The old
+  `peter-hunt.github.io` address does not redirect.
+
 ## Bugs
 
 - [ ] **`x!=y` without a space parses as "not equal".** Cortex reads `x!=y` as

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { compileToGLSL, generateFragmentShader } from '../../src/engine/glsl-compiler';
-import type { ManifoldNode } from '../../src/engine/ast';
+import type { ExprNode } from '../../src/engine/ast';
 
-const x: ManifoldNode = { type: 'Symbol', name: 'x' };
-const c = (value: number): ManifoldNode => ({ type: 'Constant', value });
-const pow = (exp: ManifoldNode): ManifoldNode => ({ type: 'Operator', operator: '^', args: [x, exp] });
-const div = (a: number, b: number): ManifoldNode => ({ type: 'Operator', operator: '/', args: [c(a), c(b)] });
+const x: ExprNode = { type: 'Symbol', name: 'x' };
+const c = (value: number): ExprNode => ({ type: 'Constant', value });
+const pow = (exp: ExprNode): ExprNode => ({ type: 'Operator', operator: '^', args: [x, exp] });
+const div = (a: number, b: number): ExprNode => ({ type: 'Operator', operator: '/', args: [c(a), c(b)] });
 
 describe('B4: powers of negative bases in GLSL', () => {
   it('uses abs() only for even exponents', () => {

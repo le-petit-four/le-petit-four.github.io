@@ -1,6 +1,6 @@
 # MathLive & LaTeX Integration Architecture
 
-This document explains the technical design choices behind using [MathLive](../src/components/MathInput.tsx) for interactive mathematical input, as well as the custom Web Component shadow DOM styling and keyboard event interception logic built into Manifold.
+This document explains the technical design choices behind using [MathLive](../src/components/MathInput.tsx) for interactive mathematical input, as well as the custom Web Component shadow DOM styling and keyboard event interception logic built into Croissant.
 
 ---
 
@@ -14,7 +14,7 @@ Building an interactive mathematical scratchpad requires a field where users can
 | **KaTeX / MathJax** | Excellent static math rendering | Read-only rendering engines; no native editing cursor |
 | **MathLive** | Native Web Component (`<math-field>`), WYSIWYG interactive cursor, virtual keyboard support, outputs clean LaTeX | Complex Shadow DOM internals, requires special event handling |
 
-Manifold adopts **MathLive** because it provides a true WYSIWYG editing experience while outputting standard LaTeX for symbolic compute engines.
+Croissant adopts **MathLive** because it provides a true WYSIWYG editing experience while outputting standard LaTeX for symbolic compute engines.
 
 ---
 
@@ -99,7 +99,7 @@ function injectShadowBoundsStyles(mf: MathfieldElement) {
 }
 ```
 
-This guarantees that empty bounds display dashed violet placeholder boxes, ensuring visible affordance for user cursor placement.
+This guarantees that empty bounds display dashed placeholder boxes in the theme's primary colour, ensuring visible affordance for user cursor placement.
 
 ---
 
@@ -122,7 +122,7 @@ function normalizeLatexPlaceholders(latex: string): string {
 
 A major usability flaw in default MathLive editing is that pressing `Backspace` inside an empty limit of an integral (e.g., $\int_{\square}^{\square}$) can get stuck or accidentally delete the entire integral block.
 
-Manifold intercepts the `keydown` event to handle empty bound backspace navigation gracefully:
+Croissant intercepts the `keydown` event to handle empty bound backspace navigation gracefully:
 
 ```
 User focused inside empty limit: \int^{\placeholder{}}_{\placeholder{}}
@@ -170,7 +170,7 @@ This keeps all brackets 100% visible and consistent in solid text color without 
 
 ## 7. LaTeX Autocomplete, Cortex-JS Validation & Live Math Preview (`TextCellInput.tsx`)
 
-In addition to WYSIWYG MathLive fields (`MathInput.tsx`), Manifold supports rich Markdown cells (`TextCellInput.tsx`) featuring inline `$math$` and block `$$math$$` formulas.
+In addition to WYSIWYG MathLive fields (`MathInput.tsx`), Croissant supports rich Markdown cells (`TextCellInput.tsx`) featuring inline `$math$` and block `$$math$$` formulas.
 
 ### Key Capabilities:
 1. **Interactive LaTeX Command Autocomplete**:

@@ -55,7 +55,7 @@ describe('applyEmptyCellBackspace / clearCellFocusRequest', () => {
   });
 });
 
-// --- Rendered sidebar: useExpressions + ExpressionRow, wired as in ManifoldApp.
+// --- Rendered sidebar: useExpressions + ExpressionRow, wired as in CroissantApp.
 
 const plain = (id: string, content: string): PlainCellItem => ({ id, type: 'plain', content, visible: true });
 const text = (id: string, content: string, mode: 'raw' | 'preview' = 'raw'): TextCellItem =>

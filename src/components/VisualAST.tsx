@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { RotateCcw, GripVertical } from 'lucide-react';
-import type { ManifoldNode } from '../engine/ast';
+import type { ExprNode } from '../engine/ast';
 import NodePill from './ast/NodePill';
 import {
   buildLayout,
@@ -20,7 +20,7 @@ import {
 } from '../engine/astLayout';
 
 interface VisualASTProps {
-  node: ManifoldNode;
+  node: ExprNode;
   exprIndex?: number;
   exprColor?: string;
   mathjsString?: string;
@@ -590,7 +590,7 @@ export default function VisualAST({
               <GripVertical size={12} className="text-text-secondary/60 shrink-0" />
               <span
                 className="w-2 h-2 rounded-full shrink-0 shadow-sm"
-                style={{ backgroundColor: exprColor || '#a78bfa' }}
+                style={{ backgroundColor: exprColor || 'var(--color-lavande)' }}
               />
               <span className="bg-primary/15 text-primary text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider whitespace-nowrap shrink-0">
                 Expr {exprIndex}
@@ -643,7 +643,7 @@ export default function VisualAST({
                   else pathRefs.current.delete(link.id);
                 }}
                 fill="none"
-                stroke="rgba(167, 139, 250, 0.65)"
+                stroke="var(--color-primary)" strokeOpacity={0.65}
                 strokeWidth="2"
                 strokeLinecap="round"
               />

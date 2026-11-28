@@ -1,17 +1,17 @@
-# Peter Hunt's Personal Website & Manifold Math Scratchpad
+# Peter Hunt's Personal Website & Croissant Math Scratchpad
 
 Welcome to the source repository for my personal website and mathematical scratchpad, hosted on GitHub Pages at [peter-hunt.github.io](https://peter-hunt.github.io).
 
-This repository is a Single-Page Application (SPA) built with React 19, TypeScript, and Vite. It serves as my personal portfolio and home to **Manifold**, an interactive mathematical scratchpad and grapher.
+This repository is a Single-Page Application (SPA) built with React 19, TypeScript, and Vite. It serves as my personal portfolio and home to **Croissant**, an interactive mathematical scratchpad and grapher.
 
 ---
 
 ## 🚀 Features
 
 - **Modern & Responsive Design**: Built with Tailwind CSS v4 featuring a dark-mode glassmorphic aesthetic, dynamic gradients, and fluid UI components.
-- **Manifold Math Scratchpad**:
+- **Croissant Math Scratchpad**:
   - **Interactive WYSIWYG LaTeX Input**: Powered by [MathLive](https://cortexjs.io/mathlive/) with custom Web Component shadow DOM styling and caret backspace deletion event handling.
-  - **Symbolic Parsing & AST Transformation**: Multi-stage parsing pipeline using `@cortex-js/compute-engine` and `mathjs` to process MathJSON into internal `ManifoldNode` ASTs.
+  - **Symbolic Parsing & AST Transformation**: Multi-stage parsing pipeline using `@cortex-js/compute-engine` and `mathjs` to process MathJSON into internal `ExprNode` ASTs.
   - **Dual-Rendering Engine**:
     - **WebGL-First (GPU)**: Transpiles math ASTs directly into GLSL fragment shaders for smooth, 60 FPS panning and zooming without CPU re-evaluation.
     - **Canvas 2D Overlay (CPU)**: Draws explicit functions with Adaptive Recursive Subdivision, plus vector fields and matrix grids. Implicit equations are drawn by the WebGL shader only.
@@ -37,7 +37,7 @@ This repository is a Single-Page Application (SPA) built with React 19, TypeScri
 - **Core**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
 - **Build Infrastructure**: [Vite 8](https://vitejs.dev/) for fast HMR and Rolldown production builds.
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) + [Lucide React Icons](https://lucide.dev/)
-- **Routing**: [React Router](https://reactrouter.com/) using `HashRouter` for GitHub Pages static SPA hosting compatibility.
+- **Routing**: [React Router](https://reactrouter.com/) using `BrowserRouter`, with a copy of `index.html` per route for GitHub Pages.
 - **Math & Parsing**: `mathlive`, `@cortex-js/compute-engine`, `mathjs`
 - **Drag & Drop**: `@dnd-kit/core`, `@dnd-kit/sortable`
 - **Code Quality**: [Oxlint](https://oxc.rs/) (Rust-powered linter) + [Vitest](https://vitest.dev/) (Vite-native unit testing runner)
@@ -48,12 +48,12 @@ This repository is a Single-Page Application (SPA) built with React 19, TypeScri
 
 Detailed technical architecture and design documents are available in the `docs/` folder:
 
-- **[architecture.md](./docs/architecture.md)**: High-level overview of Manifold system design, React state flow, per-cell parsing and classification, and dual-rendering orchestration.
+- **[architecture.md](./docs/architecture.md)**: High-level overview of Croissant system design, React state flow, per-cell parsing and classification, and dual-rendering orchestration.
 - **[engine.md](./docs/engine.md)**: In-depth engine mechanics including WebGL GLSL shader compilation of implicit curves, adaptive subdivision, vector fields, matrix grid transforms, and asymptote handling heuristics.
 - **[linear-algebra-and-vector-fields.md](./docs/linear-algebra-and-vector-fields.md)**: Dedicated technical guide covering constant vectors, singular origin rendering, 2x2 matrix grid transformations, 100% linear average-anchored vector scaling, and per-cell vector controls.
-- **[parser.md](./docs/parser.md)**: Math parsing pipeline from raw LaTeX $\rightarrow$ CortexJS MathJSON $\rightarrow$ mathjs AST $\rightarrow$ `ManifoldNode` $\rightarrow$ GLSL float strings, including custom logarithm and error handling.
+- **[parser.md](./docs/parser.md)**: Math parsing pipeline from raw LaTeX $\rightarrow$ CortexJS MathJSON $\rightarrow$ mathjs AST $\rightarrow$ `ExprNode` $\rightarrow$ GLSL float strings, including custom logarithm and error handling.
 - **[mathlive-latex.md](./docs/mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS injection (`injectShadowBoundsStyles`), placeholder normalization, and caret backspace deletion event handling.
-- **[react-vite.md](./docs/react-vite.md)**: Web application tech stack, Vite ESM build architecture, Tailwind CSS v4, and `HashRouter` single-page application routing.
+- **[react-vite.md](./docs/react-vite.md)**: Web application tech stack, Vite ESM build architecture, Tailwind CSS v4, and single-page application routing on GitHub Pages.
 - **[infrastructure-and-tools.md](./docs/infrastructure-and-tools.md)**: Developer infrastructure, Oxlint linting, Vitest test suite, and GitHub Actions CI/CD pipeline.
 
 For contributors and AI coding sessions: **[AGENTS.md](./AGENTS.md)** is a short, current map of the codebase and its conventions, and **[TODO.md](./TODO.md)** lists known bugs and maintenance items.

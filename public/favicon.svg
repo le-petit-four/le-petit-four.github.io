@@ -1,73 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <!-- Background Glow -->
-    <radialGradient id="m-bg-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.3"/>
-      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
-    </radialGradient>
-    <!-- Purple Gradient (Left Wing) -->
-    <linearGradient id="m-purple" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#D8B4FE"/>
-      <stop offset="50%" stop-color="#8B5CF6"/>
-      <stop offset="100%" stop-color="#6366F1"/>
-    </linearGradient>
-
-    <!-- Cyan Gradient (Right Wing) -->
-    <linearGradient id="m-cyan" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#06B6D4"/>
-      <stop offset="50%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#38BDF8"/>
-    </linearGradient>
-
-    <!-- Surface Facet Fills -->
-    <linearGradient id="m-facet-left" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.2"/>
-      <stop offset="100%" stop-color="#6366F1" stop-opacity="0.05"/>
-    </linearGradient>
-
-    <linearGradient id="m-facet-right" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.2"/>
-      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.05"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Soft Background Ambient Glow -->
-  <circle cx="256" cy="256" r="240" fill="url(#m-bg-glow)"/>
-
-  <!-- Manifold Geometric 3D Mesh M -->
-  <g stroke-linecap="round" stroke-linejoin="round">
-    <!-- Left Isometric Pillar Facet -->
-    <polygon points="96,120 176,80 176,416 96,376" fill="url(#m-facet-left)" stroke="url(#m-purple)" stroke-width="16"/>
-
-    <!-- Right Isometric Pillar Facet -->
-    <polygon points="416,120 336,80 336,416 416,376" fill="url(#m-facet-right)" stroke="url(#m-cyan)" stroke-width="16"/>
-
-    <!-- Central V-Dip Mesh Surface -->
-    <polygon points="176,80 256,260 336,80 256,360" fill="url(#m-facet-left)" stroke="url(#m-purple)" stroke-width="14" stroke-opacity="0.9"/>
-
-    <!-- Isometric Coordinate Grid Lines across Left Wing -->
-    <line x1="96" y1="184" x2="176" y2="144" stroke="url(#m-purple)" stroke-width="6" stroke-opacity="0.65"/>
-    <line x1="96" y1="248" x2="176" y2="208" stroke="url(#m-purple)" stroke-width="6" stroke-opacity="0.65"/>
-    <line x1="96" y1="312" x2="176" y2="272" stroke="url(#m-purple)" stroke-width="6" stroke-opacity="0.65"/>
-
-    <!-- Isometric Coordinate Grid Lines across Right Wing -->
-    <line x1="416" y1="184" x2="336" y2="144" stroke="url(#m-cyan)" stroke-width="6" stroke-opacity="0.65"/>
-    <line x1="416" y1="248" x2="336" y2="208" stroke="url(#m-cyan)" stroke-width="6" stroke-opacity="0.65"/>
-    <line x1="416" y1="312" x2="336" y2="272" stroke="url(#m-cyan)" stroke-width="6" stroke-opacity="0.65"/>
-
-    <!-- Parametric Manifold Contour Curves (Saddle / Mesh surface topology) -->
-    <path d="M 176 160 Q 256 300 336 160" stroke="#38BDF8" stroke-width="8" fill="none" stroke-opacity="0.9"/>
-    <path d="M 176 240 Q 256 370 336 240" stroke="#8B5CF6" stroke-width="8" fill="none" stroke-opacity="0.9"/>
-    <path d="M 176 320 Q 256 426 336 320" stroke="#C084FC" stroke-width="8" fill="none" stroke-opacity="0.8"/>
-
-    <!-- Glowing Coordinate Vertex Nodes -->
-    <circle cx="96" cy="120" r="10" fill="#F3E8FF"/>
-    <circle cx="176" cy="80" r="11" fill="#D8B4FE"/>
-    <circle cx="256" cy="260" r="13" fill="#38BDF8"/>
-    <circle cx="336" cy="80" r="11" fill="#A5F3FC"/>
-    <circle cx="416" cy="120" r="10" fill="#CFFAFE"/>
-    <circle cx="256" cy="360" r="11" fill="#8B5CF6"/>
-    <circle cx="96" cy="376" r="10" fill="#8B5CF6"/>
-    <circle cx="416" cy="376" r="10" fill="#06B6D4"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Petit Four: four iced squares, the last with a piped dot. See docs/brand.md. -->
+  <rect x="6" y="6" width="42" height="42" rx="9" fill="#f4b6c2"/>
+  <rect x="52" y="6" width="42" height="42" rx="9" fill="#cfe3b0"/>
+  <rect x="6" y="52" width="42" height="42" rx="9" fill="#d7ccf0"/>
+  <rect x="52" y="52" width="42" height="42" rx="9" fill="#d6336c"/>
+  <circle cx="73" cy="73" r="6" fill="#fbf5ea"/>
 </svg>

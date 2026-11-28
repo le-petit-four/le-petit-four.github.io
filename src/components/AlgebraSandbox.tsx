@@ -24,7 +24,7 @@ export default function AlgebraSandbox() {
       {/* Header */}
       <div className="flex flex-col gap-2 border-b border-border/60 pb-4">
         <div className="flex items-center gap-3">
-          <div className="px-2.5 py-1 rounded-md bg-purple-500/20 text-purple-400 font-mono text-xs font-semibold uppercase tracking-wider">
+          <div className="px-2.5 py-1 rounded-md bg-primary/20 text-primary font-mono text-xs font-semibold uppercase tracking-wider">
             CAS & Algebra Sandbox
           </div>
           <h1 className="text-2xl font-bold">Algebraic Simplification & Domain Pipeline</h1>
@@ -54,7 +54,7 @@ export default function AlgebraSandbox() {
                 setLatex(preset.latex);
                 setMathJSON(null);
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-hover hover:bg-purple-500/20 hover:text-purple-300 border border-border/60 transition-all cursor-pointer"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-hover hover:bg-primary/20 hover:text-primary border border-border/60 transition-all cursor-pointer"
               title={`Load preset: ${preset.label}`}
               aria-label={`Load preset ${preset.label}`}
             >
@@ -81,10 +81,10 @@ export default function AlgebraSandbox() {
               <div className="flex items-center gap-2">
                 <span className={`px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-wider ${
                   algebraRes.pipelineStage === 'explicit-fast-path'
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                    ? 'bg-accent/20 text-accent border border-accent/40'
                     : algebraRes.pipelineStage === 'layer-1-cas-simplified'
-                    ? 'bg-purple-500/20 text-purple-400 border border-purple-500/40'
-                    : 'bg-blue-500/20 text-blue-400 border border-blue-500/40'
+                    ? 'bg-primary/20 text-primary border border-primary/40'
+                    : 'bg-myrtille/20 text-myrtille border border-myrtille/40'
                 }`}>
                   {algebraRes.pipelineStage}
                 </span>
@@ -98,17 +98,17 @@ export default function AlgebraSandbox() {
               
               <div className="flex flex-col gap-1 bg-surface-hover p-2.5 rounded-lg border border-border/40">
                 <span className="text-xs text-text-secondary">MathJS Canonical Form:</span>
-                <span className="text-blue-300 font-semibold">{algebraRes.canonicalMathJS}</span>
+                <span className="text-myrtille font-semibold">{algebraRes.canonicalMathJS}</span>
               </div>
 
               <div className="flex flex-col gap-1 bg-surface-hover p-2.5 rounded-lg border border-border/40">
                 <span className="text-xs text-text-secondary">Layer 1 Simplified Form:</span>
-                <span className="text-emerald-300 font-semibold">{algebraRes.simplifiedMathJS}</span>
+                <span className="text-accent font-semibold">{algebraRes.simplifiedMathJS}</span>
               </div>
 
               <div className="flex flex-col gap-1 bg-surface-hover p-2.5 rounded-lg border border-border/40">
                 <span className="text-xs text-text-secondary">Evaluator Output String:</span>
-                <span className="text-purple-300 font-semibold">{algebraRes.evalString}</span>
+                <span className="text-primary font-semibold">{algebraRes.evalString}</span>
               </div>
             </div>
 
@@ -118,12 +118,12 @@ export default function AlgebraSandbox() {
               
               {algebraRes.factorAnalysis.canceledFactors.length > 0 ? (
                 <div className="flex flex-col gap-2">
-                  <div className="text-xs text-emerald-400 font-medium flex items-center gap-1.5">
+                  <div className="text-xs text-accent font-medium flex items-center gap-1.5">
                     <span>✓</span> Canceled Strictly Positive Factor(s):
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {algebraRes.factorAnalysis.canceledFactors.map((factor, i) => (
-                      <span key={i} className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-bold">
+                      <span key={i} className="px-2.5 py-1 rounded bg-accent/10 border border-accent/30 text-accent font-mono text-xs font-bold">
                         {factor}
                       </span>
                     ))}

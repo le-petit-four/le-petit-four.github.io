@@ -298,26 +298,29 @@ export default function WebGLGraphCanvas({
     const gridStep = baseGridStep * densityMult;
 
     // Determine color theme RGB values for WebGL Shader
-    const theme = settings?.theme ?? 'dark';
+    // Values match the theme tokens in src/index.css (docs/brand.md).
+    const theme = settings?.theme ?? 'light';
     const highContrast = settings?.highContrast ?? false;
 
-    let bgRGB: [number, number, number] = [0.06, 0.07, 0.08];
-    let gridRGB: [number, number, number] = [0.30, 0.34, 0.42];
-    let axisRGB: [number, number, number] = [0.6, 0.65, 0.75];
+    // Shop window: vanilla paper, warm grid, chocolate axes.
+    let bgRGB: [number, number, number] = [0.984, 0.961, 0.918];
+    let gridRGB: [number, number, number] = [0.85, 0.78, 0.68];
+    let axisRGB: [number, number, number] = [0.36, 0.27, 0.21];
 
-    if (theme === 'light') {
-      bgRGB = [0.97, 0.98, 0.99];
-      gridRGB = [0.70, 0.75, 0.82];
-      axisRGB = [0.2, 0.25, 0.3];
+    if (theme === 'dark') {
+      // Night bakery: chocolate background, cream axes.
+      bgRGB = [0.118, 0.09, 0.078];
+      gridRGB = [0.32, 0.26, 0.22];
+      axisRGB = [0.71, 0.62, 0.53];
     } else if (theme === 'oled') {
       bgRGB = [0.0, 0.0, 0.0];
-      gridRGB = [0.26, 0.28, 0.34];
-      axisRGB = [0.7, 0.7, 0.75];
+      gridRGB = [0.26, 0.21, 0.18];
+      axisRGB = [0.75, 0.68, 0.6];
     }
 
     if (highContrast) {
-      gridRGB = theme === 'light' ? [0.5, 0.55, 0.6] : [0.50, 0.55, 0.65];
-      axisRGB = theme === 'light' ? [0.0, 0.0, 0.0] : [1.0, 1.0, 1.0];
+      gridRGB = theme === 'light' ? [0.62, 0.52, 0.42] : [0.55, 0.47, 0.4];
+      axisRGB = theme === 'light' ? [0.12, 0.08, 0.05] : [1.0, 0.96, 0.9];
     }
 
     const gridOpacity = (settings?.gridOpacity ?? 0.85) * (highContrast ? 1.2 : 1.0);
@@ -827,8 +830,8 @@ export default function WebGLGraphCanvas({
     const endX = Math.floor(xMax / step) * step;
 
     const isLight = settings?.theme === 'light';
-    const labelColor = isLight ? '#0f172a' : '#f8fafc';
-    const shadowColor = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.9)';
+    const labelColor = isLight ? '#3b2a20' : '#f3e6d3';
+    const shadowColor = isLight ? 'rgba(251,245,234,0.9)' : 'rgba(30,23,20,0.9)';
 
     const formatOptions = {
       enableScientificNotation: settings?.enableScientificNotation ?? true,

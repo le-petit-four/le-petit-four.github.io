@@ -73,7 +73,7 @@ on manual dispatch, the workflow:
 
 1. Installs dependencies with `npm ci` on Node 24 (LTS).
 2. Runs `npm run lint`, `npx tsc -b` and `npm test`. Any failure stops the deploy.
-3. Builds with `npm run build` (typecheck, Vite build, SPA `404.html` fallback).
+3. Builds with `npm run build` (typecheck, Vite build, then `scripts/spa-routes.mjs` copies `index.html` per route and to `404.html`).
 4. Uploads `dist/` and publishes it with `actions/deploy-pages`.
 
 ---
