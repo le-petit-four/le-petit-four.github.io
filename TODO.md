@@ -56,9 +56,17 @@ when it is done.
   equation shows a per-row "Cannot draw on the GPU" error rather than silently
   not plotting; the workflow also deploys on `master` and manual dispatch; and
   the `AlgebraSandbox.tsx` "Algebra CAS" view is not mentioned.
-- [ ] **Vitest and oxlint pick up `.claude/worktrees/`.** When agent worktrees
-  exist, `npm test` runs every copy of the suite. Exclude `.claude/` in the
-  Vitest and oxlint configs and add it to `.gitignore`.
+
+## Known limitations
+
+- **Factorial and gamma lose the curve below about `x = -6`.** `y = x!` draws
+  correctly near the origin, then turns invisible or glitchy further left.
+  Between the poles the true values shrink towards zero (about `1/|x|!`) while
+  the spikes at each negative integer narrow, so the sampled curve falls below
+  what the plotter and float precision can resolve. Desmos shows the same
+  behaviour. Accepted for now; a fix would need pole-aware sampling in
+  `src/engine/plotters.ts` and, for implicit curves, more than float32 in the
+  shader gamma (`GLSL_GAMMA_SOURCE` in `src/engine/glsl-compiler.ts`).
 
 ## Display-only math
 

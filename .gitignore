@@ -25,3 +25,7 @@ dist-ssr
 
 # AI agent working files (task briefs, review notes)
 .agents/
+
+# Claude Code: local settings and agent worktrees (launch.json is tracked)
+.claude/settings.local.json
+.claude/worktrees/
