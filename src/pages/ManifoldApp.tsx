@@ -25,6 +25,8 @@ export default function ManifoldApp() {
     updateTextCell,
     updatePlainCell,
     deleteExpression,
+    deleteEmptyCellAndFocusNeighbour,
+    clearFocusRequest,
     toggleVisibility,
     setColor,
     setVectorRenderMode,
@@ -48,7 +50,8 @@ export default function ManifoldApp() {
   const insertIndex = focusedIndex >= 0 ? focusedIndex : undefined;
 
   // Last-focused cell: decides where toolbar-created cells are inserted. It is
-  // not passed down as a focus prop; focusing is a one-shot `isNew` request.
+  // not passed down as a focus prop; focusing is a one-shot request (`isNew`
+  // for a created cell, `focusRequest` after Backspace deletes an empty cell).
   const handleCellEnter = useCallback((id: string) => {
     addNewExpressionAfterId(id, '', 'math');
   }, [addNewExpressionAfterId]);
@@ -320,6 +323,8 @@ export default function ManifoldApp() {
                   setVectorLengthMode={setVectorLengthMode}
                   setVectorNormalize={setVectorNormalize}
                   onEnter={handleCellEnter}
+                  onBackspaceEmpty={deleteEmptyCellAndFocusNeighbour}
+                  onFocusRequestHandled={clearFocusRequest}
                   onFocusCell={handleFocusCell}
                   onPlay={handlePlay}
                   isAnimating={animatingMatrixId === expr.id}

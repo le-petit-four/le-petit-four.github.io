@@ -6,6 +6,7 @@ import { CSS } from '@dnd-kit/utilities';
 import MathInput from './MathInput';
 import TextCellInput from './TextCellInput';
 import PlainCellInput from './PlainCellInput';
+import type { CellInputHandle } from './cellInputHandle';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { GRAPH_COLORS } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
@@ -28,6 +29,13 @@ interface ExpressionRowProps {
   setVectorNormalize?: (id: string, normalize: boolean) => void;
   /** Called with this cell's id; must be referentially stable for `memo` to work. */
   onEnter: (id: string) => void;
+  /**
+   * Backspace in an empty cell. Returns true if it deleted the cell (the input
+   * then consumes the key). Called with this cell's id; must be stable.
+   */
+  onBackspaceEmpty?: (id: string) => boolean;
+  /** Clears this cell's one-shot `focusRequest` once acted on. Must be stable. */
+  onFocusRequestHandled?: (id: string) => void;
   onFocusCell?: (id: string) => void;
   onPlay?: (id: string) => void;
   isAnimating?: boolean;
@@ -52,6 +60,8 @@ const ExpressionRow = memo(({
   setVectorLengthMode,
   setVectorNormalize,
   onEnter,
+  onBackspaceEmpty,
+  onFocusRequestHandled,
   onFocusCell,
   onPlay,
   isAnimating,
@@ -78,6 +88,10 @@ const ExpressionRow = memo(({
   // component's memo are not invalidated on every parent render.
   const exprId = expr.id;
   const handleEnter = useCallback(() => onEnter(exprId), [onEnter, exprId]);
+  const handleBackspaceEmpty = useCallback(
+    () => onBackspaceEmpty?.(exprId) ?? false,
+    [onBackspaceEmpty, exprId]
+  );
   const handleMathChange = useCallback(
     (latex: string, mathJSON: any) => updateExpression(exprId, latex, mathJSON),
     [updateExpression, exprId]
@@ -144,6 +158,20 @@ const ExpressionRow = memo(({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [showColorPicker, showVectorPopover]);
+
+  // One-shot focus request (Backspace deleted the empty cell next to this
+  // one). Acted on once per request, then cleared in the store, so later
+  // renders never re-focus. If focus has meanwhile moved somewhere other than
+  // this row (the user clicked elsewhere), the request is dropped instead.
+  const inputRef = useRef<CellInputHandle>(null);
+  const focusRequest = expr.focusRequest;
+  useEffect(() => {
+    if (!focusRequest) return;
+    const active = document.activeElement;
+    const focusIsFree = !active || active === document.body || !!rowRef.current?.contains(active);
+    if (focusIsFree) inputRef.current?.focusAt(focusRequest.caret);
+    onFocusRequestHandled?.(exprId);
+  }, [focusRequest, exprId, onFocusRequestHandled]);
 
   // Clean up timer on unmount
   useEffect(() => {
@@ -312,21 +340,27 @@ const ExpressionRow = memo(({
               mode={expr.mode}
               onChange={handleTextChange}
               onEnter={handleEnter}
+              onBackspaceEmpty={handleBackspaceEmpty}
               autoFocus={expr.isNew}
+              ref={inputRef}
             />
           ) : expr.type === 'plain' ? (
             <PlainCellInput
               value={expr.content}
               onChange={handlePlainChange}
               onEnter={handleEnter}
+              onBackspaceEmpty={handleBackspaceEmpty}
               autoFocus={expr.isNew}
+              ref={inputRef}
             />
           ) : (
             <MathInput
               value={expr.latex}
               onChange={handleMathChange}
               onEnter={handleEnter}
+              onBackspaceEmpty={handleBackspaceEmpty}
               autoFocus={expr.isNew}
+              ref={inputRef}
             />
           )}
         </div>

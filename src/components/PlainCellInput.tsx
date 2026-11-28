@@ -1,20 +1,35 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useImperativeHandle, type Ref } from 'react';
+import type { CellInputHandle } from './cellInputHandle';
 
 interface PlainCellInputProps {
   value: string;
   onChange: (value: string) => void;
   onEnter?: () => void;
+  /** Backspace in the empty cell; returns true if the cell was deleted. */
+  onBackspaceEmpty?: () => boolean;
   autoFocus?: boolean;
+  ref?: Ref<CellInputHandle>;
 }
 
 /**
  * Lightweight Plain Text cell for unformatted notes, descriptions, and logs.
  * Bypasses Markdown compilation and MathLive parsing for maximum performance and zero clutter.
  *
- * Enter = create new cell below. Shift+Enter = newline.
+ * Enter = create new cell below. Shift+Enter = newline. Backspace in the
+ * empty cell deletes it.
  */
-export default function PlainCellInput({ value, onChange, onEnter, autoFocus }: PlainCellInputProps) {
+export default function PlainCellInput({ value, onChange, onEnter, onBackspaceEmpty, autoFocus, ref }: PlainCellInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    focusAt(caret) {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      const offset = caret === 'end' ? textarea.value.length : 0;
+      textarea.setSelectionRange(offset, offset);
+    },
+  }), []);
 
   const resizeTextarea = () => {
     requestAnimationFrame(() => {
@@ -39,6 +54,16 @@ export default function PlainCellInput({ value, onChange, onEnter, autoFocus }: 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (onEnter) onEnter();
+      return;
+    }
+    // Backspace in an empty cell deletes it (not on auto-repeat, so holding
+    // Backspace to clear a cell does not go on to delete the cells above).
+    if (
+      e.key === 'Backspace' && !e.repeat && !e.nativeEvent.isComposing &&
+      !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      e.currentTarget.value === '' && onBackspaceEmpty?.()
+    ) {
+      e.preventDefault();
     }
     // Shift+Enter = natural newline (default textarea behavior, no interception)
   };

@@ -1,16 +1,20 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import '../engine/mathliveSetup';
 import type { MathfieldElement } from 'mathlive';
 import { hasUnbalancedLatexBrackets, parseLatexToMathJSON } from '../engine/evaluator';
 import { materializeGhostFences, convertVectorOrMatrixToBmatrix } from '../engine/latexUtils';
 import { createFlushableDebounce } from '../hooks/flushableDebounce';
 import { planBigOperatorBackspace, type AtomFact } from '../engine/bigOperatorBackspace';
+import type { CellInputHandle } from './cellInputHandle';
 
 interface MathInputProps {
   value: string;
   onChange: (latex: string, mathJSON: any) => void;
   onEnter?: () => void;
+  /** Backspace in the empty field; returns true if the cell was deleted. */
+  onBackspaceEmpty?: () => boolean;
   autoFocus?: boolean;
+  ref?: Ref<CellInputHandle>;
 }
 
 /**
@@ -89,18 +93,29 @@ function injectShadowBoundsStyles(mf: MathfieldElement) {
 
 
 
-export default function MathInput({ value, onChange, onEnter, autoFocus }: MathInputProps) {
+export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, autoFocus, ref }: MathInputProps) {
   const mfRef = useRef<MathfieldElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    focusAt(caret) {
+      const mf = mfRef.current;
+      if (!mf) return;
+      mf.focus();
+      mf.position = caret === 'end' ? mf.lastOffset : 0;
+    },
+  }), []);
 
   // Parents pass inline callbacks; keep the latest in refs so the listener
   // effect below never re-runs (re-running it used to cancel a pending
   // debounced edit). autoFocus is honoured once, on mount.
   const onChangeRef = useRef(onChange);
   const onEnterRef = useRef(onEnter);
+  const onBackspaceEmptyRef = useRef(onBackspaceEmpty);
   const autoFocusOnMountRef = useRef(autoFocus);
   useEffect(() => {
     onChangeRef.current = onChange;
     onEnterRef.current = onEnter;
+    onBackspaceEmptyRef.current = onBackspaceEmpty;
   });
 
   // Sync value from props when Mathfield is not focused
@@ -383,6 +398,19 @@ export default function MathInput({ value, onChange, onEnter, autoFocus }: MathI
     const handleBackspaceCapture = (ev: Event) => {
       const e = ev as KeyboardEvent;
       if (e.key !== 'Backspace' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+
+      // Empty field (no placeholders either): delete the cell. Ignored on
+      // auto-repeat so holding Backspace to clear a cell stops at that cell.
+      if (mf.value === '') {
+        if (!e.repeat && onBackspaceEmptyRef.current?.()) {
+          e.preventDefault();
+          e.stopPropagation();
+          // The cell is going away: drop any pending edit rather than let the
+          // unmount flush deliver it for a deleted id.
+          pendingEdit.cancel();
+        }
+        return;
+      }
 
       const { ranges } = mf.selection;
       if (ranges.length !== 1) return;

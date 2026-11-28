@@ -1,4 +1,6 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useImperativeHandle, type Ref } from 'react';
+import type { CellInputHandle } from './cellInputHandle';
+import type { CaretPlacement } from '../hooks/emptyCellBackspace';
 import '../engine/mathliveSetup';
 import { ce } from '../engine/computeEngine';
 import { applyPairKey, applyPairBackspace, type TextEdit } from '../engine/autoPair';
@@ -21,7 +23,10 @@ interface TextCellInputProps {
   onChange: (value: string, mode?: 'raw' | 'preview') => void;
   mode?: 'raw' | 'preview';
   onEnter?: () => void;
+  /** Backspace in the empty editor; returns true if the cell was deleted. */
+  onBackspaceEmpty?: () => boolean;
   autoFocus?: boolean;
+  ref?: Ref<CellInputHandle>;
 }
 
 /**
@@ -349,7 +354,7 @@ function validateMarkdownSyntax(text: string): { status: 'valid' | 'warning'; me
   return { status: 'valid' };
 }
 
-export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, autoFocus }: TextCellInputProps) {
+export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, onBackspaceEmpty, autoFocus, ref }: TextCellInputProps) {
   const [currentMode, setCurrentMode] = useState<'raw' | 'preview'>(mode);
   const [showLivePreview, setShowLivePreview] = useState<boolean>(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -411,23 +416,46 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
   // Focus is a one-shot request: on mount for a newly created cell, or when
   // the user switches from preview back to the editor. It is never a standing
   // prop, so leaving the cell (Done, Escape, clicking elsewhere) is not undone.
-  const focusOnRawRef = useRef<boolean>(!!autoFocus);
+  // null: no pending request; 'mount': autofocus without moving the caret.
+  const focusOnRawRef = useRef<CaretPlacement | 'mount' | null>(autoFocus ? 'mount' : null);
+
+  const focusTextarea = (caret: CaretPlacement | 'mount') => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    if (caret !== 'mount') {
+      const offset = caret === 'end' ? textarea.value.length : 0;
+      textarea.setSelectionRange(offset, offset);
+    }
+  };
 
   useEffect(() => {
     if (currentMode === 'raw' && textareaRef.current) {
-      if (focusOnRawRef.current) {
-        focusOnRawRef.current = false;
-        textareaRef.current.focus();
+      const pending = focusOnRawRef.current;
+      if (pending) {
+        focusOnRawRef.current = null;
+        focusTextarea(pending);
       }
       resizeTextarea();
     }
   }, [currentMode]);
 
-  const enterEditMode = () => {
-    focusOnRawRef.current = true;
+  const enterEditMode = (caret: CaretPlacement | 'mount' = 'mount') => {
+    focusOnRawRef.current = caret;
     setCurrentMode('raw');
     onChange(value, 'raw');
   };
+
+  // A focus request from the row: focus the editor, switching a previewed
+  // note back to raw mode first (the textarea only exists in raw mode).
+  // No dependency list: the handle is rebuilt each render so it always sees
+  // the current mode, value and onChange.
+  useImperativeHandle(ref, () => ({
+    focusAt(caret) {
+      if (currentMode === 'raw') focusTextarea(caret);
+      else enterEditMode(caret);
+    },
+  }));
 
   const leaveEditMode = () => {
     setCurrentMode('preview');
@@ -517,6 +545,17 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
       }
     }
 
+    // Backspace in an empty note deletes the cell (not on auto-repeat, so
+    // holding Backspace to clear a note does not delete the cells above).
+    if (
+      key === 'Backspace' && !e.repeat && !e.nativeEvent.isComposing &&
+      !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      textarea.value === '' && onBackspaceEmpty?.()
+    ) {
+      e.preventDefault();
+      return;
+    }
+
     // Enter (no modifiers or Ctrl/Cmd): create new cell below and move focus
     // Shift+Enter: natural newline (default textarea behavior, no interception)
     if (key === 'Enter' && !e.shiftKey) {
@@ -558,7 +597,7 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
   if (currentMode === 'preview') {
     return (
       <div
-        onDoubleClick={enterEditMode}
+        onDoubleClick={() => enterEditMode()}
         className="w-full min-h-[36px] py-1 px-1.5 cursor-default rounded-lg hover:bg-surface-hover/20 transition-colors"
         title="Double-click to edit"
       >

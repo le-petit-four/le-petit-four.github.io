@@ -1,5 +1,12 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { parseExpression, type ParseResult } from '../engine/evaluator';
+import {
+  applyEmptyCellBackspace,
+  clearCellFocusRequest,
+  planEmptyCellBackspace,
+  withoutCell,
+  type FocusRequest,
+} from './emptyCellBackspace';
 
 export type CellType = 'math' | 'text' | 'plain';
 
@@ -8,6 +15,8 @@ export interface BaseCellItem {
   type: CellType;
   visible: boolean;
   collapsed?: boolean;
+  /** One-shot request for this (already mounted) cell to take focus. */
+  focusRequest?: FocusRequest;
 }
 
 export interface MathCellItem extends BaseCellItem {
@@ -150,7 +159,29 @@ export function useExpressions(initialExpressions?: CellItem[]) {
   }, []);
 
   const deleteExpression = useCallback((id: string) => {
-    setExpressions(prev => prev.filter(e => e.id !== id));
+    setExpressions(prev => withoutCell(prev, id));
+  }, []);
+
+  // Tokens are generated outside state updaters so the updaters stay pure.
+  const focusTokenRef = useRef(0);
+
+  /**
+   * Backspace in an empty cell: deletes it and asks its neighbour to take
+   * focus (see planEmptyCellBackspace). Returns false, and changes nothing,
+   * when there is no neighbour (the only cell) or the id is unknown, so the
+   * caller can leave the key event alone.
+   */
+  const deleteEmptyCellAndFocusNeighbour = useCallback((id: string): boolean => {
+    const plan = planEmptyCellBackspace(expressionsRef.current.map(e => e.id), id);
+    if (!plan) return false;
+    const token = ++focusTokenRef.current;
+    setExpressions(prev => applyEmptyCellBackspace(prev, id, token));
+    return true;
+  }, []);
+
+  /** Clears a cell's focus request once its row has acted on it (or skipped it). */
+  const clearFocusRequest = useCallback((id: string) => {
+    setExpressions(prev => clearCellFocusRequest(prev, id));
   }, []);
 
   const toggleVisibility = useCallback((id: string) => {
@@ -294,6 +325,8 @@ export function useExpressions(initialExpressions?: CellItem[]) {
     updateTextCell,
     updatePlainCell,
     deleteExpression,
+    deleteEmptyCellAndFocusNeighbour,
+    clearFocusRequest,
     toggleVisibility,
     setColor,
     setVectorRenderMode,
