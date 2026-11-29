@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
-import { applyTheme, systemTheme, VISUAL_SETTINGS_STORAGE_KEY } from '../../../shared/theme';
+import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { flushSync } from 'react-dom';
+import { applyTheme, changeThemeSmoothly, systemTheme, VISUAL_SETTINGS_STORAGE_KEY } from '../../../shared/theme';
 import type { Theme } from '../../../shared/theme';
 
 export interface VisualSettings {
@@ -92,16 +93,20 @@ export function useVisualSettings() {
     }
   }, [settings]);
 
-  useEffect(() => {
+  // A layout effect so the theme is applied inside the flushSync below, while
+  // the view transition is waiting for the new page.
+  useLayoutEffect(() => {
     applyTheme(settings.theme, settings.highContrast);
   }, [settings.theme, settings.highContrast]);
 
   const updateSetting = useCallback(<K extends keyof VisualSettings>(key: K, value: VisualSettings[K]) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
+    const commit = () => setSettings((prev) => ({ ...prev, [key]: value }));
+    if (key === 'theme' || key === 'highContrast') changeThemeSmoothly(() => flushSync(commit));
+    else commit();
   }, []);
 
   const resetToDefaults = useCallback(() => {
-    setSettings(DEFAULT_VISUAL_SETTINGS);
+    changeThemeSmoothly(() => flushSync(() => setSettings(DEFAULT_VISUAL_SETTINGS)));
   }, []);
 
   return {

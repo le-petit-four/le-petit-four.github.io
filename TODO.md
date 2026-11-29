@@ -18,59 +18,21 @@ when it is done.
 
 ## Bugs
 
-- [ ] **Dots on implicit curves where F has a repeated factor.** In the
-  "Implicit curves" sample the heart `((x+6)^2+(y+6)^2-9)^3 = 3(x+6)^2(y+6)^3`
-  shows small blobs at `(-9, -6)` and `(-3, -6)`, where the `(y+6)^3` factor
-  makes the gradient of F nearly vanish. The width test in the fragment
-  shader (`src/apps/croissant/engine/glsl-compiler.ts`) divides by that gradient.
-- [ ] **`x!=y` without a space parses as "not equal".** Cortex reads `x!=y` as
-  `["NotEqual","x","y"]`, so the row fails with "Unsupported MathJSON operator:
-  NotEqual". `x! = y` typed through MathLive may hit the same path. Forms such
-  as `y!+x=1` work. Probably needs a pre-pass on the LaTeX in
-  `parseExpression` (`src/apps/croissant/engine/evaluator.ts`).
-- [ ] **Odd roots of negative x disagree between the back ends.** `y = \sqrt[3]{x}`
-  draws nothing for `x < 0`: `src/apps/croissant/engine/mathjson.ts` emits `x ^ (1 / 3)`, which
-  mathjs evaluates to a complex number. The shader treats odd roots as
-  sign-preserving (`src/apps/croissant/engine/glsl-compiler.ts`), so the implicit form does
-  draw. Use `nthRoot` on the mathjs side.
-- [ ] **Operators Cortex emits that have no mapping:** `Binomial` (`\binom`),
-  `Factorial2` (`x!!`), `Sinc`. Each needs both back ends.
-- [ ] **`\operatorname{erf}(x)` and `\operatorname{arccot}(x)` are read as
-  products** (`["Multiply","erf","x"]`), so they error or silently do not plot.
-  The `Arccot` case in `mathjson.ts` is unreachable from typed input.
-- [ ] **Out-of-domain input differs between back ends.** The shader calls
-  built-in `sqrt`/`log` directly (undefined for negative input in GLSL, NaN on
-  most GPUs) while `mpow` and the inverse hyperbolics return the
-  `GLSL_UNDEFINED` sentinel. `mod(x, 0)` is `x` in mathjs and NaN in the shader.
-- [ ] **Implicit curves through gamma show faint streaks along the poles.**
-  Enter `y!+x=1`: thin grey horizontal lines appear at `y = -1, -2, -3, ...`.
-  The pole test in the fragment shader does not fully reject those pixels.
-- [ ] **Keys typed straight after creating a cell are lost.** Click the ghost
-  row and type immediately: the new math field takes focus about 200 ms after
-  the click, and keystrokes before that go nowhere. Not checked whether this
-  predates the sidebar rework. See the one-shot focus request in
-  `src/apps/croissant/components/MathInput.tsx` / `ExpressionRow.tsx`.
+- [ ] **Shift+Right does not mirror Shift+Left.** Shift+Left from just right
+  of a fraction, root, matrix or bounded `\int` now selects the block as one
+  unit (`planShiftLeft` in `src/apps/croissant/engine/bigOperatorBackspace.ts`).
+  Shift+Right from just left of a block still enters it.
 
 ## Croissant editing and layout (reported 2026-11-28)
 
-- [ ] **Shift+Left from the right of a block enters it.** With the caret
-  right of a fraction, root, matrix or bounded `\int`, Shift+Left should
-  select the whole block first, as one unit. Needs a capture-phase handler
-  like the Backspace one in `MathInput.tsx`, built on the atom facts in
-  `src/apps/croissant/engine/bigOperatorBackspace.ts`.
-- [ ] **Backspace deletes a bounded operator in one step.** Make it two-step:
-  the first Backspace selects the whole operator with its bounds (so the user
-  sees what will go), the second deletes it (`bigOperatorBackspace.ts`).
-- [ ] **Theme changes fade out of step.** `body` fades colours over 200 ms,
-  other elements use their own `transition-colors` timings, and the graph
-  canvas switches at once. Wrap the theme change in
-  `document.startViewTransition` (fallback: instant) so the whole page
-  cross-fades together (`useVisualSettings.ts`).
-- [ ] **Fonts.** Inter is named in `--font-sans` but never loaded, so UI text
-  is the system font. Use Fraunces (the "Petit Four" face) for headings, app
-  and panel titles and empty states in Croissant; keep a plain sans for
-  controls and JetBrains Mono / MathLive's fonts for maths and numbers.
-  Decide whether to load Inter or drop it from the stack.
+- [ ] **Backspace leaves an empty exponent box.** Type `x^3`, leave the
+  exponent (caret right of the whole `x^3`) and press Backspace: the `3` goes
+  but an empty `x^{\placeholder{}}` box stays. It should go straight to `x`.
+  Handle it with the other MathLive editing rules: a capture-phase handler in
+  `src/apps/croissant/components/MathInput.tsx`, planned from atom facts as in
+  `src/apps/croissant/engine/bigOperatorBackspace.ts`. Note that
+  `normalizeLatexPlaceholders` in `MathInput.tsx` puts `\placeholder{}` back
+  into any empty `^{}` on input, which may be what keeps the box alive.
 - [ ] **Mobile layout.** `CroissantApp.tsx` has no breakpoints: the resizable
   sidebar and graph sit side by side at any width. Plan: below `md`, stack
   graph over cells (or a Cells/Graph toggle), full-width keyboard, larger
@@ -80,12 +42,6 @@ when it is done.
   lune (`src/shared/logos/CroissantLogo.tsx`). Still to do: draw a few
   alternatives (ridge count and angle, line-art only, filled without
   outline) side by side and pick one.
-
-## UI polish
-
-- [ ] **Narrow sidebar leftovers.** At the 320 px minimum width the header's
-  "Algebra CAS" button wraps to two lines, and long template card titles
-  ("3D Vector" next to its "Display only" badge) wrap in the Templates flyout.
 
 ## Maintenance
 

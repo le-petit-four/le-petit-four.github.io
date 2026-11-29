@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Outfit", system-ui, sans-serif;
+  /* Controls use the system UI face; Fraunces (--font-serif) is for headings. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
@@ -64,7 +65,7 @@
   }
 
   body {
-    @apply bg-background text-text-primary font-sans antialiased m-0 p-0 overflow-hidden h-screen w-screen transition-colors duration-200;
+    @apply bg-background text-text-primary font-sans antialiased m-0 p-0 overflow-hidden h-screen w-screen;
   }
 
   math-field {
@@ -172,5 +173,52 @@
     pointer-events: none !important;
     z-index: 10 !important;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+  }
+}
+
+/* A new cell grows out of the ghost row: it starts dashed and see-through,
+   like the ghost, and fills in to a solid row (ExpressionRow). */
+@keyframes cell-enter {
+  from {
+    opacity: 0.35;
+    transform: scale(0.985);
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--color-text-secondary) 40%, transparent);
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+.cell-enter {
+  animation: cell-enter 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The ghost row drops into its new place below the cell it just made. */
+@keyframes ghost-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.ghost-enter {
+  animation: ghost-enter 200ms cubic-bezier(0.2, 0, 0, 1) 60ms backwards;
+}
+
+/* Theme changes cross-fade the whole page at once (useVisualSettings). While
+   one runs, element transitions are off so nothing fades on its own clock. */
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell-enter,
+  .ghost-enter {
+    animation: none;
   }
 }

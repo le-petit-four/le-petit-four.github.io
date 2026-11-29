@@ -27,7 +27,7 @@ export default function AlgebraSandbox() {
           <div className="px-2.5 py-1 rounded-md bg-primary/20 text-primary font-mono text-xs font-semibold uppercase tracking-wider">
             CAS & Algebra Sandbox
           </div>
-          <h1 className="text-2xl font-bold">Algebraic Simplification & Domain Pipeline</h1>
+          <h1 className="font-serif text-2xl font-semibold">Algebraic Simplification & Domain Pipeline</h1>
         </div>
         <p className="text-sm text-text-secondary">
           Test symbolic pre-processing, domain constraint extraction, positive factor cancellation (\(e^x &gt; 0\)), and 3-layer pipeline classification in real time.

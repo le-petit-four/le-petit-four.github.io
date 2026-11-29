@@ -263,20 +263,23 @@ export default function CroissantApp() {
         />
         {/* Brand Header */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-surface/90">
-          <Link to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
+          <Link to="/" className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity">
             <CroissantLogo
               size={44}
               showText
               textClassName="font-serif text-xl font-semibold tracking-tight text-text-primary"
             />
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] uppercase tracking-widest font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
-              Sandbox
-            </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* The badge makes way for the button in a narrow sidebar. */}
+            {sidebarWidth >= 380 && (
+              <span className="text-[11px] uppercase tracking-widest font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
+                Sandbox
+              </span>
+            )}
             <button
               onClick={() => setMainView(mainView === 'graph' ? 'sandbox' : 'graph')}
-              className={`text-xs font-semibold px-2.5 py-1 rounded-md transition-colors cursor-pointer border ${
+              className={`whitespace-nowrap text-xs font-semibold px-2.5 py-1 rounded-md transition-colors cursor-pointer border ${
                 mainView === 'sandbox'
                   ? 'bg-primary/20 text-primary border-primary/40'
                   : 'bg-surface-hover text-text-secondary hover:text-text-primary border-border/60'
@@ -366,12 +369,14 @@ export default function CroissantApp() {
 
           {/* Desmos-style ghost row: same box as an empty math row (ExpressionRow:
               p-2 + 1px border around a 40px-tall content line, rounded-xl). */}
+          {/* Keyed by the cell count so it fades in again below a new cell. */}
           <button
+            key={`ghost-${expressions.length}`}
             type="button"
             aria-label="Add expression"
             title="Add expression"
             onClick={() => addNewExpression(undefined, '', 'math')}
-            className="group w-full shrink-0 p-2 border border-dashed border-text-secondary/40 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
+            className="ghost-enter group w-full shrink-0 p-2 border border-dashed border-text-secondary/40 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
           >
             <span className="w-full h-10 flex items-center justify-center" aria-hidden="true">
               <Plus size={18} className="transition-transform group-hover:scale-110" />
@@ -425,15 +430,17 @@ export default function CroissantApp() {
                 samplesOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-primary hover:bg-primary/10'
               }`}
               title="Replace the page with a sample graph"
+              aria-label="Samples"
             >
               <BookOpen size={18} />
-              <span>Samples</span>
+              {/* Icon only in a narrow sidebar, so the bar keeps one line. */}
+              {sidebarWidth >= 360 && <span>Samples</span>}
             </button>
           </div>
 
           <button
             onClick={() => setShowInspector(!showInspector)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm cursor-pointer ${
               showInspector
                 ? 'bg-primary/20 text-primary ring-1 ring-primary/50'
                 : 'bg-surface-hover text-text-primary hover:bg-surface-hover/80'

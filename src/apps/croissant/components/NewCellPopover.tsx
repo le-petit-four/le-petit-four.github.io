@@ -36,22 +36,24 @@ function MathTemplateCard({ tpl, onSelect }: { tpl: TemplateOption; onSelect: ()
       className="group flex flex-col items-start gap-1.5 p-2.5 bg-background hover:bg-primary/10 border border-border/80 hover:border-primary/50 rounded-xl transition-all hover:shadow-md cursor-pointer text-left w-full relative overflow-hidden"
     >
       <div className="flex items-center justify-between w-full pointer-events-none">
-        <span className="text-xs font-semibold text-text-primary group-hover:text-primary transition-colors flex items-center gap-1.5">
-          {tpl.type === 'text' && <FileText size={13} className="text-primary" />}
-          {tpl.title}
+        <span className="min-w-0 text-xs font-semibold text-text-primary group-hover:text-primary transition-colors flex items-center gap-1.5">
+          {tpl.type === 'text' && <FileText size={13} className="text-primary shrink-0" />}
+          <span className="truncate" title={tpl.title}>{tpl.title}</span>
         </span>
+        <Plus size={13} className="shrink-0 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
+      </div>
+
+      {/* The "Display only" badge sits on the preview, not beside the title,
+          so titles keep one line in a narrow sidebar. */}
+      <div className={`relative w-full flex items-center justify-center pt-2 ${tpl.displayOnly ? 'pb-4' : 'pb-2'} px-1 bg-surface/70 rounded-lg border border-border/40 pointer-events-none min-h-[42px] overflow-hidden text-xs text-text-secondary`}>
         {tpl.displayOnly && (
           <span
-            className="ml-auto mr-1 shrink-0 whitespace-nowrap px-1 py-px rounded text-[8px] font-semibold uppercase tracking-wide text-text-secondary bg-surface-hover border border-border/60"
+            className="absolute bottom-1 right-1 whitespace-nowrap px-1 py-px rounded text-[8px] leading-none font-semibold uppercase tracking-wide text-text-secondary bg-surface-hover/90 border border-border/60"
             title="Shown in the cell, but not evaluated or plotted yet"
           >
             Display only
           </span>
         )}
-        <Plus size={13} className="text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
-      </div>
-
-      <div className="w-full flex items-center justify-center py-2 px-1 bg-surface/70 rounded-lg border border-border/40 pointer-events-none min-h-[42px] overflow-hidden text-xs text-text-secondary">
         {tpl.type !== 'math' ? (
           <span className="font-mono text-[11px] line-clamp-2 text-primary px-1">{tpl.content}</span>
         ) : (
@@ -311,7 +313,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
           }`}
         >
           <div className="flex items-center justify-between border-b border-border pb-2">
-            <div className="flex items-center gap-1.5 font-bold text-xs text-text-primary min-w-0">
+            <div className="flex items-center gap-1.5 font-serif font-semibold text-sm text-text-primary min-w-0">
               <Sparkles size={14} className="text-primary shrink-0" />
               <span className="truncate">Insert Structure Template</span>
             </div>

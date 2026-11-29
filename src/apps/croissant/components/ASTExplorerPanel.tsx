@@ -352,7 +352,7 @@ export default function ASTExplorerPanel({
         <div className="flex items-center gap-4 flex-wrap min-w-0">
           <div className="flex items-center gap-2 pr-3 border-r border-border/60 shrink-0">
             <Bug size={20} className="text-primary animate-pulse" />
-            <h2 className="font-bold text-sm tracking-tight text-text-primary whitespace-nowrap">
+            <h2 className="font-serif font-semibold text-base tracking-tight text-text-primary whitespace-nowrap">
               AST Explorer
             </h2>
           </div>

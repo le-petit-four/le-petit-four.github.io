@@ -75,6 +75,10 @@ const ExpressionRow = memo(({
   const [showVectorPopover, setShowVectorPopover] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  // A newly created cell grows out of the ghost row (index.css, .cell-enter).
+  // Decided once at mount: `isNew` is cleared as soon as the cell takes focus,
+  // which is before the animation ends.
+  const [isEntering, setIsEntering] = useState(() => !!expr.isNew);
   // Viewport position of this row, for the fixed-position vector chevron and
   // popover that sit outside the sidebar's scroll container. null until measured.
   const [rowAnchor, setRowAnchor] = useState<{ top: number; visible: boolean } | null>(null);
@@ -235,6 +239,9 @@ const ExpressionRow = memo(({
         setIsHovered(true);
       }}
       onMouseLeave={() => setIsHovered(false)}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) setIsEntering(false);
+      }}
       onFocusCapture={() => {
         updateRowTop();
         setIsFocused(true);
@@ -249,7 +256,7 @@ const ExpressionRow = memo(({
         isNoteCell
           ? 'bg-transparent border border-transparent hover:bg-surface/30 hover:border-border/30 focus-within:bg-background focus-within:border-primary/40'
           : 'bg-background border border-border focus-within:border-primary/50'
-      } ${isDragging ? 'border-primary shadow-lg scale-[1.02]' : ''}`}
+      } ${isDragging ? 'border-primary shadow-lg scale-[1.02]' : ''} ${isEntering ? 'cell-enter' : ''}`}
     >
       {/* Drag strip: the row's whole left edge, full height, up to the colour
           dot, so a row can be picked up without aiming for the grip dots.
@@ -262,8 +269,9 @@ const ExpressionRow = memo(({
         className="absolute inset-y-0 left-0 w-10 rounded-l-xl cursor-grab active:cursor-grabbing touch-none"
       />
       <div className="flex items-center gap-2">
-        {/* Drag Handle */}
-        <button {...attributes} {...listeners} className="relative text-text-secondary/50 hover:text-text-primary cursor-grab active:cursor-grabbing p-1 touch-none">
+        {/* Drag Handle. Darkens while the pointer is anywhere on the drag
+            strip above, not only on the dots, since the strip drags too. */}
+        <button {...attributes} {...listeners} data-drag-handle className="relative text-text-secondary/50 hover:text-text-primary [[data-drag-strip]:hover~*_&]:text-text-primary transition-colors cursor-grab active:cursor-grabbing p-1 touch-none">
           <GripVertical size={18} />
         </button>
 

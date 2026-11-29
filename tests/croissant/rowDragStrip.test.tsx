@@ -61,3 +61,19 @@ describe('the left edge of a row is a drag handle', () => {
     act(() => pointer('pointerup', document, 120));
   });
 });
+
+describe('hovering the drag strip darkens the grip dots', () => {
+  it('styles the grip from the strip\'s hover, not only its own', () => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => root!.render(createElement(Harness, { onDragStart: () => {} })));
+
+    const strip = host.querySelector('[data-drag-strip]')!;
+    const grip = host.querySelector('[data-drag-handle]')!;
+    // The grip sits in an element that follows the strip, which the
+    // `[data-drag-strip]:hover ~ * &` variant relies on.
+    expect(strip.nextElementSibling?.contains(grip)).toBe(true);
+    expect(grip.className).toContain('[[data-drag-strip]:hover~*_&]:text-text-primary');
+  });
+});

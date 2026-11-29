@@ -44,7 +44,7 @@ export default function VisualSettingsDrawer({
               <Sparkles size={20} />
             </div>
             <div>
-              <h2 className="font-bold text-lg leading-tight text-text-primary">Visual Preferences</h2>
+              <h2 className="font-serif font-semibold text-lg leading-tight text-text-primary">Visual Preferences</h2>
               <p className="text-xs text-text-secondary">Customize rendering, theme & graph options</p>
             </div>
           </div>
