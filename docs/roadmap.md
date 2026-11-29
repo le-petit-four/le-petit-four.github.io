@@ -46,11 +46,31 @@ The backlog is organized into **To-Fixes (Core Engine Improvements)** and **5 Se
    - **Dependencies**: None.
    - **Scale of Change**: Low (a new serialization module, `useExpressions.ts`).
    - **Dev Velocity Rationale**: Enables instant loading and saving of complex test benchmarks during development and visual testing.
+   - **See also**: Site data and accounts (below), which this should be built on rather than beside.
 2. **Angle Modes (Degrees & Radians)**
    - **Description**: Global and per-cell angle unit toggles with automatic trigonometric conversions in evaluation and GLSL transpilation.
    - **Dependencies**: Minimal.
    - **Scale of Change**: Low-Medium (`evaluator.ts`, `glsl-compiler.ts`, popover UI).
    - **Dev Velocity Rationale**: Low complexity; establishes per-cell math evaluation context pattern.
+
+#### **Site data and accounts (Petit Four, shared by Croissant and Macaron)** *(not built; idea, needs a decision)*
+- **Why**: Croissant needs saved, named graphs (save, load, share, a list to manage them), and Macaron is a to-do list, which is useless if it forgets everything on reload. Both should use one storage layer in `src/shared/` rather than each inventing its own.
+- **Stage A, local only (no server):**
+  - Store documents in **IndexedDB** (one database per site, a store per app), not cookies: cookies are sent with every request, cap at about 4 kB and need a server to be useful. `localStorage` stays for small settings, as today. Ask for `navigator.storage.persist()` so the browser does not evict the data under storage pressure.
+  - A small document API: `list`, `get`, `put`, `remove`, with `id`, `title`, `updatedAt`, a schema `version` and app-specific content. Croissant documents are the cell list (LaTeX and cell settings; parsed state is rebuilt on load).
+  - Croissant UI: a graph list (new, rename, duplicate, delete), autosave of the open graph, export and import as JSON. Sharing: the graph in the URL hash, compressed, so links work without a server.
+  - No accounts and no tracking, so no cookie banner is needed.
+- **Stage B, sync and accounts (needs a backend):** GitHub Pages is static, so anything shared between devices needs a hosted service. Options to choose between:
+  1. A hosted backend with auth and a database (Supabase, Firebase). Simplest; brings a privacy policy, data deletion and a third party.
+  2. Local-first sync: keep IndexedDB as the source of truth and sync changes (for example a CRDT library with a sync server). Works offline, more moving parts.
+  3. The user's own storage (a GitHub Gist or a cloud drive via OAuth). No user data held by the site, but OAuth token exchange still needs a tiny proxy.
+- **Order**: Stage A before Macaron's first release; Stage B only once someone needs the same data on two devices.
+- **Scale of Change**: Medium for Stage A (a storage module, a document list UI, URL sharing); High for Stage B.
+
+#### **Playground: guided visualizations** *(not built)*
+- **Description**: A gallery of small interactive demos, each a page of its own (for example `/croissant/playground/taylor`), built on the Croissant canvas: Taylor polynomials converging to `sin x` / `e^x` with a degree slider, Fourier series building a square or sawtooth wave term by term, a discrete Fourier transform of a sampled signal, epicycles, Riemann sums, Newton's method, linear maps acting on the plane (the existing matrix-grid animation). Each demo is preset cells plus one or two sliders and a short note.
+- **Dependencies**: The code split into `src/apps/croissant/` (so demos import the canvas, not the whole app); sliders need a parameter, which is the first slice of Cross-Row Variable Scope (Stage 3). Most demos only need explicit curves, which are drawn on the CPU and need no shader work.
+- **Scale of Change**: Medium (a demo registry, a slider cell or control, per-demo cell presets; new routes in `scripts/spa-routes.mjs`).
 
 #### **Stage 2: Core Graphing Capabilities & Interactivity** *(Medium Difficulty | High Interactive Utility)*
 3. **Interactive Curve Point Tracing & Coordinate Inspection**

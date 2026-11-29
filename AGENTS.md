@@ -72,7 +72,9 @@ deploy.**
 Other pieces: `src/components/ExpressionRow.tsx` (one sidebar row, any cell
 type), `TextCellInput.tsx` (Markdown notes with `$math$`, auto-pairing in
 `src/engine/autoPair.ts`), `PlainCellInput.tsx`, `NewCellPopover.tsx` and
-`templateOptions.ts` (templates), `VisualSettingsDrawer.tsx` with
+`templateOptions.ts` (templates, which add one cell), `src/hooks/samples.ts`
+with `SamplesPanel.tsx` (whole-page samples; a new page starts with one empty
+math cell), `VisualSettingsDrawer.tsx` with
 `src/hooks/useVisualSettings.ts`, and the AST Explorer
 (`ASTExplorerPanel.tsx`, `VisualAST.tsx`, `src/engine/astLayout.ts`).
 

@@ -8,32 +8,25 @@ Add an item as a checkbox with enough detail for someone else (or an agent) to
 pick it up: what is wrong, where, and how to see it. Tick it off or delete it
 when it is done.
 
-## Next commit (rebrand, steps 2 and 3 of docs/brand.md)
+## Next (rebrand, step 3 of docs/brand.md)
 
-- [ ] **New Croissant pages start empty.** `useExpressions` in
-  `src/hooks/useExpressions.ts` still seeds `y = sin(x)`, `y = x^2/10` and a
-  hidden vector field. Start with one empty math cell instead, and show a
-  quiet "Start from a sample" link while the page is empty.
-- [ ] **Whole-page samples menu.** A sample is a ready-made list of cells that
-  replaces the page (unlike templates in `NewCellPopover.tsx`, which add one
-  cell). First samples: the folium of Descartes (`x^3 + y^3 = 3xy`, its
-  asymptote `x + y = -1`, and a short text note), a vector field (the cells
-  seeded today), and a matrix-transformed grid. Saving and multiple graphs
-  stay in docs/roadmap.md for later.
 - [ ] **Split the code by app.** Move to `src/site/` (landing page, shared
   layout), `src/apps/croissant/` (engine, components, hooks, `CroissantApp`)
   and `src/shared/` (logos, theme helpers). Update import paths, tests,
   `vite.config.ts` chunk rules and the file paths in AGENTS.md and `docs/`.
-- [ ] **Publish the `peter-hunt.github.io` redirect.** The site moved to the
-  `le-petit-four` organization, and GitHub does not redirect Pages URLs after
-  a transfer. Create the repository `peter-hunt/peter-hunt.github.io`, push
-  the redirect files from the sibling folder `../peter-hunt.github.io`, and
-  set Pages to deploy from `main` at the root. Check that
-  `https://peter-hunt.github.io/croissant` lands on
-  `https://le-petit-four.github.io/croissant`.
+- [ ] **More samples.** The Samples menu (`src/hooks/samples.ts`) has
+  Croissant, curves and asymptotes, implicit curves, a vector field and a
+  matrix transform. Candidates: polar-looking curves drawn implicitly, a
+  Lissajous-style implicit curve, and the playground demos once sliders
+  exist (docs/roadmap.md).
 
 ## Bugs
 
+- [ ] **Dots on implicit curves where F has a repeated factor.** In the
+  "Implicit curves" sample the heart `((x+6)^2+(y+6)^2-9)^3 = 3(x+6)^2(y+6)^3`
+  shows small blobs at `(-9, -6)` and `(-3, -6)`, where the `(y+6)^3` factor
+  makes the gradient of F nearly vanish. The width test in the fragment
+  shader (`src/engine/glsl-compiler.ts`) divides by that gradient.
 - [ ] **`x!=y` without a space parses as "not equal".** Cortex reads `x!=y` as
   `["NotEqual","x","y"]`, so the row fails with "Unsupported MathJSON operator:
   NotEqual". `x! = y` typed through MathLive may hit the same path. Forms such
@@ -61,6 +54,36 @@ when it is done.
   the click, and keystrokes before that go nowhere. Not checked whether this
   predates the sidebar rework. See the one-shot focus request in
   `src/components/MathInput.tsx` / `ExpressionRow.tsx`.
+
+## Croissant editing and layout (reported 2026-11-28)
+
+- [ ] **Shift+Left from the right of a block enters it.** With the caret
+  right of a fraction, root, matrix or bounded `\int`, Shift+Left should
+  select the whole block first, as one unit. Needs a capture-phase handler
+  like the Backspace one in `MathInput.tsx`, built on the atom facts in
+  `src/engine/bigOperatorBackspace.ts`.
+- [ ] **Backspace deletes a bounded operator in one step.** Make it two-step:
+  the first Backspace selects the whole operator with its bounds (so the user
+  sees what will go), the second deletes it (`bigOperatorBackspace.ts`).
+- [ ] **Theme changes fade out of step.** `body` fades colours over 200 ms,
+  other elements use their own `transition-colors` timings, and the graph
+  canvas switches at once. Wrap the theme change in
+  `document.startViewTransition` (fallback: instant) so the whole page
+  cross-fades together (`useVisualSettings.ts`).
+- [ ] **Fonts.** Inter is named in `--font-sans` but never loaded, so UI text
+  is the system font. Use Fraunces (the "Petit Four" face) for headings, app
+  and panel titles and empty states in Croissant; keep a plain sans for
+  controls and JetBrains Mono / MathLive's fonts for maths and numbers.
+  Decide whether to load Inter or drop it from the stack.
+- [ ] **Mobile layout.** `CroissantApp.tsx` has no breakpoints: the resizable
+  sidebar and graph sit side by side at any width. Plan: below `md`, stack
+  graph over cells (or a Cells/Graph toggle), full-width keyboard, larger
+  touch targets for the colour dot and drag handle, and pinch-zoom/pan on the
+  canvas.
+- [ ] **Alternative Croissant marks.** The ridge lines are now clipped to the
+  lune (`src/components/CroissantLogo.tsx`). Still to do: draw a few
+  alternatives (ridge count and angle, line-art only, filled without
+  outline) side by side and pick one.
 
 ## UI polish
 

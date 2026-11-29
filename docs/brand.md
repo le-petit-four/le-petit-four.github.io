@@ -104,8 +104,9 @@ the weakest pair for contrast.
    compatibility needed: nobody uses the site yet, so no route redirect and no
    localStorage key migration. Rename `ManifoldNode` to a product-neutral
    name (for example `ExprNode`).
-2. New Croissant pages start with one empty math cell. Whole-page samples
-   (for example the folium of Descartes) are picked from a menu.
+2. **Done.** New Croissant pages start with one empty math cell. Whole-page
+   samples, led by a "Croissant" sample that draws the logo from its two
+   circles, are picked from the Samples menu (`src/hooks/samples.ts`).
 3. Restructure into `src/site/`, `src/apps/croissant/`, `src/shared/`.
 4. **Done.** Switch from `HashRouter` to `BrowserRouter`, with
    `dist/<route>/index.html` copies (`scripts/spa-routes.mjs`).
