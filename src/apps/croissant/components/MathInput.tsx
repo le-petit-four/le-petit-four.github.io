@@ -1,10 +1,10 @@
-import React, { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import '../engine/mathliveSetup';
 import type { MathfieldElement } from 'mathlive';
 import { hasUnbalancedLatexBrackets, parseLatexToMathJSON } from '../engine/evaluator';
 import { materializeGhostFences, convertVectorOrMatrixToBmatrix } from '../engine/latexUtils';
 import { createFlushableDebounce } from '../hooks/flushableDebounce';
-import { planBigOperatorBackspace, type AtomFact } from '../engine/bigOperatorBackspace';
+import { planBigOperatorBackspace, planShiftLeft, type AtomFact } from '../engine/bigOperatorBackspace';
 import type { CellInputHandle } from './cellInputHandle';
 
 interface MathInputProps {
@@ -128,14 +128,30 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
     }
   }, [value]);
 
-  // Initial Mathfield configuration & font directory setup
-  useEffect(() => {
+  // Initial Mathfield configuration. A layout effect, so a new cell is
+  // configured and focused in the same task as the click or Enter that made
+  // it: keys typed straight afterwards land in the field instead of being
+  // lost while a timer waited (it used to focus 50 ms after mount).
+  useLayoutEffect(() => {
     const mf = mfRef.current;
     if (!mf) return;
 
-    let focusTimer: number | null = null;
+    let focusFrame: number | null = null;
     if (autoFocusOnMountRef.current) {
-      focusTimer = window.setTimeout(() => mf.focus(), 50);
+      // mf.focus() marks the field focused at once but moves DOM focus to its
+      // hidden keyboard sink only in a later setTimeout (MathLive 0.110,
+      // _Mathfield.onFocus), and keys pressed before then are dropped. So
+      // focus the sink here too. Retry for a few frames if MathLive is not
+      // set up yet.
+      let tries = 0;
+      const focusNow = () => {
+        focusFrame = null;
+        mf.focus();
+        mf.shadowRoot?.querySelector<HTMLElement>('.ML__keyboard-sink')?.focus({ preventScroll: true });
+        const sinkFocused = !!mf.shadowRoot?.activeElement;
+        if (!sinkFocused && ++tries < 10) focusFrame = requestAnimationFrame(focusNow);
+      };
+      focusNow();
     }
 
 
@@ -143,8 +159,12 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
       ...(mf.macros || {})
     };
 
+    // MathLive turns "!=" into \ne as you type, which makes "x!=y" (x
+    // factorial equals y) an inequality. Croissant draws no inequalities, so
+    // drop that shortcut; \ne stays available from the keyboard.
+    const { '!=': _notEqual, ...defaultShortcuts } = mf.inlineShortcuts || {};
     mf.inlineShortcuts = {
-      ...(mf.inlineShortcuts || {}),
+      ...defaultShortcuts,
       'in': { value: '\\in', after: 'space' },
       'int': '\\int^{\\placeholder{}}_{\\placeholder{}}',
       'iint': '\\int',
@@ -328,7 +348,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
 
 
     return () => {
-      if (focusTimer !== null) clearTimeout(focusTimer);
+      if (focusFrame !== null) cancelAnimationFrame(focusFrame);
       clearTimeout(styleTimer);
     };
   }, []);
@@ -391,6 +411,33 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
       }
     };
 
+    // Depth and LaTeX of every atom, by model offset (bigOperatorBackspace.ts).
+    const readAtoms = (): AtomFact[] => {
+      const atoms: AtomFact[] = [];
+      for (let offset = 0; offset <= mf.lastOffset; offset++) {
+        const info = mf.getElementInfo(offset);
+        atoms.push({ depth: info?.depth ?? -1, latex: info?.latex });
+      }
+      return atoms;
+    };
+
+    // Shift+Left from just right of a fraction, root, matrix, bracket pair or
+    // bounded operator selects the whole block, instead of entering it.
+    // Capture phase for the same reason as the Backspace handler below.
+    const handleShiftLeftCapture = (ev: Event) => {
+      const e = ev as KeyboardEvent;
+      if (e.key !== 'ArrowLeft' || !e.shiftKey || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      const { ranges, direction } = mf.selection;
+      if (ranges.length !== 1) return;
+      const [start, end] = ranges[0];
+      const [anchor, focus] = direction === 'backward' ? [end, start] : [start, end];
+      const next = planShiftLeft(readAtoms(), anchor, focus);
+      if (!next) return;
+      e.preventDefault();
+      e.stopPropagation();
+      mf.selection = { ranges: [[next[1], next[0]]], direction: 'backward' };
+    };
+
     // Backspace around \int, \sum, \prod... with bounds. Registered in the
     // capture phase: MathLive handles keys on a textarea inside its shadow
     // root, so a bubbling listener on the host would run after MathLive has
@@ -414,20 +461,16 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
 
       const { ranges } = mf.selection;
       if (ranges.length !== 1) return;
-      const atoms: AtomFact[] = [];
-      for (let offset = 0; offset <= mf.lastOffset; offset++) {
-        const info = mf.getElementInfo(offset);
-        atoms.push({ depth: info?.depth ?? -1, latex: info?.latex });
-      }
-      const plan = planBigOperatorBackspace(atoms, ranges[0]);
+      const plan = planBigOperatorBackspace(readAtoms(), ranges[0]);
       if (!plan) return;
 
       e.preventDefault();
       e.stopPropagation();
 
-      // Select the operator atom (bounds included) and delete it; the caret
-      // lands where the operator was.
+      // Select the operator atom (bounds included). On the first press that
+      // is all; otherwise delete it, and the caret lands where it was.
       mf.selection = { ranges: [plan.range], direction: 'forward' };
+      if (plan.selectOnly) return;
       mf.executeCommand('deleteBackward');
       if (plan.replacement) {
         mf.insert(plan.replacement, { format: 'latex', selectionMode: 'after' });
@@ -446,6 +489,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
     mf.addEventListener('input', handleInput);
     mf.addEventListener('keydown', handleKeydown);
     mf.addEventListener('keydown', handleBackspaceCapture, { capture: true });
+    mf.addEventListener('keydown', handleShiftLeftCapture, { capture: true });
     mf.addEventListener('blur', handleBlur);
     mf.addEventListener('focusout', handleBlur);
     mf.addEventListener('change', handleBlur);
@@ -455,6 +499,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
       mf.removeEventListener('input', handleInput);
       mf.removeEventListener('keydown', handleKeydown);
       mf.removeEventListener('keydown', handleBackspaceCapture, { capture: true });
+      mf.removeEventListener('keydown', handleShiftLeftCapture, { capture: true });
       mf.removeEventListener('blur', handleBlur);
       mf.removeEventListener('focusout', handleBlur);
       mf.removeEventListener('change', handleBlur);

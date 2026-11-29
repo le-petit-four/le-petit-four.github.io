@@ -37,6 +37,12 @@ export interface BackspacePlan {
   range: [number, number];
   /** LaTeX to insert in place of the range (empty: just delete). */
   replacement: string;
+  /**
+   * Only select the range; do not delete it. The next Backspace then deletes
+   * the selection (MathLive's default), so removing a whole operator with its
+   * bounds takes two presses and the user sees what will go.
+   */
+  selectOnly?: boolean;
 }
 
 const BIG_OPERATORS = new Set([
@@ -171,8 +177,8 @@ function offsetBefore(atoms: readonly AtomFact[], opOffset: number): number {
 /**
  * Decides what Backspace should do around a big operator.
  *
- * - Caret (collapsed) just right of an operator with bounds: delete the
- *   operator and its bounds.
+ * - Caret (collapsed) just right of an operator with bounds: select the
+ *   operator and its bounds (`selectOnly`); the next Backspace deletes them.
  * - Caret inside an empty bound (or with that bound's placeholder selected):
  *   delete the operator. If the other bound has content, that content is
  *   kept in the operator's place (as MathLive does when deleting an empty
@@ -190,9 +196,9 @@ export function planBigOperatorBackspace(
   const hi = Math.max(selection[0], selection[1]);
   if (lo < 0 || hi >= atoms.length) return null;
 
-  // Case 1: caret just right of the operator.
+  // Case 1: caret just right of the operator: select it first.
   if (lo === hi && lo > 0 && parseBigOperatorAtom(atoms[lo].latex)) {
-    return { range: [offsetBefore(atoms, lo), lo], replacement: '' };
+    return { range: [offsetBefore(atoms, lo), lo], replacement: '', selectOnly: true };
   }
 
   // Case 2: caret in an empty bound, or that bound's placeholder selected.
@@ -239,4 +245,32 @@ export function planBigOperatorBackspace(
 
   const replacement = subEmpty && supEmpty ? '' : (subEmpty ? op.sup! : op.sub!).trim();
   return { range: [offsetBefore(atoms, parent), parent], replacement };
+}
+
+/** True when the atom at `offset` has children (a fraction, root, matrix, fence, scripts...). */
+function hasDescendants(atoms: readonly AtomFact[], offset: number): boolean {
+  return offset > 0 && atoms[offset - 1].depth > atoms[offset].depth;
+}
+
+/**
+ * Decides what Shift+Left should do when the selection's focus is just right
+ * of a block (a fraction, root, matrix, bracket pair, bounded \int, or an
+ * atom with scripts). MathLive's default moves the focus into the block, so
+ * the selection ends up inside it. Selecting the whole block as one unit is
+ * what the user means.
+ *
+ * `anchor` and `focus` are model offsets (focus is the end that moves).
+ * Returns the new `[anchor, focus]`, or null to let MathLive handle the key.
+ */
+export function planShiftLeft(
+  atoms: readonly AtomFact[],
+  anchor: number,
+  focus: number,
+): [number, number] | null {
+  if (focus <= 0 || focus >= atoms.length || anchor < 0 || anchor >= atoms.length) return null;
+  // Only when the focus is at or left of the anchor, i.e. the selection grows
+  // leftwards. Shrinking a rightward selection keeps MathLive's behaviour.
+  if (focus > anchor) return null;
+  if (!hasDescendants(atoms, focus)) return null;
+  return [anchor, offsetBefore(atoms, focus)];
 }

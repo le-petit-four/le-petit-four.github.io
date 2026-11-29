@@ -3,6 +3,7 @@ import {
   parseBigOperatorAtom,
   isEmptyBound,
   planBigOperatorBackspace,
+  planShiftLeft,
   type AtomFact,
 } from '../../src/apps/croissant/engine/bigOperatorBackspace';
 
@@ -130,14 +131,14 @@ describe('isEmptyBound', () => {
 });
 
 describe('planBigOperatorBackspace: caret right of the operator', () => {
-  it('deletes \\int_{a}^{b} with its bounds', () => {
+  it('selects \\int_{a}^{b} with its bounds (the next Backspace deletes it)', () => {
     // \int_{a}^{b} x
     const { atoms, ids } = build([
       op('\\int_{a}^{b}', [sym('b')], [sym('a')], 'int'),
       sym('x'),
     ]);
     const p = ids.int;
-    expect(planBigOperatorBackspace(atoms, [p, p])).toEqual({ range: [0, p], replacement: '' });
+    expect(planBigOperatorBackspace(atoms, [p, p])).toEqual({ range: [0, p], replacement: '', selectOnly: true });
   });
 
   it('keeps what precedes the operator', () => {
@@ -149,7 +150,7 @@ describe('planBigOperatorBackspace: caret right of the operator', () => {
     ]);
     expect(planBigOperatorBackspace(atoms, [ids.int, ids.int])).toEqual({
       range: [ids.plus, ids.int],
-      replacement: '',
+      replacement: '', selectOnly: true,
     });
   });
 
@@ -161,7 +162,7 @@ describe('planBigOperatorBackspace: caret right of the operator', () => {
       ]);
       expect(planBigOperatorBackspace(atoms, [ids.op, ids.op])).toEqual({
         range: [ids.two, ids.op],
-        replacement: '',
+        replacement: '', selectOnly: true,
       });
     }
   });
@@ -176,7 +177,7 @@ describe('planBigOperatorBackspace: caret right of the operator', () => {
     ]);
     expect(planBigOperatorBackspace(atoms, [ids.int, ids.int])).toEqual({
       range: [ids.z, ids.int],
-      replacement: '',
+      replacement: '', selectOnly: true,
     });
   });
 
@@ -190,11 +191,11 @@ describe('planBigOperatorBackspace: caret right of the operator', () => {
     ]);
     expect(planBigOperatorBackspace(atoms, [ids.sum, ids.sum])).toEqual({
       range: [ids.x2, ids.sum],
-      replacement: '',
+      replacement: '', selectOnly: true,
     });
     expect(planBigOperatorBackspace(atoms, [ids.int, ids.int])).toEqual({
       range: [0, ids.int],
-      replacement: '',
+      replacement: '', selectOnly: true,
     });
   });
 
@@ -225,6 +226,13 @@ describe('planBigOperatorBackspace: caret right of the operator', () => {
   it('does nothing for a non-collapsed selection ending after the operator', () => {
     const { atoms, ids } = build([sym('y', 'y'), op('\\int_a^b', [sym('b')], [sym('a')], 'int')]);
     expect(planBigOperatorBackspace(atoms, [ids.y, ids.int])).toBeNull();
+  });
+
+  it('leaves the second press, with the operator selected, to MathLive', () => {
+    const { atoms, ids } = build([sym('y', 'y'), op('\\int_a^b', [sym('b')], [sym('a')], 'int')]);
+    const first = planBigOperatorBackspace(atoms, [ids.int, ids.int]);
+    expect(first?.selectOnly).toBe(true);
+    expect(planBigOperatorBackspace(atoms, first!.range)).toBeNull();
   });
 
   it('does nothing at the start of a branch that follows an operator', () => {
@@ -348,5 +356,33 @@ describe('planBigOperatorBackspace: caret in an empty bound', () => {
     const { atoms } = emptyInt();
     expect(planBigOperatorBackspace(atoms, [-1, 0])).toBeNull();
     expect(planBigOperatorBackspace(atoms, [0, atoms.length])).toBeNull();
+  });
+});
+
+describe('planShiftLeft: select a block as one unit', () => {
+  // y + \frac{1}{2}
+  const frac: Node = { latex: '\\frac{1}{2}', branches: [[sym('1')], [sym('2')]], id: 'frac' };
+
+  it('selects a whole fraction from a caret just right of it', () => {
+    const { atoms, ids } = build([sym('y', 'y'), sym('+', 'plus'), frac]);
+    expect(planShiftLeft(atoms, ids.frac, ids.frac)).toEqual([ids.frac, ids.plus]);
+  });
+
+  it('selects a bounded integral with its bounds', () => {
+    const { atoms, ids } = build([sym('y', 'y'), op('\\int_a^b', [sym('b')], [sym('a')], 'int')]);
+    expect(planShiftLeft(atoms, ids.int, ids.int)).toEqual([ids.int, ids.y]);
+  });
+
+  it('extends a leftward selection past the next block', () => {
+    const { atoms, ids } = build([sym('y', 'y'), frac, sym('x', 'x')]);
+    // x already selected (anchor right of x, focus right of the fraction).
+    expect(planShiftLeft(atoms, ids.x, ids.frac)).toEqual([ids.x, ids.y]);
+  });
+
+  it('leaves plain atoms, the start and rightward selections to MathLive', () => {
+    const { atoms, ids } = build([sym('y', 'y'), frac, sym('x', 'x')]);
+    expect(planShiftLeft(atoms, ids.x, ids.x)).toBeNull();
+    expect(planShiftLeft(atoms, 0, 0)).toBeNull();
+    expect(planShiftLeft(atoms, ids.y, ids.frac)).toBeNull();
   });
 });
