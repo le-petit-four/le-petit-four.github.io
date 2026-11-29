@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 interface CroissantLogoProps {
   size?: number;
   className?: string;
@@ -16,6 +18,8 @@ export default function CroissantLogo({
   showText = false,
   textClassName = 'text-xl font-bold tracking-tight text-text-primary'
 }: CroissantLogoProps) {
+  // Unique per instance: two logos on one page must not share a clip id.
+  const clipId = `croissant-lune-${useId().replace(/:/g, '')}`;
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <svg
@@ -27,12 +31,20 @@ export default function CroissantLogo({
         className="shrink-0 transition-transform duration-300 hover:scale-105"
         aria-hidden="true"
       >
-        <path d={LUNE} fill="#D99A4E" stroke="#9C6324" strokeWidth="3" strokeLinejoin="round" />
-        <g stroke="#9C6324" strokeWidth="3" strokeLinecap="round">
+        <defs>
+          <clipPath id={clipId}>
+            <path d={LUNE} />
+          </clipPath>
+        </defs>
+        <path d={LUNE} fill="#D99A4E" />
+        {/* Ridges run edge to edge and are clipped to the lune, so their
+            caps cannot poke out past the outline. */}
+        <g stroke="#9C6324" strokeWidth="3" strokeLinecap="round" clipPath={`url(#${clipId})`}>
           <line x1="145.1" y1="123.4" x2="156.1" y2="140.4" />
           <line x1="117.4" y1="104" x2="84.3" y2="114.5" />
           <line x1="114.4" y1="70.3" x2="107.6" y2="57.4" />
         </g>
+        <path d={LUNE} fill="none" stroke="#9C6324" strokeWidth="3" strokeLinejoin="round" />
       </svg>
 
       {showText && (

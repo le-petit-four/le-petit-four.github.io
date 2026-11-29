@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, memo } from 'react';
 import { GripVertical, Trash2, AlertCircle, Info, Compass, Settings, X, ChevronRight, FileText, AlignLeft } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 
 import MathInput from './MathInput';
 import TextCellInput from './TextCellInput';
 import PlainCellInput from './PlainCellInput';
 import type { CellInputHandle } from './cellInputHandle';
+import { sortableRowStyle } from './sortableRowStyle';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { GRAPH_COLORS } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
@@ -215,11 +215,12 @@ const ExpressionRow = memo(({
     };
   }, [isVectorRow, updateRowTop]);
 
-  const style = {
-    transform: CSS.Translate.toString(transform),
+  const style = sortableRowStyle(
+    transform,
     transition,
-    zIndex: isDragging ? 10 : showVectorPopover || showColorPicker ? 20 : 1,
-  };
+    isDragging,
+    isDragging ? 10 : showVectorPopover || showColorPicker ? 20 : 1,
+  );
 
   return (
     <div
@@ -228,6 +229,7 @@ const ExpressionRow = memo(({
         (rowRef as any).current = node;
       }}
       style={style}
+      data-cell-id={expr.id}
       onMouseEnter={() => {
         updateRowTop();
         setIsHovered(true);
@@ -243,15 +245,25 @@ const ExpressionRow = memo(({
           setIsFocused(false);
         }
       }}
-      className={`flex flex-col p-2 transition-all rounded-xl shadow-sm focus-within:ring-1 focus-within:ring-primary/50 ${
+      className={`relative flex flex-col p-2 rounded-xl shadow-sm focus-within:ring-1 focus-within:ring-primary/50 ${
         isNoteCell
           ? 'bg-transparent border border-transparent hover:bg-surface/30 hover:border-border/30 focus-within:bg-background focus-within:border-primary/40'
           : 'bg-background border border-border focus-within:border-primary/50'
       } ${isDragging ? 'border-primary shadow-lg scale-[1.02]' : ''}`}
     >
+      {/* Drag strip: the row's whole left edge, full height, up to the colour
+          dot, so a row can be picked up without aiming for the grip dots.
+          Pointer only; the grip button below stays the keyboard activator.
+          A plain click does nothing (the sensor needs 5 px of movement). */}
+      <div
+        {...listeners}
+        data-drag-strip
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-10 rounded-l-xl cursor-grab active:cursor-grabbing touch-none"
+      />
       <div className="flex items-center gap-2">
         {/* Drag Handle */}
-        <button {...attributes} {...listeners} className="text-text-secondary/50 hover:text-text-primary cursor-grab active:cursor-grabbing p-1">
+        <button {...attributes} {...listeners} className="relative text-text-secondary/50 hover:text-text-primary cursor-grab active:cursor-grabbing p-1 touch-none">
           <GripVertical size={18} />
         </button>
 

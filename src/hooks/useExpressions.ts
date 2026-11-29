@@ -8,6 +8,7 @@ import {
   withoutCell,
   type FocusRequest,
 } from './emptyCellBackspace';
+import type { SampleCellSpec } from './samples';
 
 export type CellType = 'math' | 'text' | 'plain';
 
@@ -76,44 +77,57 @@ export function createCellId(): string {
   return uuid ?? `cell-${Date.now().toString(36)}-${(++cellIdCounter).toString(36)}`;
 }
 
-export function useExpressions(initialExpressions?: CellItem[]) {
-  const [expressions, setExpressions] = useState<CellItem[]>(initialExpressions || [
-    {
-      id: '1',
-      type: 'math',
-      latex: 'y = \\sin(x)',
-      mathJSON: ["Equal", "y", ["Sin", "x"]],
-      mathjsString: '(y == sin(x))',
-      evalString: 'sin(x)',
-      plotType: 'explicit-y',
-      color: GRAPH_COLORS[0],
-      visible: true
-    },
-    {
-      id: '2',
-      type: 'math',
-      latex: 'y = \\frac{x^2}{10}',
-      mathJSON: ["Equal", "y", ["Divide", ["Power", "x", 2], 10]],
-      mathjsString: '((x ^ 2) / 10)',
-      evalString: '((x ^ 2) / 10)',
-      plotType: 'explicit-y',
-      color: GRAPH_COLORS[1],
-      visible: true
-    },
-    {
-      id: '3',
-      type: 'math',
-      latex: '\\begin{bmatrix} -y \\\\ -x \\end{bmatrix}',
-      mathJSON: ["List", ["Negate", "y"], ["Negate", "x"]],
-      mathjsString: '[-y, -x]',
-      evalString: '[-y, -x]',
-      color: GRAPH_COLORS[2],
-      visible: false,
-      isVector: true,
-      isConstantVector: false,
-      vectorRenderMode: 'field'
+/** A math cell for `latex`, parsed up front so the graph can draw it at once. */
+export function createMathCell(id: string, latex: string, color: string): MathCellItem {
+  const parsed = latex ? parseExpression(null, latex) : undefined;
+  return {
+    id,
+    type: 'math',
+    latex,
+    mathJSON: parsed?.mathJSON || null,
+    mathjsString: parsed?.mathjsString,
+    evalString: parsed?.evalString,
+    color,
+    visible: true,
+    isMatrix: parsed?.isMatrix || false,
+    isVector: parsed?.isVector || false,
+    isConstantVector: parsed?.isConstantVector || false,
+    plotType: parsed?.plotType,
+    error: parsed?.error,
+    displayOnly: parsed?.displayOnly,
+    parsed,
+  };
+}
+
+/** Cells for a whole-page sample (see `samples.ts`), with fresh ids. */
+export function cellsFromSpecs(specs: SampleCellSpec[]): CellItem[] {
+  let mathIndex = 0;
+  return specs.map((spec): CellItem => {
+    const id = createCellId();
+    if (spec.type === 'text') {
+      return { id, type: 'text', content: spec.content, mode: 'preview', visible: true };
     }
-  ]);
+    const color = GRAPH_COLORS[(spec.color ?? mathIndex) % GRAPH_COLORS.length];
+    mathIndex++;
+    const cell = createMathCell(id, spec.latex, color);
+    cell.visible = spec.visible ?? true;
+    if (spec.vectorRenderMode) cell.vectorRenderMode = spec.vectorRenderMode;
+    return cell;
+  });
+}
+
+/** A new page: one empty math cell. */
+export function createEmptyPage(): CellItem[] {
+  return [createMathCell(createCellId(), '', GRAPH_COLORS[0])];
+}
+
+/** True when no cell has any content, so a sample can replace the page freely. */
+export function isPageEmpty(cells: CellItem[]): boolean {
+  return cells.every((c) => (c.type === 'math' ? c.latex.trim() === '' : c.content.trim() === ''));
+}
+
+export function useExpressions(initialExpressions?: CellItem[]) {
+  const [expressions, setExpressions] = useState<CellItem[]>(() => initialExpressions || createEmptyPage());
 
   const expressionsRef = useRef(expressions);
   useEffect(() => {
@@ -242,47 +256,9 @@ export function useExpressions(initialExpressions?: CellItem[]) {
         };
       } else {
         const mathCount = prev.filter(c => c.type === 'math').length;
-        const newColor = GRAPH_COLORS[mathCount % GRAPH_COLORS.length];
-        let isMatrix = false;
-        let isVector = false;
-        let isConstantVector = false;
-        let plotType: 'explicit-y' | 'explicit-x' | 'implicit' | undefined = undefined;
-        let mathjsString: string | undefined = undefined;
-        let evalString: string | undefined = undefined;
-        let error: string | undefined = undefined;
-        let mathJSON: any = null;
-        let parsed: ParseResult | undefined = undefined;
-
-        if (initialContent) {
-          const parseRes = parseExpression(null, initialContent);
-          parsed = parseRes;
-          mathJSON = parseRes.mathJSON || null;
-          mathjsString = parseRes.mathjsString;
-          evalString = parseRes.evalString;
-          isMatrix = parseRes.isMatrix || false;
-          isVector = parseRes.isVector || false;
-          isConstantVector = parseRes.isConstantVector || false;
-          plotType = parseRes.plotType;
-          error = parseRes.error;
-        }
-
         newItem = {
-          id: newId,
-          type: 'math',
-          latex: initialContent,
-          mathJSON,
-          mathjsString,
-          evalString,
-          color: newColor,
-          visible: true,
+          ...createMathCell(newId, initialContent, GRAPH_COLORS[mathCount % GRAPH_COLORS.length]),
           isNew: true,
-          isMatrix,
-          isVector,
-          isConstantVector,
-          plotType,
-          error,
-          displayOnly: parsed?.displayOnly,
-          parsed
         };
       }
 

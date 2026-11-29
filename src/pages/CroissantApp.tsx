@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard, Plus } from 'lucide-react';
+import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard, Plus, BookOpen } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -8,7 +8,10 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSo
 import WebGLGraphCanvas from '../components/WebGLGraphCanvas';
 import ASTExplorerPanel from '../components/ASTExplorerPanel';
 import ExpressionRow from '../components/ExpressionRow';
-import { useExpressions } from '../hooks/useExpressions';
+import { settleDroppedRow } from '../components/sortableRowStyle';
+import { useExpressions, cellsFromSpecs, isPageEmpty } from '../hooks/useExpressions';
+import type { Sample } from '../hooks/samples';
+import SamplesPanel from '../components/SamplesPanel';
 import { useVisualSettings } from '../hooks/useVisualSettings';
 import VisualSettingsDrawer from '../components/VisualSettingsDrawer';
 import CroissantLogo from '../components/CroissantLogo';
@@ -38,6 +41,16 @@ export default function CroissantApp() {
     addNewExpressionAfterId,
     markCellSeen,
   } = useExpressions();
+
+  const [samplesOpen, setSamplesOpen] = useState(false);
+  const closeSamples = useCallback(() => setSamplesOpen(false), []);
+  const pageEmpty = isPageEmpty(expressions);
+  const loadSample = (sample: Sample) => {
+    if (!pageEmpty && !window.confirm(`Replace the cells on this page with the "${sample.title}" sample?`)) return;
+    setExpressions(cellsFromSpecs(sample.cells));
+    setFocusedCellId(null);
+    setSamplesOpen(false);
+  };
 
   const { settings, updateSetting, resetToDefaults } = useVisualSettings();
 
@@ -74,6 +87,7 @@ export default function CroissantApp() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'appearance' | 'animation' | 'grid' | 'vectors' | 'performance'>('appearance');
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const handleOpenSettings = useCallback((tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => {
     if (tab) setSettingsTab(tab);
@@ -108,8 +122,12 @@ export default function CroissantApp() {
   useEffect(() => {
     const kv = (window as any).mathVirtualKeyboard;
 
+    // The close tab sits on the keyboard's top edge, so it needs the
+    // keyboard's height. MathLive reports it only through boundingRect.
     const handleGeometryChange = () => {
-      if (kv) setIsKeyboardOpen(kv.visible);
+      if (!kv) return;
+      setIsKeyboardOpen(kv.visible);
+      setKeyboardHeight(kv.visible ? kv.boundingRect?.height ?? 0 : 0);
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -133,6 +151,17 @@ export default function CroissantApp() {
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
+    // Slide the row from where it was let go into its slot. The reorder and
+    // dnd-kit's reset commit synchronously in this pointerup, so the next
+    // animation frame sees the final layout before it is painted.
+    const releasedTop = active.rect.current.translated?.top;
+    if (releasedTop != null) {
+      const id = String(active.id);
+      requestAnimationFrame(() => {
+        const row = document.querySelector<HTMLElement>(`[data-cell-id="${CSS.escape(id)}"]`);
+        settleDroppedRow(row, releasedTop);
+      });
+    }
     if (over && active.id !== over.id) {
       setExpressions((items) => {
         const oldIndex = items.findIndex((item) => item.id === active.id);
@@ -299,16 +328,9 @@ export default function CroissantApp() {
           />
         </div>
 
-        {/* Expression List & Click-to-add Container */}
-        <div
-          onClick={(e) => {
-            // Desmos-style: click in empty space below or between rows adds a new cell
-            if (e.target === e.currentTarget) {
-              addNewExpression(undefined, '', 'math');
-            }
-          }}
-          className="flex-1 overflow-y-auto p-4 space-y-3 cursor-text select-none flex flex-col"
-        >
+        {/* Expression list. New cells come from the ghost row below the list
+            and from Enter in a cell, not from clicks in the gaps. */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 select-none flex flex-col">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={expressions} strategy={verticalListSortingStrategy}>
               {expressions.map((expr) => (
@@ -356,11 +378,19 @@ export default function CroissantApp() {
             </span>
           </button>
 
-          {/* Expandable spacer for catching clicks anywhere down the empty list */}
-          <div
-            onClick={() => addNewExpression(undefined, '', 'math')}
-            className="flex-1 min-h-[120px] w-full cursor-text"
-          />
+          {pageEmpty && (
+            <button
+              type="button"
+              data-samples-toggle
+              onClick={() => setSamplesOpen((open) => !open)}
+              className="self-center text-xs text-text-secondary hover:text-primary underline underline-offset-4 decoration-border hover:decoration-primary/60 transition-colors cursor-pointer"
+            >
+              Start from a sample
+            </button>
+          )}
+
+          {/* Room to scroll the last row clear of the bottom bar. Not clickable. */}
+          <div className="shrink-0 min-h-[120px] w-full" aria-hidden="true" />
         </div>
 
         {/* Bottom Toolbar */}
@@ -386,6 +416,19 @@ export default function CroissantApp() {
             >
               <Keyboard size={20} />
             </button>
+            <button
+              type="button"
+              data-samples-toggle
+              aria-expanded={samplesOpen}
+              onClick={() => setSamplesOpen((open) => !open)}
+              className={`flex items-center gap-1.5 px-2 py-2 rounded-lg transition-colors text-sm font-medium cursor-pointer ${
+                samplesOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-primary hover:bg-primary/10'
+              }`}
+              title="Replace the page with a sample graph"
+            >
+              <BookOpen size={18} />
+              <span>Samples</span>
+            </button>
           </div>
 
           <button
@@ -400,6 +443,7 @@ export default function CroissantApp() {
             AST Explorer
           </button>
         </div>
+        {samplesOpen && <SamplesPanel onChoose={loadSample} onClose={closeSamples} />}
       </aside>
 
       {/* Main Area */}
@@ -483,7 +527,7 @@ export default function CroissantApp() {
             if (kv) kv.hide();
           }}
           className="fixed left-6 z-[9999] bg-surface text-text-primary border-t border-x border-border/80 shadow-2xl rounded-t-xl px-4 py-1.5 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-2 cursor-pointer text-xs"
-          style={{ bottom: 'var(--keyboard-height, 0px)' }}
+          style={{ bottom: keyboardHeight }}
           title="Close Virtual Math Keyboard (Esc)"
         >
           <X size={15} className="text-primary shrink-0" />

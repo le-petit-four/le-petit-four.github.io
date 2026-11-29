@@ -103,6 +103,15 @@
     display: none;
   }
 
+  /* Same keyboard height on every tab. Layouts have 2 (Lin Alg, Calculus),
+     4 (123, symbols, Greek) or 5 (abc) rows, and MathLive sizes the keyboard
+     to the visible one, so the tab strip used to jump when switching. Reserve
+     room for 5 rows; shorter layouts keep their keys under the tab strip. */
+  .MLK__rows {
+    min-height: calc(5 * var(--_keycap-height) + 4 * var(--_keycap-gap));
+    justify-content: flex-start;
+  }
+
   /* MathLive Virtual Keyboard Keycap Layout & Dead-Centered Math Viewport */
   .MLK__keycap,
   [data-key],
