@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { usePresence } from '../hooks/usePresence';
 import { X, Palette, Activity, Grid, Compass, Cpu, RotateCcw, Check, Sparkles } from 'lucide-react';
 import type { VisualSettings } from '../hooks/useVisualSettings';
 import { formatNumber } from '../engine/numberFormatter';
@@ -31,12 +32,15 @@ export default function VisualSettingsDrawer({
     }
   }, [isOpen, initialTab]);
 
-  if (!isOpen) return null;
+  const { mounted, leaving } = usePresence(isOpen);
+  if (!mounted) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex justify-end pointer-events-none">
+    <div className="fixed inset-0 z-[100] flex justify-end pointer-events-none" inert={leaving}>
       {/* Main Drawer Floating Side Panel */}
-      <div className="w-[420px] max-w-[calc(100vw-2rem)] h-[calc(100vh-2rem)] my-4 mr-4 bg-surface/95 backdrop-blur-md border border-border flex flex-col shadow-2xl rounded-2xl pointer-events-auto overflow-hidden animate-in slide-in-from-right duration-300">
+      <div className={`w-[420px] max-w-[calc(100vw-2rem)] h-[calc(100vh-2rem)] my-4 mr-4 bg-surface/95 backdrop-blur-md border border-border flex flex-col shadow-2xl rounded-2xl pointer-events-auto overflow-hidden ${
+        leaving ? 'pop pop-from-right pop-slow pop-closed' : 'pop pop-from-right pop-slow'
+      }`}>
         {/* Header */}
         <div className="p-5 border-b border-border flex items-center justify-between bg-surface/90">
           <div className="flex items-center gap-3">

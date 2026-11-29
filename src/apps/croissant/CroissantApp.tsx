@@ -10,6 +10,9 @@ import ASTExplorerPanel from './components/ASTExplorerPanel';
 import ExpressionRow from './components/ExpressionRow';
 import { settleDroppedRow } from './components/sortableRowStyle';
 import { useExpressions, cellsFromSpecs, isPageEmpty } from './hooks/useExpressions';
+import { useLeavingCells } from './hooks/useLeavingCells';
+import { usePresence } from './hooks/usePresence';
+import { switchView, canCrossFadeViews, isBaseView, viewSwitchDirection, type MainViewState } from './components/viewSwitch';
 import type { Sample } from './hooks/samples';
 import SamplesPanel from './components/SamplesPanel';
 import { useVisualSettings } from './hooks/useVisualSettings';
@@ -17,6 +20,15 @@ import VisualSettingsDrawer from './components/VisualSettingsDrawer';
 import CroissantLogo from '../../shared/logos/CroissantLogo';
 import NewCellPopover from './components/NewCellPopover';
 import AlgebraSandbox from './components/AlgebraSandbox';
+
+/** Top padding of MathLive's keyboard frame (`.MLK__backdrop`), outside its reported height. */
+function keyboardFrameTopInset(): number {
+  const frame = document.querySelector('.MLK__backdrop');
+  return frame ? parseFloat(getComputedStyle(frame).paddingTop) || 0 : 0;
+}
+
+/** Delay between rows as a loaded sample fills the page (capped at 8 rows). */
+const SAMPLE_STAGGER_MS = 35;
 
 export default function CroissantApp() {
   const [mainView, setMainView] = useState<'graph' | 'sandbox'>('graph');
@@ -42,12 +54,30 @@ export default function CroissantApp() {
     markCellSeen,
   } = useExpressions();
 
+  // Deleted rows stay on screen while they close (ExpressionRow, cellMotion).
+  const { shown: shownCells, markLeaving, finishLeaving } = useLeavingCells(expressions);
+  const handleDeleteCell = useCallback((id: string) => {
+    markLeaving(id);
+    deleteExpression(id);
+  }, [markLeaving, deleteExpression]);
+  const handleBackspaceEmpty = useCallback((id: string): boolean => {
+    const deleted = deleteEmptyCellAndFocusNeighbour(id);
+    if (deleted) markLeaving(id);
+    return deleted;
+  }, [markLeaving, deleteEmptyCellAndFocusNeighbour]);
+
   const [samplesOpen, setSamplesOpen] = useState(false);
   const closeSamples = useCallback(() => setSamplesOpen(false), []);
+  const samplesPresence = usePresence(samplesOpen);
   const pageEmpty = isPageEmpty(expressions);
+  // A loaded sample fills the page top to bottom: each row's entrance is
+  // delayed a little more than the one above (ExpressionRow, enterDelayMs).
+  const [sampleStagger, setSampleStagger] = useState<ReadonlyMap<string, number>>(() => new Map());
+  // The Samples panel asks before replacing a page that has content.
   const loadSample = (sample: Sample) => {
-    if (!pageEmpty && !window.confirm(`Replace the cells on this page with the "${sample.title}" sample?`)) return;
-    setExpressions(cellsFromSpecs(sample.cells));
+    const cells = cellsFromSpecs(sample.cells);
+    setSampleStagger(new Map(cells.map((cell, i) => [cell.id, Math.min(i, 8) * SAMPLE_STAGGER_MS])));
+    setExpressions(cells);
     setFocusedCellId(null);
     setSamplesOpen(false);
   };
@@ -57,6 +87,44 @@ export default function CroissantApp() {
   const [showInspector, setShowInspector] = useState(false);
   const [astLayoutMode, setAstLayoutMode] = useState<'full' | 'split'>('full');
   const [astSplitHeight, setAstSplitHeight] = useState<number>(50); // percentage
+
+  // Switching the main area (graph, inspector, Algebra CAS) cross-fades the
+  // views (switchView). Where that is not available the new view fades in on
+  // its own (view-enter), but not on first load.
+  const viewKey = mainView === 'sandbox' ? 'sandbox' : showInspector ? `ast-${astLayoutMode}` : 'graph';
+  const [prevViewKey, setPrevViewKey] = useState(viewKey);
+  const [viewSwitched, setViewSwitched] = useState(false);
+  if (prevViewKey !== viewKey) {
+    setPrevViewKey(viewKey);
+    setViewSwitched(true);
+  }
+  const mainViewState: MainViewState = { mainView, showInspector, astLayoutMode };
+  // The graph is the base page and never animates in; only pages laid over
+  // it do.
+  const viewEnter = viewSwitched && !canCrossFadeViews() && !isBaseView(mainViewState) ? 'view-enter' : '';
+
+  /** Changes what fills the main area, as one layered cross-fade. */
+  const goToView = (next: Partial<MainViewState>) => {
+    const to = { ...mainViewState, ...next };
+    switchView(() => {
+      setMainView(to.mainView);
+      setShowInspector(to.showInspector);
+      setAstLayoutMode(to.astLayoutMode);
+    }, viewSwitchDirection(mainViewState, to));
+  };
+
+  // The Algebra CAS and the full-screen AST Explorer are pages over the
+  // graph; opening one closes the other, so closing whichever is shown
+  // returns to the graph. The AST's split layout is part of the graph page,
+  // so it is kept while the CAS is shown and is back when the graph returns.
+  const toggleAlgebraCas = () => {
+    if (mainView === 'sandbox') goToView({ mainView: 'graph' });
+    else goToView({ mainView: 'sandbox', showInspector: showInspector && astLayoutMode === 'split' });
+  };
+  const toggleAstExplorer = () => {
+    if (mainView === 'sandbox') goToView({ mainView: 'graph', showInspector: true });
+    else goToView({ showInspector: !showInspector });
+  };
 
   const [focusedCellId, setFocusedCellId] = useState<string | null>(null);
   const focusedIndex = focusedCellId ? expressions.findIndex((e) => e.id === focusedCellId) : -1;
@@ -88,6 +156,7 @@ export default function CroissantApp() {
   const [settingsTab, setSettingsTab] = useState<'appearance' | 'animation' | 'grid' | 'vectors' | 'performance'>('appearance');
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const keyboardTabPresence = usePresence(isKeyboardOpen);
 
   const handleOpenSettings = useCallback((tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => {
     if (tab) setSettingsTab(tab);
@@ -123,11 +192,15 @@ export default function CroissantApp() {
     const kv = (window as any).mathVirtualKeyboard;
 
     // The close tab sits on the keyboard's top edge, so it needs the
-    // keyboard's height. MathLive reports it only through boundingRect.
+    // keyboard's height. MathLive reports it only through boundingRect, and
+    // that leaves out the frame's 5px top padding, which put the tab inside
+    // the keyboard, over its top border. The height is kept
+    // while the keyboard closes so the tab can leave from where it was.
     const handleGeometryChange = () => {
       if (!kv) return;
       setIsKeyboardOpen(kv.visible);
-      setKeyboardHeight(kv.visible ? kv.boundingRect?.height ?? 0 : 0);
+      if (!kv.visible) return;
+      setKeyboardHeight((kv.boundingRect?.height ?? 0) + keyboardFrameTopInset());
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -278,14 +351,21 @@ export default function CroissantApp() {
               </span>
             )}
             <button
-              onClick={() => setMainView(mainView === 'graph' ? 'sandbox' : 'graph')}
+              onClick={toggleAlgebraCas}
               className={`whitespace-nowrap text-xs font-semibold px-2.5 py-1 rounded-md transition-colors cursor-pointer border ${
                 mainView === 'sandbox'
                   ? 'bg-primary/20 text-primary border-primary/40'
                   : 'bg-surface-hover text-text-secondary hover:text-text-primary border-border/60'
               }`}
             >
-              {mainView === 'sandbox' ? 'Grapher View' : 'Algebra CAS'}
+              {/* Both labels share one grid cell, so the button keeps the
+                  width of the longer one and the badge beside it stays put. */}
+              <span className="grid">
+                <span className={`col-start-1 row-start-1 ${mainView === 'sandbox' ? 'invisible' : ''}`}>Algebra CAS</span>
+                <span className={`col-start-1 row-start-1 ${mainView === 'sandbox' ? '' : 'invisible'}`} aria-hidden={mainView !== 'sandbox'}>
+                  Grapher View
+                </span>
+              </span>
             </button>
           </div>
         </div>
@@ -336,15 +416,18 @@ export default function CroissantApp() {
         <div className="flex-1 overflow-y-auto p-4 space-y-3 select-none flex flex-col">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={expressions} strategy={verticalListSortingStrategy}>
-              {expressions.map((expr) => (
+              {shownCells.map(({ cell: expr, leaving }) => (
                 <ExpressionRow
                   key={expr.id}
                   expr={expr}
+                  isLeaving={leaving}
+                  onLeft={finishLeaving}
+                  enterDelayMs={sampleStagger.get(expr.id)}
                   renderError={renderErrors[expr.id]}
                   updateExpression={updateExpression}
                   updateTextCell={updateTextCell}
                   updatePlainCell={updatePlainCell}
-                  deleteExpression={deleteExpression}
+                  deleteExpression={handleDeleteCell}
                   toggleVisibility={toggleVisibility}
                   setColor={setColor}
                   setVectorRenderMode={setVectorRenderMode}
@@ -353,7 +436,7 @@ export default function CroissantApp() {
                   setVectorLengthMode={setVectorLengthMode}
                   setVectorNormalize={setVectorNormalize}
                   onEnter={handleCellEnter}
-                  onBackspaceEmpty={deleteEmptyCellAndFocusNeighbour}
+                  onBackspaceEmpty={handleBackspaceEmpty}
                   onFocusRequestHandled={clearFocusRequest}
                   onFocusCell={handleFocusCell}
                   onPlay={handlePlay}
@@ -369,14 +452,14 @@ export default function CroissantApp() {
 
           {/* Desmos-style ghost row: same box as an empty math row (ExpressionRow:
               p-2 + 1px border around a 40px-tall content line, rounded-xl). */}
-          {/* Keyed by the cell count so it fades in again below a new cell. */}
+          {/* It is not animated itself: rows open and close their height
+              (cellMotion.ts), so it glides down and up with the list. */}
           <button
-            key={`ghost-${expressions.length}`}
             type="button"
             aria-label="Add expression"
             title="Add expression"
             onClick={() => addNewExpression(undefined, '', 'math')}
-            className="ghost-enter group w-full shrink-0 p-2 border border-dashed border-text-secondary/40 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
+            className="group w-full shrink-0 p-2 border border-dashed border-text-secondary/40 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
           >
             <span className="w-full h-10 flex items-center justify-center" aria-hidden="true">
               <Plus size={18} className="transition-transform group-hover:scale-110" />
@@ -388,7 +471,7 @@ export default function CroissantApp() {
               type="button"
               data-samples-toggle
               onClick={() => setSamplesOpen((open) => !open)}
-              className="self-center text-xs text-text-secondary hover:text-primary underline underline-offset-4 decoration-border hover:decoration-primary/60 transition-colors cursor-pointer"
+              className="hint-enter self-center text-xs text-text-secondary hover:text-primary underline underline-offset-4 decoration-border hover:decoration-primary/60 transition-colors cursor-pointer"
             >
               Start from a sample
             </button>
@@ -401,9 +484,14 @@ export default function CroissantApp() {
         {/* Bottom Toolbar */}
         <div className="h-14 border-t border-border flex items-center justify-between px-4 bg-surface shrink-0">
           <div className="flex items-center gap-2">
+            {/* Toggles: a second click closes the drawer (Escape does too). */}
             <button
-              onClick={() => handleOpenSettings()}
-              className="text-text-secondary hover:text-text-primary p-2 rounded-lg hover:bg-surface-hover transition-colors"
+              type="button"
+              aria-expanded={isSettingsOpen}
+              onClick={() => (isSettingsOpen ? setIsSettingsOpen(false) : handleOpenSettings())}
+              className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                isSettingsOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
+              }`}
               title="Visual Options & Settings"
             >
               <Settings size={20} />
@@ -416,7 +504,10 @@ export default function CroissantApp() {
                   else kv.show();
                 }
               }}
-              className="text-text-secondary hover:text-primary p-2 rounded-lg hover:bg-primary/10 transition-colors"
+              aria-pressed={isKeyboardOpen}
+              className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                isKeyboardOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-primary hover:bg-primary/10'
+              }`}
               title="Virtual Math Keyboard"
             >
               <Keyboard size={20} />
@@ -439,9 +530,11 @@ export default function CroissantApp() {
           </div>
 
           <button
-            onClick={() => setShowInspector(!showInspector)}
+            onClick={toggleAstExplorer}
+            aria-pressed={showInspector && mainView === 'graph'}
             className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm cursor-pointer ${
-              showInspector
+              // A split AST kept behind the CAS is not shown, so not pressed.
+              showInspector && mainView === 'graph'
                 ? 'bg-primary/20 text-primary ring-1 ring-primary/50'
                 : 'bg-surface-hover text-text-primary hover:bg-surface-hover/80'
             }`}
@@ -450,28 +543,35 @@ export default function CroissantApp() {
             AST Explorer
           </button>
         </div>
-        {samplesOpen && <SamplesPanel onChoose={loadSample} onClose={closeSamples} />}
+        {samplesPresence.mounted && (
+          <SamplesPanel
+            onChoose={loadSample}
+            onClose={closeSamples}
+            leaving={samplesPresence.leaving}
+            replaceCount={pageEmpty ? 0 : expressions.length}
+          />
+        )}
       </aside>
 
       {/* Main Area */}
       <main className="flex-1 relative bg-background flex flex-col min-w-0" ref={containerRef}>
         {mainView === 'sandbox' ? (
-          <div className="w-full h-full overflow-y-auto bg-background">
+          <div className={`w-full h-full overflow-y-auto bg-background ${viewEnter}`}>
             <AlgebraSandbox />
           </div>
         ) : showInspector && astLayoutMode === 'full' ? (
           /* AST Explorer Full Screen Main View (Default) */
-          <div className="w-full h-full z-10 animate-in fade-in duration-200">
+          <div className={`w-full h-full z-10 ${viewEnter}`}>
             <ASTExplorerPanel
               expressions={expressions}
-              onClose={() => setShowInspector(false)}
+              onClose={() => goToView({ showInspector: false })}
               layoutMode={astLayoutMode}
-              onToggleLayoutMode={() => setAstLayoutMode('split')}
+              onToggleLayoutMode={() => goToView({ astLayoutMode: 'split' })}
             />
           </div>
         ) : showInspector && astLayoutMode === 'split' ? (
           /* Split View Mode with Draggable Resizer */
-          <div className="w-full h-full flex flex-col relative overflow-hidden">
+          <div className={`w-full h-full flex flex-col relative overflow-hidden ${viewEnter}`}>
             {/* Top: Canvas Area */}
             <div
               style={{ height: `${100 - astSplitHeight}%` }}
@@ -500,19 +600,19 @@ export default function CroissantApp() {
             {/* Bottom: AST Panel Area */}
             <div
               style={{ height: `${astSplitHeight}%` }}
-              className="w-full z-10 overflow-hidden shadow-inner animate-in fade-in duration-200"
+              className="w-full z-10 overflow-hidden shadow-inner"
             >
               <ASTExplorerPanel
                 expressions={expressions}
-                onClose={() => setShowInspector(false)}
+                onClose={() => goToView({ showInspector: false })}
                 layoutMode={astLayoutMode}
-                onToggleLayoutMode={() => setAstLayoutMode('full')}
+                onToggleLayoutMode={() => goToView({ astLayoutMode: 'full' })}
               />
             </div>
           </div>
         ) : (
           /* Normal Full Canvas View */
-          <div className="relative w-full h-full">
+          <div className={`relative w-full h-full ${viewEnter}`}>
             <WebGLGraphCanvas
               expressions={expressions}
               animatingMatrixId={animatingMatrixId}
@@ -527,13 +627,16 @@ export default function CroissantApp() {
       </main>
 
       {/* Floating On-Screen Keyboard Close Tab (Seamless matching keyboard frame style) */}
-      {isKeyboardOpen && (
+      {keyboardTabPresence.mounted && (
         <button
           onClick={() => {
             const kv = (window as any).mathVirtualKeyboard;
             if (kv) kv.hide();
           }}
-          className="fixed left-6 z-[9999] bg-surface text-text-primary border-t border-x border-border/80 shadow-2xl rounded-t-xl px-4 py-1.5 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-2 cursor-pointer text-xs"
+          inert={keyboardTabPresence.leaving}
+          className={`fixed left-6 z-[9999] bg-surface text-text-primary border-t border-x border-border/80 shadow-[0_-5px_6px_rgb(0_0_0/0.08)] rounded-t-xl px-4 py-1.5 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-colors cursor-pointer text-xs ${
+            keyboardTabPresence.leaving ? 'pop pop-from-bottom pop-closed' : 'pop pop-from-bottom pop-delay'
+          }`}
           style={{ bottom: keyboardHeight }}
           title="Close Virtual Math Keyboard (Esc)"
         >

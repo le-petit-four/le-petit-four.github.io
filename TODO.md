@@ -43,6 +43,59 @@ when it is done.
   alternatives (ridge count and angle, line-art only, filled without
   outline) side by side and pick one.
 
+## Motion polish (reviewed 2026-11-28)
+
+Principles in [docs/brand.md](docs/brand.md#motion). Done: cell enter and
+exit with the ghost row gliding, `animate-in` entrances and interruptible
+`pop` transitions for popovers and panels (`src/index.css`,
+`hooks/usePresence.ts`), staggered sample loading, explicit-curve fades
+(`engine/curveFades.ts`), main-view cross-fades (`components/viewSwitch.ts`), the visibility dot, row notes, and the keyboard close tab
+sitting on the keyboard's edge.
+
+- [ ] **Implicit curves still appear and vanish at once.** They are drawn by
+  the shader; a fade needs a per-curve alpha uniform in
+  `engine/glsl-compiler.ts` and a frame loop like the overlay's.
+- [ ] **Loading a sample drops the old cells at once.** The new ones stagger
+  in; the old ones could fade out first (or cross-fade the list with a view
+  transition, as the theme switch does).
+- [ ] **Row notes push the row taller in one frame.** They fade in, but the
+  height jump below them is not animated. `cellMotion.ts` could open them
+  the same way it opens rows if it bothers anyone.
+- [ ] **The inspector's split resizes the graph at once.** The incoming view
+  fades in; animating the split height would resize the WebGL canvas every
+  frame, so it was left out.
+- [ ] **Fades must not depend on animation frames alone.** Frames are
+  paused in background tabs and starved in some embedded browsers. Curve
+  fades (`createFadeScheduler`) and row exits (`animateCellOut`) now have
+  timer backstops; anything new that waits for a frame or a `finish` event
+  to reach its end state needs one too.
+- [ ] **The keyboard close tab is white on MathLive's grey keyboard.** It now
+  sits exactly on the keyboard's top edge with a matching shadow, but the
+  colours still differ. Theming the keyboard with the app's tokens
+  (`--keyboard-*` variables in `src/index.css`) would make it one piece.
+- [ ] **Breaking a curve mid-edit: fade or not?** Typing `y=x` then `y=x+`
+  makes the cell invalid. The colour dot fades to its dashed "no curve" look,
+  and the curve now fades out over 150 ms too (`curveFades.ts`). Before the
+  fade timer fix the curve appeared not to fade at all, and that looked fine:
+  if an instant change reads better while typing, tell apart "invalid while
+  editing" (instant) from "hidden or deleted" (fade) in `stepCurveFades`.
+- [ ] **Backspace in an empty first cell does nothing.** It used to delete
+  the cell and pull every row below it up under the caret, which felt like
+  the page jumping (`planEmptyCellBackspace` in
+  `src/apps/croissant/hooks/emptyCellBackspace.ts`). The delete button still
+  removes it. Ideas if it needs revisiting: delete it but keep the caret in
+  place (focus the row that moves up without scrolling), or animate the rows
+  up more slowly in that one case.
+- [ ] **The vector side tag restarts its slide on every hover change.** It
+  is remounted when it switches between the chevron and the labelled form,
+  so moving the pointer quickly in and out of a row replays the 150 ms slide
+  each time. If that flickers, keep one element and animate only the label.
+- [ ] **Browsers without `@starting-style`** (Safari before 17.5, Firefox
+  before 129) show `pop` panels without an entrance; exits still animate.
+- [ ] **Check in a visible browser.** The built-in browser pane throttles
+  animations while hidden, so timings measured there are unreliable; check
+  new motion with the pane shown or in a normal browser tab.
+
 ## Maintenance
 
 - [ ] **Vendor chunks are still over 500 kB.** The sandbox is now split
@@ -51,6 +104,32 @@ when it is done.
   pre-minified file, so Vite's warning stays until they are loaded on demand
   (for example, the compute engine only when a cell is first parsed).
 - [ ] **`@types/node` is `^24` but CI and local development run Node 26.**
+
+- [ ] **Main-area views: one page over the graph at a time, for now.** The
+  Algebra CAS and the full-screen AST Explorer are pages over the graph, and
+  opening one closes the other (`goToView`, `toggleAlgebraCas` and
+  `toggleAstExplorer` in `src/apps/croissant/CroissantApp.tsx`), so closing
+  either returns to the graph. The AST's split layout is part of the graph
+  page: it is kept while the CAS is shown and is back with the graph. Design questions for later: should the two buttons look like one
+  segmented "Graph / AST / CAS" switch, should the AST's split layout be
+  allowed beside the CAS, and should the CAS button move next to the AST
+  button in the bottom bar instead of the header.
+- [ ] **Removable discontinuities and step functions (later; design
+  first).** Holes are drawn only where `extractDomainConstraints`
+  (`src/apps/croissant/engine/algebra/domain.ts`) finds a single forbidden
+  value, as for `sin(x)/x` at 0 (`plotExplicitY` in
+  `src/apps/croissant/engine/plotters.ts` evaluates the limit beside it and
+  draws an open circle). This is not systematic: `y = x/x` should be the
+  line `y = 1` with a hole at 0, and similar cancelling factors elsewhere
+  should be too. Step functions need their own handling: `floor`, `ceil`,
+  the fractional part, `round`, `sign` and future piecewise or stepwise
+  definitions should draw a break at each jump (no vertical connecting
+  line) with a filled dot on the side that owns the value and an open dot
+  on the other. The plotter today has no idea which side a jump's value
+  belongs to, and the shader (implicit curves) draws none of this. Kept
+  out of the motion work on purpose, since the logic grows quickly: decide
+  how jumps and holes are represented (from the AST, from sampling, or
+  both) before building it.
 
 ## Known limitations
 

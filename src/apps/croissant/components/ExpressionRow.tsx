@@ -7,6 +7,8 @@ import TextCellInput from './TextCellInput';
 import PlainCellInput from './PlainCellInput';
 import type { CellInputHandle } from './cellInputHandle';
 import { sortableRowStyle } from './sortableRowStyle';
+import { animateCellIn, animateCellOut } from './cellMotion';
+import { usePresence } from '../hooks/usePresence';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { GRAPH_COLORS } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
@@ -43,6 +45,18 @@ interface ExpressionRowProps {
   updateSetting?: <K extends keyof VisualSettings>(key: K, value: VisualSettings[K]) => void;
   onOpenSettings?: (tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => void;
   sidebarWidth?: number;
+  /**
+   * The cell has been deleted and this row is closing (useLeavingCells). The
+   * row is inert while it closes and calls `onLeft` when it is done.
+   */
+  isLeaving?: boolean;
+  /** Called with this cell's id once a leaving row has closed. Must be stable. */
+  onLeft?: (id: string) => void;
+  /**
+   * Fade the row in after this many ms when it mounts (a loaded sample fills
+   * the page top to bottom). Read once, at mount; no height animation.
+   */
+  enterDelayMs?: number;
 }
 
 const ExpressionRow = memo(({
@@ -69,8 +83,11 @@ const ExpressionRow = memo(({
   updateSetting,
   onOpenSettings,
   sidebarWidth = 420,
+  isLeaving = false,
+  onLeft,
+  enterDelayMs,
 }: ExpressionRowProps) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: expr.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: expr.id, disabled: isLeaving });
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showVectorPopover, setShowVectorPopover] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -78,10 +95,11 @@ const ExpressionRow = memo(({
   // A newly created cell grows out of the ghost row (index.css, .cell-enter).
   // Decided once at mount: `isNew` is cleared as soon as the cell takes focus,
   // which is before the animation ends.
-  const [isEntering, setIsEntering] = useState(() => !!expr.isNew);
+  const [isEntering, setIsEntering] = useState(() => !!expr.isNew || enterDelayMs !== undefined);
+  const [enterDelay] = useState(enterDelayMs);
   // Viewport position of this row, for the fixed-position vector chevron and
   // popover that sit outside the sidebar's scroll container. null until measured.
-  const [rowAnchor, setRowAnchor] = useState<{ top: number; visible: boolean } | null>(null);
+  const [rowAnchor, setRowAnchor] = useState<{ top: number; height: number; visible: boolean } | null>(null);
 
   const rowRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | null>(null);
@@ -116,6 +134,9 @@ const ExpressionRow = memo(({
 
   const hasContent = mathExpr ? (!!mathExpr.mathjsString && !mathExpr.error) : false;
   const isRowActive = isHovered || isFocused;
+  // Popovers stay mounted briefly after closing, for their exit animation.
+  const colorPickerPresence = usePresence(showColorPicker);
+  const vectorPopoverPresence = usePresence(showVectorPopover);
   const displayColor = mathExpr ? resolveVisibleColor(mathExpr.color, settings?.theme) : 'var(--color-primary)';
 
   const updateRowTop = useCallback(() => {
@@ -126,7 +147,10 @@ const ExpressionRow = memo(({
     // Hide the chevron while its row is scrolled out of the list.
     const visible = !bounds || (rect.top + 12 < bounds.bottom && rect.top + 20 > bounds.top);
     const top = Math.round(rect.top);
-    setRowAnchor((prev) => (prev && prev.top === top && prev.visible === visible ? prev : { top, visible }));
+    const height = Math.round(rect.height);
+    setRowAnchor((prev) => (
+      prev && prev.top === top && prev.height === height && prev.visible === visible ? prev : { top, height, visible }
+    ));
   }, []);
   const popoverTop = rowAnchor ? Math.max(60, Math.min(window.innerHeight - 320, rowAnchor.top)) : 60;
 
@@ -172,7 +196,9 @@ const ExpressionRow = memo(({
   useEffect(() => {
     if (!focusRequest) return;
     const active = document.activeElement;
-    const focusIsFree = !active || active === document.body || !!rowRef.current?.contains(active);
+    // Focus left in a deleted row that is still closing (inert) is free too.
+    const focusIsFree = !active || active === document.body || !!rowRef.current?.contains(active)
+      || !!active.closest('[inert]');
     if (focusIsFree) inputRef.current?.focusAt(focusRequest.caret);
     onFocusRequestHandled?.(exprId);
   }, [focusRequest, exprId, onFocusRequestHandled]);
@@ -219,6 +245,24 @@ const ExpressionRow = memo(({
     };
   }, [isVectorRow, updateRowTop]);
 
+  // A new row opens from zero height so the rows below it, and the ghost row,
+  // slide down to make room (cellMotion.ts). Once, at mount, before paint.
+  const opensOnMountRef = useRef(!!expr.isNew);
+  useLayoutEffect(() => {
+    if (!opensOnMountRef.current) return;
+    const animation = animateCellIn(rowRef.current);
+    return () => animation?.cancel();
+  }, []);
+
+  // A deleted row closes to zero height, then asks to be unmounted. Started
+  // once: a later render while it closes must not restart it.
+  const exitStartedRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!isLeaving || exitStartedRef.current) return;
+    exitStartedRef.current = true;
+    animateCellOut(rowRef.current, () => onLeft?.(exprId));
+  }, [isLeaving, onLeft, exprId]);
+
   const style = sortableRowStyle(
     transform,
     transition,
@@ -232,8 +276,10 @@ const ExpressionRow = memo(({
         setNodeRef(node);
         (rowRef as any).current = node;
       }}
-      style={style}
+      style={enterDelay !== undefined && isEntering ? { ...style, animationDelay: `${enterDelay}ms` } : style}
       data-cell-id={expr.id}
+      inert={isLeaving}
+      aria-hidden={isLeaving || undefined}
       onMouseEnter={() => {
         updateRowTop();
         setIsHovered(true);
@@ -256,7 +302,7 @@ const ExpressionRow = memo(({
         isNoteCell
           ? 'bg-transparent border border-transparent hover:bg-surface/30 hover:border-border/30 focus-within:bg-background focus-within:border-primary/40'
           : 'bg-background border border-border focus-within:border-primary/50'
-      } ${isDragging ? 'border-primary shadow-lg scale-[1.02]' : ''} ${isEntering ? 'cell-enter' : ''}`}
+      } ${isDragging ? 'border-primary shadow-lg scale-[1.02]' : ''} ${isEntering ? 'cell-enter' : ''} ${isLeaving ? 'cell-exit' : ''}`}
     >
       {/* Drag strip: the row's whole left edge, full height, up to the colour
           dot, so a row can be picked up without aiming for the grip dots.
@@ -316,15 +362,23 @@ const ExpressionRow = memo(({
                       backgroundColor: expr.visible ? `${displayColor}35` : ''
                     }}
                   >
-                    {expr.visible && (
-                      <div className="w-full h-full rounded-full m-auto" style={{ backgroundColor: displayColor, transform: 'scale(0.5)' }}></div>
-                    )}
+                    {/* The inner dot shrinks away when hidden and grows back when shown. */}
+                    <div
+                      className="w-full h-full rounded-full m-auto transition-transform duration-150 ease-out"
+                      style={{ backgroundColor: displayColor, transform: expr.visible ? 'scale(0.5)' : 'scale(0)' }}
+                    ></div>
                   </div>
                 </button>
               )}
 
-              {showColorPicker && hasContent && mathExpr && (
-                <div ref={colorPickerRef} className="absolute left-0 top-10 z-50 bg-surface border border-border p-3 rounded-xl shadow-xl flex flex-col gap-3 min-w-[140px]">
+              {colorPickerPresence.mounted && hasContent && mathExpr && (
+                <div
+                  ref={colorPickerRef}
+                  inert={colorPickerPresence.leaving}
+                  className={`absolute left-0 top-10 z-50 bg-surface border border-border p-3 rounded-xl shadow-xl flex flex-col gap-3 min-w-[140px] origin-top-left ${
+                    colorPickerPresence.leaving ? 'pop pop-zoom pop-closed' : 'pop pop-zoom'
+                  }`}
+                >
                   <div className="grid grid-cols-3 gap-2">
                     {GRAPH_COLORS.map(c => {
                       const swatchColor = resolveVisibleColor(c, settings?.theme);
@@ -404,15 +458,26 @@ const ExpressionRow = memo(({
       {/* External > Chevron Trigger & Graph-Side Popover (Outside cell, attached to sidebar right border) */}
       {mathExpr && mathExpr.isVector && settings && updateSetting && (
         <>
-          {!showVectorPopover && rowAnchor?.visible && (
+          {/* Hidden while the row is dragged: the drag transform makes the
+              row the tag's containing block, which would throw it off. */}
+          {!showVectorPopover && !isDragging && rowAnchor?.visible && (
             <button
               aria-label="Vector field options"
               onClick={toggleVectorPopover}
-              style={{ left: `${sidebarWidth + 1}px`, top: `${(rowAnchor?.top ?? 0) + 8}px` }}
-              className={`fixed z-30 flex items-center justify-center transition-all cursor-pointer rounded-r-xl border-l-0 ${
+              // Remounted when it switches form, so each form slides out
+              // from behind the sidebar edge.
+              key={isRowActive ? 'tag-open' : 'tag-closed'}
+              // Centred on the row: top is the row's middle, and the tag is
+              // pulled up by half its own height.
+              style={{ left: `${sidebarWidth + 1}px`, top: `${(rowAnchor?.top ?? 0) + (rowAnchor?.height ?? 0) / 2}px` }}
+              /* Its size switches at once between the chevron and the
+                 labelled form; only a short slide from the left and the
+                 colours animate. Growing it (transition-all) read as a
+                 jarring zoom on so small a tag. */
+              className={`fixed z-30 -translate-y-1/2 flex items-center justify-center transition-colors cursor-pointer rounded-r-xl border-l-0 animate-in fade-in slide-in-from-left-2 duration-150 ${
                 isRowActive
                   ? 'px-2.5 py-1 bg-surface/95 text-primary border border-primary/50 shadow-xl gap-1.5 text-xs font-semibold hover:bg-surface'
-                  : 'w-5 h-7 bg-surface/90 text-text-secondary hover:text-primary border border-border shadow-md hover:w-6'
+                  : 'w-5 h-7 bg-surface/90 text-text-secondary hover:text-primary border border-border shadow-md'
               }`}
               title="Vector Field Options"
             >
@@ -426,11 +491,14 @@ const ExpressionRow = memo(({
             </button>
           )}
 
-          {showVectorPopover && (
+          {vectorPopoverPresence.mounted && (
             <div
               ref={vectorPopoverRef}
+              inert={vectorPopoverPresence.leaving}
               style={{ left: `${sidebarWidth + 10}px`, top: `${popoverTop}px` }}
-              className="fixed z-50 w-72 bg-surface/95 backdrop-blur-md border border-border p-4 rounded-2xl shadow-2xl flex flex-col gap-3.5 animate-in fade-in zoom-in-95 text-xs text-text-primary"
+              className={`fixed z-50 w-72 bg-surface/95 backdrop-blur-md border border-border p-4 rounded-2xl shadow-2xl flex flex-col gap-3.5 origin-top-left text-xs text-text-primary ${
+                vectorPopoverPresence.leaving ? 'pop pop-zoom pop-closed' : 'pop pop-zoom'
+              }`}
             >
               <div className="flex items-center justify-between border-b border-border pb-2">
                 <div className="flex items-center gap-1.5 font-bold text-text-primary">
@@ -606,22 +674,25 @@ const ExpressionRow = memo(({
       )}
 
       {/* Inline Errors */}
+      {/* Notes under the row fade in once, when they first appear
+          (row-note-enter); a message that changes while typing does not
+          animate again. */}
       {mathExpr && !mathExpr.error && mathExpr.displayOnly && (
-        <div className="flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-text-secondary">
+        <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-text-secondary">
           <Info size={14} className="shrink-0" />
           <span className="truncate" title={mathExpr.displayOnly}>{mathExpr.displayOnly}</span>
         </div>
       )}
 
       {mathExpr && !mathExpr.error && renderError && (
-        <div className="flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-amber-400">
+        <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-amber-400">
           <AlertCircle size={14} className="shrink-0 text-amber-400" />
           <span className="truncate" title={renderError}>{renderError}</span>
         </div>
       )}
 
       {mathExpr && mathExpr.error && (
-        <div className="flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-red-400 font-medium animate-in fade-in">
+        <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-red-400 font-medium">
           <AlertCircle size={14} className="shrink-0 text-red-400" />
           <span className="truncate" title={mathExpr.error}>{mathExpr.error}</span>
         </div>

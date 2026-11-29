@@ -5,6 +5,9 @@ import type { VisualSettings } from '../hooks/useVisualSettings';
 import { generateFragmentShader } from '../engine/glsl-compiler';
 import { buildGraphScene, createSceneCaches, type SceneCaches } from '../engine/graphScene';
 import { plotExplicitY, plotExplicitX, drawTransformedGrid } from '../engine/plotters';
+import { createCurveFades, createFadeScheduler, stepCurveFades } from '../engine/curveFades';
+import type { SceneExplicit } from '../engine/graphScene';
+import { prefersReducedMotion } from './cellMotion';
 
 import { formatNumber } from '../engine/numberFormatter';
 import { computeBackingSize, DEFAULT_MAX_CANVAS_DIM } from '../engine/canvasSizing';
@@ -253,6 +256,12 @@ export default function WebGLGraphCanvas({
     onRenderErrors({ ...scene.glslErrors, ...shaderFailures });
   }, [scene.glslErrors, shaderFailures, onRenderErrors]);
 
+  // Explicit curves fade in and out as they appear and disappear (curveFades.ts).
+  const curveFadesRef = useRef(createCurveFades<SceneExplicit>());
+  const renderCanvasRef = useRef<() => void>(() => {});
+  const [fadeScheduler] = useState(() => createFadeScheduler(() => renderCanvasRef.current()));
+  useEffect(() => () => fadeScheduler.cancel(), [fadeScheduler]);
+
   // Main Render Loop (WebGL + Canvas2D Overlay)
   const renderCanvas = useCallback(() => {
     const gl = glRef.current;
@@ -411,9 +420,12 @@ export default function WebGLGraphCanvas({
       }
     }
 
-    // Render Explicit Functions
-    if (cpuExplicit && cpuExplicit.length > 0) {
-      for (const expr of cpuExplicit) {
+    // Render Explicit Functions, each at its fade opacity.
+    const fades = stepCurveFades(curveFadesRef.current, cpuExplicit ?? [], performance.now(), !prefersReducedMotion());
+    if (fades.animating) fadeScheduler.request();
+    if (fades.draw.length > 0) {
+      for (const { item: expr, alpha } of fades.draw) {
+        ctx.globalAlpha = alpha;
         ctx.strokeStyle = expr.color;
         ctx.lineWidth = 2.5 * dpr;
         ctx.lineJoin = 'round';
@@ -430,6 +442,7 @@ export default function WebGLGraphCanvas({
         }
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
     }
 
     // Render Vectors / Vector Fields with Dynamic Zoom Step & User Settings
@@ -641,7 +654,7 @@ export default function WebGLGraphCanvas({
         }
       }
     }
-  }, [cpuVectors, cpuMatrices, cpuExplicit, animatingMatrixId, settings]);
+  }, [cpuVectors, cpuMatrices, cpuExplicit, animatingMatrixId, settings, fadeScheduler]);
 
   // Internal matrix animation loop
   useEffect(() => {
@@ -681,7 +694,10 @@ export default function WebGLGraphCanvas({
   }, [animatingMatrixId, settings?.matrixAnimationDuration, renderCanvas]);
 
   // Hook into render loop when bounds or animations change
-  useEffect(() => renderCanvas());
+  useEffect(() => {
+    renderCanvasRef.current = renderCanvas;
+    renderCanvas();
+  });
 
   // Setup Resize Observer for aspect ratio locking
   useEffect(() => {

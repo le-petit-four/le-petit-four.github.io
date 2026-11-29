@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState, type KeyboardEvent as ReactK
 import { Plus, X, Grid2X2, Sigma, Calculator, Triangle, Sparkles, FileText, AlignLeft, ChevronDown, type LucideIcon } from 'lucide-react';
 import '../engine/mathliveSetup';
 import { TEMPLATE_OPTIONS, type TemplateOption } from './templateOptions';
+import { usePresence } from '../hooks/usePresence';
 
 interface NewCellPopoverProps {
   onAddMathCell: (initialLatex?: string) => void;
@@ -116,6 +117,9 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
 
   const menuOpen = openPanel === 'menu';
   const templatesOpen = openPanel === 'templates';
+  // Both stay mounted briefly after closing, for their exit animation.
+  const menuPresence = usePresence(menuOpen);
+  const templatesPresence = usePresence(templatesOpen);
 
   const menuItems: NewCellMenuItem[] = [
     {
@@ -246,15 +250,16 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
             <ChevronDown size={13} className={`shrink-0 text-text-secondary transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
           </button>
 
-          {menuOpen && (
+          {menuPresence.mounted && (
             <div
               id={menuId}
               role="menu"
               aria-labelledby={menuButtonId}
               onKeyDown={handleMenuKeyDown}
+              inert={menuPresence.leaving}
               className={`absolute left-0 z-50 min-w-full w-max bg-surface/95 backdrop-blur-md border border-border p-1 rounded-xl shadow-2xl flex flex-col ${
-                dropDirection === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-              }`}
+                dropDirection === 'up' ? 'bottom-full mb-1.5 origin-bottom-left' : 'top-full mt-1.5 origin-top-left'
+              } ${menuPresence.leaving ? 'pop pop-zoom pop-closed' : 'pop pop-zoom'}`}
             >
               {menuItems.map((item, index) => (
                 <button
@@ -295,9 +300,10 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
       </div>
 
       {/* Templates Flyout */}
-      {templatesOpen && (
+      {templatesPresence.mounted && (
         <div
           id={templatesId}
+          inert={templatesPresence.leaving}
           role="dialog"
           aria-label="Insert structure template"
           onKeyDown={(e) => {
@@ -308,9 +314,9 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
               templatesButtonRef.current?.focus();
             }
           }}
-          className={`absolute left-0 w-full z-50 bg-surface/95 backdrop-blur-md border border-border p-3 rounded-2xl shadow-2xl flex flex-col gap-2.5 animate-in fade-in zoom-in-95 ${
-            dropDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
-          }`}
+          className={`absolute left-0 w-full z-50 bg-surface/95 backdrop-blur-md border border-border p-3 rounded-2xl shadow-2xl flex flex-col gap-2.5 ${
+            dropDirection === 'up' ? 'bottom-full mb-2 origin-bottom-right' : 'top-full mt-2 origin-top-right'
+          } ${templatesPresence.leaving ? 'pop pop-zoom pop-closed' : 'pop pop-zoom'}`}
         >
           <div className="flex items-center justify-between border-b border-border pb-2">
             <div className="flex items-center gap-1.5 font-serif font-semibold text-sm text-text-primary min-w-0">

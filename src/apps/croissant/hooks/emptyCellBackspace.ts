@@ -22,15 +22,17 @@ export interface EmptyCellBackspacePlan {
 }
 
 /**
- * The previous cell takes focus with the caret at its end. If the empty cell
- * is the first one, the cell that moves into its place takes focus with the
- * caret at its start. The only cell is never deleted (returns null).
+ * The previous cell takes focus with the caret at its end. The first cell is
+ * never deleted this way (returns null), nor the only one: with nothing
+ * above it, deleting it pulled every other row up under the caret, which
+ * felt like the page jumping rather than the cell going. The delete button
+ * still removes it. (Revisit if a first-cell Backspace should, say, merge
+ * into the cell below or leave the caret in place; TODO.md.)
  */
 export function planEmptyCellBackspace(ids: readonly string[], id: string): EmptyCellBackspacePlan | null {
   const index = ids.indexOf(id);
-  if (index < 0 || ids.length < 2) return null;
-  if (index > 0) return { deleteId: id, focusId: ids[index - 1], caret: 'end' };
-  return { deleteId: id, focusId: ids[1], caret: 'start' };
+  if (index < 1) return null;
+  return { deleteId: id, focusId: ids[index - 1], caret: 'end' };
 }
 
 /** Removes a cell by id. Shared by the delete button and the Backspace path. */

@@ -20,8 +20,9 @@ describe('planEmptyCellBackspace', () => {
     expect(planEmptyCellBackspace(['a', 'b', 'c'], 'c')).toEqual({ deleteId: 'c', focusId: 'b', caret: 'end' });
   });
 
-  it('for the first cell, focuses the cell that takes its place, at its start', () => {
-    expect(planEmptyCellBackspace(['a', 'b', 'c'], 'a')).toEqual({ deleteId: 'a', focusId: 'b', caret: 'start' });
+  // Deleting the first cell pulled every row below it up under the caret.
+  it('never deletes the first cell', () => {
+    expect(planEmptyCellBackspace(['a', 'b', 'c'], 'a')).toBeNull();
   });
 
   it('never deletes the only cell, and ignores unknown ids', () => {
@@ -47,10 +48,10 @@ describe('applyEmptyCellBackspace / clearCellFocusRequest', () => {
   });
 
   it('clears a focus request', () => {
-    const next = applyEmptyCellBackspace(cells, 'a', 3);
-    expect(next[0]).toEqual({ id: 'b', focusRequest: { token: 3, caret: 'start' } });
-    const cleared = clearCellFocusRequest(next, 'b');
-    expect(cleared[0]).toEqual({ id: 'b' });
+    const next = applyEmptyCellBackspace(cells, 'b', 3);
+    expect(next[0]).toEqual({ id: 'a', focusRequest: { token: 3, caret: 'end' } });
+    const cleared = clearCellFocusRequest(next, 'a');
+    expect(cleared[0]).toEqual({ id: 'a' });
     expect('focusRequest' in cleared[0]).toBe(false);
   });
 });
@@ -140,17 +141,15 @@ describe('Backspace in an empty cell (rendered rows)', () => {
     expect((api!.expressions[0] as PlainCellItem).content).toBe('hello');
   });
 
-  it('removes an empty first cell and focuses the next cell with the caret at its start', () => {
+  it('keeps an empty first cell and does not consume the key', () => {
     renderSidebar([plain('a', ''), plain('b', 'world')]);
     const [first] = textareas();
     act(() => first.focus());
-    backspace(first);
+    const ev = backspace(first);
 
-    expect(ids()).toEqual(['b']);
-    const [remaining] = textareas();
-    expect(document.activeElement).toBe(remaining);
-    expect(remaining.selectionStart).toBe(0);
-    expect(remaining.selectionEnd).toBe(0);
+    expect(ev.defaultPrevented).toBe(false);
+    expect(ids()).toEqual(['a', 'b']);
+    expect(document.activeElement).toBe(first);
   });
 
   it('keeps the only cell and does not consume the key', () => {

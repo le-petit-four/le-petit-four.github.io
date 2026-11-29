@@ -105,6 +105,14 @@ math cell), `VisualSettingsDrawer.tsx` with
 (`ASTExplorerPanel.tsx`, `VisualAST.tsx`, `engine/astLayout.ts`). The
 header's "Algebra CAS" button opens `AlgebraSandbox.tsx`, which shows how
 one expression is parsed and classified.
+Rows open and close their height as cells are created and deleted
+(`components/cellMotion.ts`); a deleted row stays mounted, inert, until it
+has closed (`hooks/useLeavingCells.ts`). Popovers and panels do the same
+with `hooks/usePresence.ts` and the interruptible `pop` transition classes
+in `src/index.css` (no animation plugin is installed). Switching the main
+view (graph, inspector, Algebra CAS) goes through `switchView`
+(`components/viewSwitch.ts`), a view-transition cross-fade. Motion rules are
+in `docs/brand.md`.
 
 ## Things that are not built
 

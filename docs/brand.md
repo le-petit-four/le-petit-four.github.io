@@ -82,6 +82,56 @@ the weakest pair for contrast.
 - UI text: the existing sans-serif.
 - Numbers and code inside Croissant: a monospace font.
 
+## Motion
+
+Motion explains where things came from and went; it is never decoration.
+
+- **Short.** 150 ms for hover and colour changes, 200 to 240 ms for things
+  that appear, move or leave. Nothing over 300 ms except the theme
+  cross-fade and the matrix animation the user starts.
+- **Three curves, all starting from rest** (`--ease-enter`, `--ease-exit`,
+  `--ease-move` in `src/index.css`): enter `cubic-bezier(0.3, 0, 0, 1)`
+  (gentle start, long soft landing), exit `cubic-bezier(0.4, 0, 1, 1)`
+  (gentle start, accelerating away), layout `cubic-bezier(0.4, 0, 0.2, 1)`
+  (gentle at both ends). Because none starts at full speed, a motion that
+  is reversed mid-way turns round smoothly. Plain `ease` for colour fades.
+- **Interruptible.** Anything that opens and closes uses CSS transitions,
+  not keyframes, so a second click reverses it from where it is instead of
+  jumping to an end and starting over.
+- **Things come from somewhere.** A new cell grows out of the ghost row and a
+  deleted one goes back to a dashed outline. A popover grows from its button,
+  a panel slides from the edge it is attached to.
+- **Layout moves, it does not jump.** When a row opens or closes, the rows
+  below it and the ghost row glide (row heights animate,
+  `src/apps/croissant/components/cellMotion.ts`). A dropped row settles into
+  its slot (`settleDroppedRow`).
+- **Exits mirror entrances**, a little faster, and the leaving element is
+  inert at once so it cannot take focus or clicks.
+- **Reduced motion** (`prefers-reduced-motion: reduce`) turns all of it off:
+  every animation class in `src/index.css` is listed in its media query, and
+  script animations go through `prefersReducedMotion()` in `cellMotion.ts`.
+- **Where it lives.** CSS keyframes in `src/index.css` for looks (opacity,
+  border, scale); the Web Animations API for anything that needs measuring
+  (heights, FLIP moves). No animation library. Popovers and panels use the
+  `pop` transition classes (`pop pop-zoom`, `pop-from-*`, plus `pop-closed`
+  while closing), kept mounted for the exit by `usePresence`; give popovers
+  an `origin-*` at their button. Things that only appear use the one-shot
+  `animate-in fade-in ...` classes. Main-view switches are view transitions
+  (`components/viewSwitch.ts`).
+- **The graph is the base page and stays pinned.** Pages laid over it (the
+  Algebra CAS, the full-screen AST Explorer) rise in on top of a still
+  graph and fade out on top of it when closed; the graph itself never fades
+  or moves in a view switch. The AST's split layout counts as the graph.
+- **Rows do not transform.** A row is the containing block for fixed
+  elements inside it (the vector tag and popover), so its animations use
+  opacity, colour and height, never `transform` or `scale`.
+- **The end state never waits on a frame.** Anything that finishes on an
+  animation frame or a `finish` event also gets a timer, so a paused or
+  throttled page still lands in the right state.
+- **Small things do not zoom.** A tag or badge a few pixels across that
+  changes size switches at once and transitions only its colours; scaling
+  something that small reads as a jolt, not a movement.
+
 ## Marks
 
 - **Petit Four:** four rounded iced squares in a 2×2 grid, in Framboise

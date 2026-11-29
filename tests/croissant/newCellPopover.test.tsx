@@ -40,8 +40,11 @@ function renderPopover(withPlain = true) {
 }
 
 const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
-const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+// A closed menu or flyout stays mounted, inert, for its exit animation
+// (usePresence), so "open" means present and not inert.
+const menu = () => document.querySelector<HTMLElement>('[role="menu"]:not([inert])');
+const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"]:not([inert]) [role="menuitem"]')];
+const flyout = () => document.querySelector('[role="dialog"]:not([inert])');
 const templatesButton = () =>
   [...document.querySelectorAll('button')].find((b) => b.textContent === 'Templates')!;
 
@@ -129,10 +132,10 @@ describe('NewCellPopover: New cell menu', () => {
 
     act(() => templatesButton().click());
     expect(menu()).toBeNull();
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(flyout()).not.toBeNull();
 
     act(() => trigger().click());
     expect(menu()).not.toBeNull();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(flyout()).toBeNull();
   });
 });

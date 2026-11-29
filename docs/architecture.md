@@ -64,6 +64,8 @@ The UI is structured around React 19 functional components utilizing strict Type
    - The cell list (`CellItem = MathCellItem | TextCellItem | PlainCellItem`) from `useExpressions.ts`.
    - Visual settings from `useVisualSettings.ts` (persisted to `localStorage`, as is the sidebar width).
    - UI state: the AST Explorer toggle and layout (`showInspector`, `astLayoutMode`), the Algebra CAS sandbox view (`mainView`, rendering `AlgebraSandbox.tsx`), the settings drawer and per-cell render errors.
+   - What fills the main area changes only through `goToView`. The graph is the base page; the Algebra CAS and the full-screen AST Explorer are pages over it, and opening one closes the other. The AST's split layout belongs to the graph page, so it is kept while the CAS is shown. Each change is a view-transition cross-fade (`components/viewSwitch.ts`) in which the graph never moves.
+   - Deleted cells leave state at once (the graph drops them), but their rows stay on screen, inert, while they close (`useLeavingCells.ts`, `components/cellMotion.ts`). Popovers and panels stay mounted for their exit the same way (`usePresence.ts`). The motion rules are in [brand.md](./brand.md#motion).
    - The viewport bounds and grid step are not React state here: `WebGLGraphCanvas.tsx` keeps the bounds in refs and derives the grid step from the zoom level on every frame.
 3. **`ExpressionRow.tsx`**: Individual draggable cell container. Wrapped in `@dnd-kit/sortable` for fluid drag-and-drop re-ordering. Polymorphically delegates rendering to:
    - **`MathInput.tsx`**: WYSIWYG LaTeX input wrapper around `<math-field>` from MathLive. *See [mathlive-latex.md](./mathlive-latex.md).*
@@ -99,6 +101,7 @@ Each math cell is parsed and classified on its own. There is **no variable scope
 
 ### Canvas 2D Overlay (explicit curves, vectors, matrices)
 - Explicit curves are evaluated with compiled mathjs functions on the CPU via `plotExplicitY` / `plotExplicitX` in `src/apps/croissant/engine/plotters.ts`, using **Adaptive Recursive Subdivision**, asymptote breaks and open-circle markers at domain holes.
+- Explicit curves fade in and out over 150 ms as they appear and disappear (added, deleted, hidden, or broken while editing); editing a curve that stays valid does not fade it. The bookkeeping is in `src/apps/croissant/engine/curveFades.ts`, and a timer backs up the animation frames so a curve always reaches its final state even where frames are paused. Implicit curves do not fade.
 - Vector fields, constant vectors and 2x2 matrix grid transforms (`drawTransformedGrid`) are drawn on the same overlay, which is redrawn on every pan or zoom.
 - Without WebGL the overlay also paints the background and axes, so explicit curves, vectors and matrices still draw.
 
@@ -138,4 +141,5 @@ This guarantees that the point under the cursor remains stationary on screen dur
 - **[mathlive-latex.md](./mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS styling, and backspace event handling.
 - **[react-vite.md](./react-vite.md)**: Web application tech stack, Vite build architecture, Tailwind CSS v4, and GitHub Pages deployment.
 - **[infrastructure-and-tools.md](./infrastructure-and-tools.md)**: Oxlint, Vitest test suite, and CI/CD pipelines.
+- **[brand.md](./brand.md)**: Names, colours, type and the motion rules (durations, easing curves, what animates and how).
 - **[roadmap.md](./roadmap.md)**: Planned features, including those not built yet (cross-row variable scope, a CPU path for implicit curves).

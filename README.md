@@ -33,7 +33,16 @@ Type maths as you would write it, and see it drawn.
 - **Notes between rows:** Markdown text cells with inline `$math$` and a live
   preview, and plain-text cells.
 - **Arrange freely:** drag rows to reorder, choose templates for new cells, and
-  inspect any expression's syntax tree in the AST Explorer.
+  inspect any expression's syntax tree in the AST Explorer, full screen or
+  split with the graph.
+- **Samples:** start a page from a ready-made example (the Croissant logo,
+  curves and asymptotes, implicit curves, a vector field, a matrix
+  transform).
+- **Algebra CAS view:** step through how one expression is parsed,
+  simplified and classified.
+- **Calm motion:** rows open and close, curves fade in and out, and panels
+  can be reversed mid-way; everything turns off with the system's reduced
+  motion setting.
 - **Themes:** "Shop window" (light), "Night bakery" (dark) and "Midnight"
   (true black), following the system by default.
 

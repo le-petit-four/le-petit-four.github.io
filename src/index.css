@@ -177,11 +177,12 @@
 }
 
 /* A new cell grows out of the ghost row: it starts dashed and see-through,
-   like the ghost, and fills in to a solid row (ExpressionRow). */
+   like the ghost, and fills in to a solid row (ExpressionRow). No transform
+   here or in cell-exit: a transformed row becomes the containing block of its
+   fixed-position vector tag, which then jumped away from the row. */
 @keyframes cell-enter {
   from {
     opacity: 0.35;
-    transform: scale(0.985);
     border-style: dashed;
     border-color: color-mix(in srgb, var(--color-text-secondary) 40%, transparent);
     background-color: transparent;
@@ -189,18 +190,196 @@
   }
 }
 .cell-enter {
-  animation: cell-enter 240ms cubic-bezier(0.2, 0, 0, 1);
+  /* backwards: a staggered row (a loaded sample) waits in its start state. */
+  animation: cell-enter 240ms var(--ease-enter) backwards;
 }
 
-/* The ghost row drops into its new place below the cell it just made. */
-@keyframes ghost-enter {
-  from {
+/* A deleted cell goes back the way it came: it fades to a dashed outline
+   while cellMotion.ts closes its height, so the rows below slide up. */
+@keyframes cell-exit {
+  to {
     opacity: 0;
-    transform: translateY(-6px);
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--color-text-secondary) 40%, transparent);
+    background-color: transparent;
+    box-shadow: none;
   }
 }
-.ghost-enter {
-  animation: ghost-enter 200ms cubic-bezier(0.2, 0, 0, 1) 60ms backwards;
+.cell-exit {
+  animation: cell-exit 200ms var(--ease-move) forwards;
+  pointer-events: none;
+}
+
+/* Fades in what appears once a page is emptied ("Start from a sample"). */
+@keyframes hint-enter {
+  from {
+    opacity: 0;
+  }
+}
+.hint-enter {
+  animation: hint-enter 200ms ease 120ms backwards;
+}
+
+/* Motion curves. Both enter and exit start from zero speed, so a panel that
+   is reversed mid-way (closed while still opening, or reopened while
+   closing) eases into the new direction instead of jolting.
+     --ease-enter: gentle start, long soft landing (things arriving)
+     --ease-exit:  gentle start, accelerating away (things leaving)
+     --ease-move:  gentle at both ends (layout moving: row heights) */
+:root {
+  --ease-enter: cubic-bezier(0.3, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* One-shot entrances for things that only appear (no exit):
+     animate-in  fade-in  zoom-in-95  slide-in-from-{top,bottom,left}-2
+   Class names follow tw-animate-css, which is not installed. `duration-*`
+   sets the length. Movement uses `transform`, so it adds to Tailwind's
+   `translate` and `scale` utilities instead of replacing them. */
+@keyframes enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0)
+      scale(var(--tw-enter-scale, 1));
+  }
+}
+@utility animate-in {
+  animation: enter var(--tw-duration, 180ms) var(--ease-enter);
+}
+@utility fade-in {
+  --tw-enter-opacity: 0;
+}
+@utility zoom-in-95 {
+  --tw-enter-scale: 0.95;
+}
+@utility slide-in-from-top-2 {
+  --tw-enter-translate-y: -0.5rem;
+}
+@utility slide-in-from-bottom-2 {
+  --tw-enter-translate-y: 0.5rem;
+}
+@utility slide-in-from-left-2 {
+  --tw-enter-translate-x: -0.5rem;
+}
+
+/* Popovers and panels that open and close. CSS transitions, not keyframes:
+   a second click reverses the motion from wherever it is, instead of
+   jumping to fully open (or closed) and starting over. `@starting-style`
+   gives the entrance on mount; add `pop-closed` while closing (usePresence
+   keeps the element mounted until the exit is done). Where it comes from:
+     pop-zoom (95% scale), pop-from-top, pop-from-bottom, pop-from-left,
+     pop-from-right (a whole panel width), pop-slow (240 ms entrance),
+     pop-delay (the entrance waits 140 ms)
+   Colours are in the transition list, so hover colours still fade. */
+.pop {
+  --pop-x: 0px;
+  --pop-y: 0px;
+  --pop-scale: 1;
+  --pop-in: 180ms;
+  --pop-delay: 0ms;
+  transition-property: opacity, transform, color, background-color, border-color;
+  transition-duration: var(--pop-in), var(--pop-in), 150ms, 150ms, 150ms;
+  transition-delay: var(--pop-delay), var(--pop-delay), 0ms, 0ms, 0ms;
+  transition-timing-function: var(--ease-enter), var(--ease-enter), ease, ease, ease;
+}
+.pop.pop-closed {
+  opacity: 0;
+  transform: translate(var(--pop-x), var(--pop-y)) scale(var(--pop-scale));
+  transition-duration: 150ms;
+  transition-delay: 0ms;
+  transition-timing-function: var(--ease-exit);
+  pointer-events: none;
+}
+@starting-style {
+  .pop {
+    opacity: 0;
+    transform: translate(var(--pop-x), var(--pop-y)) scale(var(--pop-scale));
+  }
+}
+.pop-zoom {
+  --pop-scale: 0.95;
+}
+.pop-from-top {
+  --pop-y: -0.5rem;
+}
+.pop-from-bottom {
+  --pop-y: 0.5rem;
+}
+.pop-from-left {
+  --pop-x: -0.5rem;
+}
+.pop-from-right {
+  --pop-x: calc(100% + 1rem);
+}
+.pop-slow {
+  --pop-in: 240ms;
+}
+.pop-delay {
+  --pop-delay: 140ms;
+}
+
+/* Switching the main area (graph, AST inspector, Algebra CAS) cross-fades
+   the old view into the new one with a view transition (`switchView` in
+   CroissantApp). The browser keeps a snapshot of the old view on screen
+   while the new one is built, then fades between the two off the main
+   thread; a plain fade lost its first ~250 ms to the Algebra CAS building
+   its math fields, so the view just appeared. `<main>` gets its own name
+   only during a switch, so a theme change still fades the page as one. */
+:root.view-switching main {
+  view-transition-name: main-view;
+}
+/* The transition's overlay would swallow clicks made while it runs (a quick
+   second click on the same button); let them through to the page. */
+:root.view-switching::view-transition {
+  pointer-events: none;
+}
+@keyframes view-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Short: the new view can only start once it is built (about 250 ms for the
+   Algebra CAS), so a long fade on top of that read as waiting.
+   The graph is the base page and never moves (viewSwitchDirection):
+     view-from-base: the graph holds still underneath, the page rises in.
+     view-to-base:   the graph is back at once underneath, and the page that
+                     covered it fades out on top of it.
+     view-swap:      one page for another: old fades out, new rises in. */
+::view-transition-old(main-view) {
+  animation: view-out 90ms var(--ease-exit) both;
+}
+::view-transition-new(main-view) {
+  animation: view-enter 170ms var(--ease-enter) both;
+}
+:root.view-from-base::view-transition-old(main-view) {
+  animation: none;
+}
+:root.view-to-base::view-transition-new(main-view) {
+  animation: none;
+}
+:root.view-to-base::view-transition-old(main-view) {
+  z-index: 1;
+  animation: view-out 140ms var(--ease-exit) both;
+}
+/* Without the View Transitions API an overlay page fades in on its own (the
+   graph, being the base page, just appears). */
+.view-enter {
+  animation: view-enter 170ms var(--ease-enter);
+}
+
+/* A note under a row (error, display-only, GPU) fades in shortly after it
+   appears, so one that flickers while typing does not flash. */
+.row-note-enter {
+  animation: enter 180ms ease 120ms backwards;
+  --tw-enter-opacity: 0;
+  --tw-enter-translate-y: -0.25rem;
 }
 
 /* Theme changes cross-fade the whole page at once (useVisualSettings). While
@@ -218,7 +397,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cell-enter,
-  .ghost-enter {
+  .cell-exit,
+  .hint-enter,
+  .row-note-enter,
+  .view-enter,
+  .animate-in {
     animation: none;
+  }
+  .pop,
+  .pop.pop-closed {
+    transition-duration: 0s;
+    transition-delay: 0s;
   }
 }
