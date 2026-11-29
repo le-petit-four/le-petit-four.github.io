@@ -1,6 +1,6 @@
 # MathLive & LaTeX Integration Architecture
 
-This document explains the technical design choices behind using [MathLive](../src/components/MathInput.tsx) for interactive mathematical input, as well as the custom Web Component shadow DOM styling and keyboard event interception logic built into Croissant.
+This document explains the technical design choices behind using [MathLive](../src/apps/croissant/components/MathInput.tsx) for interactive mathematical input, as well as the custom Web Component shadow DOM styling and keyboard event interception logic built into Croissant.
 
 ---
 
@@ -22,7 +22,7 @@ Croissant adopts **MathLive** because it provides a true WYSIWYG editing experie
 
 MathLive is implemented as a Web Component (`<math-field>`). React 19 handles Web Components cleanly via `useRef` and event listeners.
 
-### Global setup (`src/engine/mathliveSetup.ts`)
+### Global setup (`src/apps/croissant/engine/mathliveSetup.ts`)
 Components import MathLive through this module, never `'mathlive'` directly. It runs once at module load, before any `<math-field>` exists, points MathLive at the fonts in `public/fonts`, disables sounds, and hands MathLive the app's single Cortex engine:
 
 ```typescript
@@ -62,7 +62,7 @@ mf.smartMode = true;
 ```
 
 ### Edit delivery
-`input` events are debounced by 300 ms (`createFlushableDebounce` in `src/hooks/flushableDebounce.ts`). A pending edit is flushed, never dropped, on Enter, blur and unmount. Each delivered edit carries the LaTeX and its MathJSON (`parseLatexToMathJSON`); the parse is skipped while brackets are unbalanced.
+`input` events are debounced by 300 ms (`createFlushableDebounce` in `src/apps/croissant/hooks/flushableDebounce.ts`). A pending edit is flushed, never dropped, on Enter, blur and unmount. Each delivered edit carries the LaTeX and its MathJSON (`parseLatexToMathJSON`); the parse is skipped while brackets are unbalanced.
 
 ---
 
@@ -152,7 +152,7 @@ The handler only acts when the caret is already inside an *empty* bound, and its
 
 When typing unfinished bracket structures (e.g. nested matrices or vectors like `[[1, 2, [3, 4]]`), MathLive inserts null ghost delimiters (`\right.`, `\left.`) into emitted LaTeX.
 
-To prevent MathLive from force-autocompleting or rendering synthetic trailing faint brackets, `materializeGhostFences` in [`src/engine/latexUtils.ts`](../src/engine/latexUtils.ts) strips null delimiters:
+To prevent MathLive from force-autocompleting or rendering synthetic trailing faint brackets, `materializeGhostFences` in [`src/apps/croissant/engine/latexUtils.ts`](../src/apps/croissant/engine/latexUtils.ts) strips null delimiters:
 
 ```typescript
 export function materializeGhostFences(latex: string): string {

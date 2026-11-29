@@ -12,7 +12,7 @@ This document records the development roadmap and abstract feature backlog for f
 - [x] **Dynamic Contrast Color Resolution**: Theme-aware `resolveVisibleColor` mapping dark/black colors (`#000000`) to white (`#ffffff`) on dark and OLED themes.
 - [x] **Native-Resolution WebGL Canvas**: Renders at 1× device pixels by default, clamped to the GPU's maximum canvas size; 1.5× and 2× remain available in settings.
 - [x] **Polymorphic Cell Architecture & Rich Text / Markdown Cells**: Cell state is a discriminated union (`MathCellItem | TextCellItem | PlainCellItem`) with Markdown notes (inline `$math$`, live preview) and plain-text cells alongside math rows. Table cells are not built; they are part of Stage 3, Data Tables.
-- [x] **Draggable AST Explorer Nodes**: Nodes in the AST Explorer can be dragged, with spring-animated connector lines (`VisualAST.tsx`), on top of a d3-hierarchy tidy-tree layout (`src/engine/astLayout.ts`).
+- [x] **Draggable AST Explorer Nodes**: Nodes in the AST Explorer can be dragged, with spring-animated connector lines (`VisualAST.tsx`), on top of a d3-hierarchy tidy-tree layout (`src/apps/croissant/engine/astLayout.ts`).
 
 > Everything below is **planned and not built**, including cross-row variable scope and a CPU path for implicit curves. See [architecture.md](./architecture.md) for what is built.
 

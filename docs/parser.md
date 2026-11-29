@@ -43,13 +43,13 @@ Croissant relies on a multi-stage parsing pipeline that translates raw LaTeX inp
    (Canvas 2D, CPU)                (WebGL fragment shader)
 ```
 
-All of this runs in `parseExpression` (`src/engine/evaluator.ts`) except the last step, which `buildGraphScene` (`src/engine/graphScene.ts`) performs. 2D vectors and 2x2 matrices skip the split: they are evaluated with compiled mathjs functions and drawn on the Canvas 2D overlay.
+All of this runs in `parseExpression` (`src/apps/croissant/engine/evaluator.ts`) except the last step, which `buildGraphScene` (`src/apps/croissant/engine/graphScene.ts`) performs. 2D vectors and 2x2 matrices skip the split: they are evaluated with compiled mathjs functions and drawn on the Canvas 2D overlay.
 
 > **Do not pass mathjs strings back to `ce.parse`.** Cortex parses LaTeX, so a mathjs string such as `x ^ 10` would be read as `x^1 * 0`.
 
 ---
 
-## 2. AST Data Structures (`src/engine/ast.ts`)
+## 2. AST Data Structures (`src/apps/croissant/engine/ast.ts`)
 
 The central internal tree representation is defined by `ExprNode`:
 
@@ -78,7 +78,7 @@ export interface MatrixNode     { type: 'Matrix'; elements: ExprNode[][]; }
 
 MathJSON represents expressions as structured JSON arrays, avoiding fragile regex parsing. However, CortexJS parses certain customized LaTeX strings (like custom subscript logarithms or `\operatorname` tags) in non-standard ways.
 
-### Custom Interceptions (`src/engine/mathjson.ts`)
+### Custom Interceptions (`src/apps/croissant/engine/mathjson.ts`)
 
 1. **Logarithms with Custom Bases**:
    - CortexJS may parse `\operatorname{log}_2(x)` as `["Multiply", "log_2", "x"]`.

@@ -59,7 +59,7 @@ Croissant is designed as a modular, responsive Single-Page Application (SPA). It
 
 The UI is structured around React 19 functional components utilizing strict TypeScript types:
 
-1. **`App.tsx`**: Top-level router entry point using `BrowserRouter`; GitHub Pages serves a copy of `index.html` for each route (see [react-vite.md](./react-vite.md)). `/` renders `pages/Landing.tsx`; `/croissant` lazy-loads `pages/CroissantApp.tsx` so the landing page stays small.
+1. **`App.tsx`**: Top-level router entry point using `BrowserRouter`; GitHub Pages serves a copy of `index.html` for each route (see [react-vite.md](./react-vite.md)). `/` renders `site/Landing.tsx`; `/croissant` lazy-loads `apps/croissant/CroissantApp.tsx` so the landing page stays small.
 2. **`CroissantApp.tsx`**: Primary container for the Croissant scratchpad layout. It holds:
    - The cell list (`CellItem = MathCellItem | TextCellItem | PlainCellItem`) from `useExpressions.ts`.
    - Visual settings from `useVisualSettings.ts` (persisted to `localStorage`, as is the sidebar width).
@@ -71,7 +71,7 @@ The UI is structured around React 19 functional components utilizing strict Type
    - **`PlainCellInput.tsx`**: Lightweight unformatted text cell for quick descriptions, scratch notes, and logs.
 4. **`NewCellPopover.tsx`**: Top toolbar creation menu supporting explicit cell instantiation (`Math`, `Markdown`, `Plain Text`) and mathematical template cards.
 5. **`WebGLGraphCanvas.tsx`**: Interactive graph component. Builds the scene with `buildGraphScene`, owns the WebGL context and shader program, uploads uniforms, draws the Canvas 2D overlay, and handles pointer drag, wheel and trackpad-pinch gestures.
-6. **`ASTExplorerPanel.tsx`** / **`VisualAST.tsx`**: The AST Explorer, a structural inspector for `ExprNode` expressions (tree layout in `src/engine/astLayout.ts`), shown full screen or split with the graph.
+6. **`ASTExplorerPanel.tsx`** / **`VisualAST.tsx`**: The AST Explorer, a structural inspector for `ExprNode` expressions (tree layout in `src/apps/croissant/engine/astLayout.ts`), shown full screen or split with the graph.
 
 ---
 
@@ -79,9 +79,9 @@ The UI is structured around React 19 functional components utilizing strict Type
 
 Each math cell is parsed and classified on its own. There is **no variable scope across rows**: typing $r = 5$ in one cell does not define $r$ for another, and a cell that uses an unknown symbol is simply not drawn (an implicit equation that reaches the GLSL compiler reports "Unrecognized symbol" on its row). Cross-row variable scope is planned work; see [roadmap.md](./roadmap.md).
 
-### Pipeline (`src/engine/evaluator.ts`, `src/engine/algebra/`)
-1. **Parsing**: `parseExpression` converts LaTeX to MathJSON with the shared Cortex engine (`src/engine/computeEngine.ts`), then to a mathjs string (`mathJSONToMathJS` in `src/engine/mathjson.ts`), a mathjs AST, and finally a `ExprNode` (`convertMathJsToExpr`). Integrals, sums, products, limits, derivatives, determinants, 3D vectors and matrices larger than 2x2 are marked `displayOnly`: shown, not evaluated.
-2. **Classification**: `transformEquation` (`src/engine/algebra/simplifier.ts`) picks the plot type. `y = f(x)` is `explicit-y`, `x = g(y)` is `explicit-x`, any other equation is `implicit` with residual $F = \text{left} - \text{right}$, and a plain expression is plotted as `explicit-y`. Domain constraints (e.g. $x \neq -1$ for a denominator $x + 1$, or a positive logarithm argument) come from `extractDomainConstraints` in `algebra/domain.ts`. Strictly positive factors (such as $e^x$) are cancelled from implicit residuals only.
+### Pipeline (`src/apps/croissant/engine/evaluator.ts`, `src/apps/croissant/engine/algebra/`)
+1. **Parsing**: `parseExpression` converts LaTeX to MathJSON with the shared Cortex engine (`src/apps/croissant/engine/computeEngine.ts`), then to a mathjs string (`mathJSONToMathJS` in `src/apps/croissant/engine/mathjson.ts`), a mathjs AST, and finally a `ExprNode` (`convertMathJsToExpr`). Integrals, sums, products, limits, derivatives, determinants, 3D vectors and matrices larger than 2x2 are marked `displayOnly`: shown, not evaluated.
+2. **Classification**: `transformEquation` (`src/apps/croissant/engine/algebra/simplifier.ts`) picks the plot type. `y = f(x)` is `explicit-y`, `x = g(y)` is `explicit-x`, any other equation is `implicit` with residual $F = \text{left} - \text{right}$, and a plain expression is plotted as `explicit-y`. Domain constraints (e.g. $x \neq -1$ for a denominator $x + 1$, or a positive logarithm argument) come from `extractDomainConstraints` in `algebra/domain.ts`. Strictly positive factors (such as $e^x$) are cancelled from implicit residuals only.
 3. **Vectors & matrices**: `parseExpression` test-evaluates the expression to detect 2D vectors (and whether they are constant) and 2x2 matrices.
 4. **State**: `useExpressions.ts` stores the parse result on each math cell.
 
@@ -89,16 +89,16 @@ Each math cell is parsed and classified on its own. There is **no variable scope
 
 ## 4. Dual-Rendering Architecture
 
-`buildGraphScene` (`src/engine/graphScene.ts`) sorts the visible math cells into implicit curves (compiled to GLSL), explicit curves, vectors and matrices (compiled mathjs functions). It caches parse results and compiled functions so an edit to one cell does not recompile the others. `WebGLGraphCanvas.tsx` then draws two stacked canvases:
+`buildGraphScene` (`src/apps/croissant/engine/graphScene.ts`) sorts the visible math cells into implicit curves (compiled to GLSL), explicit curves, vectors and matrices (compiled mathjs functions). It caches parse results and compiled functions so an edit to one cell does not recompile the others. `WebGLGraphCanvas.tsx` then draws two stacked canvases:
 
 ### WebGL Fragment Shader (grid, axes, implicit curves)
-- Implicit residuals $F(x, y)$ are transpiled into GLSL float expressions via `compileToGLSL` in `src/engine/glsl-compiler.ts`, and `generateFragmentShader` builds one shader for all of them.
+- Implicit residuals $F(x, y)$ are transpiled into GLSL float expressions via `compileToGLSL` in `src/apps/croissant/engine/glsl-compiler.ts`, and `generateFragmentShader` builds one shader for all of them.
 - Each curve is drawn from $|F| / |\nabla F|$, so line width is uniform however steep $F$ is.
 - Panning and zooming update uniforms (`u_viewMin`, `u_viewMax`, `u_gridStep`); the shader is only rebuilt when the set of implicit curves changes.
 - **Implicit curves are drawn only here.** If WebGL is unavailable, or a curve's shader fails to compile, that curve is not drawn and its row shows an error. A CPU fallback is planned work, not built.
 
 ### Canvas 2D Overlay (explicit curves, vectors, matrices)
-- Explicit curves are evaluated with compiled mathjs functions on the CPU via `plotExplicitY` / `plotExplicitX` in `src/engine/plotters.ts`, using **Adaptive Recursive Subdivision**, asymptote breaks and open-circle markers at domain holes.
+- Explicit curves are evaluated with compiled mathjs functions on the CPU via `plotExplicitY` / `plotExplicitX` in `src/apps/croissant/engine/plotters.ts`, using **Adaptive Recursive Subdivision**, asymptote breaks and open-circle markers at domain holes.
 - Vector fields, constant vectors and 2x2 matrix grid transforms (`drawTransformedGrid`) are drawn on the same overlay, which is redrawn on every pan or zoom.
 - Without WebGL the overlay also paints the background and axes, so explicit curves, vectors and matrices still draw.
 

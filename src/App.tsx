@@ -1,10 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import Landing from './pages/Landing';
+import Landing from './site/Landing';
 
 // The sandbox pulls in MathLive, mathjs and the Cortex compute engine; load it
 // on demand so the landing page stays small.
-const CroissantApp = lazy(() => import('./pages/CroissantApp'));
+const CroissantApp = lazy(() => import('./apps/croissant/CroissantApp'));
 
 function SandboxLoading() {
   return (

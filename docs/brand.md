@@ -71,7 +71,7 @@ for tints and drawings (logos, badges).
 | Myrtille | `#C5D3F2` | `#3E63C4` | `#8FA8EE` |
 | Chocolat | `#CDB2A0` | `#6B3E26` | `#D9B49A` |
 
-The source of truth is `MACARONS` in `src/engine/colorUtils.ts` and the
+The source of truth is `MACARONS` in `src/apps/croissant/engine/colorUtils.ts` and the
 `--color-<flavour>` tokens in `src/index.css`. Citron filling on vanilla is
 the weakest pair for contrast.
 
@@ -106,8 +106,9 @@ the weakest pair for contrast.
    name (for example `ExprNode`).
 2. **Done.** New Croissant pages start with one empty math cell. Whole-page
    samples, led by a "Croissant" sample that draws the logo from its two
-   circles, are picked from the Samples menu (`src/hooks/samples.ts`).
-3. Restructure into `src/site/`, `src/apps/croissant/`, `src/shared/`.
+   circles, are picked from the Samples menu (`src/apps/croissant/hooks/samples.ts`).
+3. **Done.** Restructure into `src/site/`, `src/apps/croissant/`, `src/shared/`
+   (logos and the theme bootstrap); tests in `tests/croissant/`.
 4. **Done.** Switch from `HashRouter` to `BrowserRouter`, with
    `dist/<route>/index.html` copies (`scripts/spa-routes.mjs`).
 5. **Done.** Apply this theme: tokens as CSS variables in `src/index.css`,

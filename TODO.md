@@ -8,13 +8,9 @@ Add an item as a checkbox with enough detail for someone else (or an agent) to
 pick it up: what is wrong, where, and how to see it. Tick it off or delete it
 when it is done.
 
-## Next (rebrand, step 3 of docs/brand.md)
+## Next
 
-- [ ] **Split the code by app.** Move to `src/site/` (landing page, shared
-  layout), `src/apps/croissant/` (engine, components, hooks, `CroissantApp`)
-  and `src/shared/` (logos, theme helpers). Update import paths, tests,
-  `vite.config.ts` chunk rules and the file paths in AGENTS.md and `docs/`.
-- [ ] **More samples.** The Samples menu (`src/hooks/samples.ts`) has
+- [ ] **More samples.** The Samples menu (`src/apps/croissant/hooks/samples.ts`) has
   Croissant, curves and asymptotes, implicit curves, a vector field and a
   matrix transform. Candidates: polar-looking curves drawn implicitly, a
   Lissajous-style implicit curve, and the playground demos once sliders
@@ -26,16 +22,16 @@ when it is done.
   "Implicit curves" sample the heart `((x+6)^2+(y+6)^2-9)^3 = 3(x+6)^2(y+6)^3`
   shows small blobs at `(-9, -6)` and `(-3, -6)`, where the `(y+6)^3` factor
   makes the gradient of F nearly vanish. The width test in the fragment
-  shader (`src/engine/glsl-compiler.ts`) divides by that gradient.
+  shader (`src/apps/croissant/engine/glsl-compiler.ts`) divides by that gradient.
 - [ ] **`x!=y` without a space parses as "not equal".** Cortex reads `x!=y` as
   `["NotEqual","x","y"]`, so the row fails with "Unsupported MathJSON operator:
   NotEqual". `x! = y` typed through MathLive may hit the same path. Forms such
   as `y!+x=1` work. Probably needs a pre-pass on the LaTeX in
-  `parseExpression` (`src/engine/evaluator.ts`).
+  `parseExpression` (`src/apps/croissant/engine/evaluator.ts`).
 - [ ] **Odd roots of negative x disagree between the back ends.** `y = \sqrt[3]{x}`
-  draws nothing for `x < 0`: `src/engine/mathjson.ts` emits `x ^ (1 / 3)`, which
+  draws nothing for `x < 0`: `src/apps/croissant/engine/mathjson.ts` emits `x ^ (1 / 3)`, which
   mathjs evaluates to a complex number. The shader treats odd roots as
-  sign-preserving (`src/engine/glsl-compiler.ts`), so the implicit form does
+  sign-preserving (`src/apps/croissant/engine/glsl-compiler.ts`), so the implicit form does
   draw. Use `nthRoot` on the mathjs side.
 - [ ] **Operators Cortex emits that have no mapping:** `Binomial` (`\binom`),
   `Factorial2` (`x!!`), `Sinc`. Each needs both back ends.
@@ -53,7 +49,7 @@ when it is done.
   row and type immediately: the new math field takes focus about 200 ms after
   the click, and keystrokes before that go nowhere. Not checked whether this
   predates the sidebar rework. See the one-shot focus request in
-  `src/components/MathInput.tsx` / `ExpressionRow.tsx`.
+  `src/apps/croissant/components/MathInput.tsx` / `ExpressionRow.tsx`.
 
 ## Croissant editing and layout (reported 2026-11-28)
 
@@ -61,7 +57,7 @@ when it is done.
   right of a fraction, root, matrix or bounded `\int`, Shift+Left should
   select the whole block first, as one unit. Needs a capture-phase handler
   like the Backspace one in `MathInput.tsx`, built on the atom facts in
-  `src/engine/bigOperatorBackspace.ts`.
+  `src/apps/croissant/engine/bigOperatorBackspace.ts`.
 - [ ] **Backspace deletes a bounded operator in one step.** Make it two-step:
   the first Backspace selects the whole operator with its bounds (so the user
   sees what will go), the second deletes it (`bigOperatorBackspace.ts`).
@@ -81,7 +77,7 @@ when it is done.
   touch targets for the colour dot and drag handle, and pinch-zoom/pan on the
   canvas.
 - [ ] **Alternative Croissant marks.** The ridge lines are now clipped to the
-  lune (`src/components/CroissantLogo.tsx`). Still to do: draw a few
+  lune (`src/shared/logos/CroissantLogo.tsx`). Still to do: draw a few
   alternatives (ridge count and angle, line-art only, filled without
   outline) side by side and pick one.
 
@@ -99,10 +95,6 @@ when it is done.
   pre-minified file, so Vite's warning stays until they are loaded on demand
   (for example, the compute engine only when a cell is first parsed).
 - [ ] **`@types/node` is `^24` but CI and local development run Node 26.**
-- [ ] **AGENTS.md is slightly off.** An unknown symbol in an *implicit*
-  equation shows a per-row "Cannot draw on the GPU" error rather than silently
-  not plotting; the workflow also deploys on `master` and manual dispatch; and
-  the `AlgebraSandbox.tsx` "Algebra CAS" view is not mentioned.
 
 ## Known limitations
 
@@ -112,8 +104,8 @@ when it is done.
   the spikes at each negative integer narrow, so the sampled curve falls below
   what the plotter and float precision can resolve. Desmos shows the same
   behaviour. Accepted for now; a fix would need pole-aware sampling in
-  `src/engine/plotters.ts` and, for implicit curves, more than float32 in the
-  shader gamma (`GLSL_GAMMA_SOURCE` in `src/engine/glsl-compiler.ts`).
+  `src/apps/croissant/engine/plotters.ts` and, for implicit curves, more than float32 in the
+  shader gamma (`GLSL_GAMMA_SOURCE` in `src/apps/croissant/engine/glsl-compiler.ts`).
 
 ## Display-only math
 

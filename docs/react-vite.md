@@ -60,7 +60,7 @@ Croissant relies on React 19 for declarative UI rendering and state synchronizat
 
 ### Key Architectural Patterns
 1. **Unidirectional State Flow**:
-   Cells are held by the `useExpressions` hook (`src/hooks/useExpressions.ts`), used in `CroissantApp.tsx`. Updates flow down to `ExpressionRow.tsx` and `WebGLGraphCanvas.tsx`. `ExpressionRow` is memoised, so row callbacks take the cell id instead of being new closures per render.
+   Cells are held by the `useExpressions` hook (`src/apps/croissant/hooks/useExpressions.ts`), used in `CroissantApp.tsx`. Updates flow down to `ExpressionRow.tsx` and `WebGLGraphCanvas.tsx`. `ExpressionRow` is memoised, so row callbacks take the cell id instead of being new closures per render.
 2. **Web Component Interop**:
    MathLive operates via the `<math-field>` custom HTML element. React 19 bridges references via `useRef` and attaches native DOM event listeners (`input`, `keydown`, `blur`).
 3. **Fluid Drag & Drop (`@dnd-kit`)**:
@@ -73,7 +73,7 @@ Croissant relies on React 19 for declarative UI rendering and state synchronizat
 The project leverages **Tailwind CSS v4** via the `@tailwindcss/vite` plugin.
 
 - **Themes**: "Shop window" (light, the default) and "Night bakery" (dark), plus "Midnight" (Night bakery on true black), selectable in Visual Settings (`useVisualSettings.ts`, persisted to `localStorage`). With no saved settings the theme follows the system. Colours are tokens in `src/index.css`; see [brand.md](./brand.md).
-- **Expression Colors**: New math cells cycle through `GRAPH_COLORS`, the macaron fillings in `src/engine/colorUtils.ts` (Framboise, Myrtille, Pistache, Lavande, Chocolat, Citron); the same colour is used for the row indicator and the plotted curve. On dark themes `resolveVisibleColor` swaps each filling for its brighter night tone.
+- **Expression Colors**: New math cells cycle through `GRAPH_COLORS`, the macaron fillings in `src/apps/croissant/engine/colorUtils.ts` (Framboise, Myrtille, Pistache, Lavande, Chocolat, Citron); the same colour is used for the row indicator and the plotted curve. On dark themes `resolveVisibleColor` swaps each filling for its brighter night tone.
 
 ---
 

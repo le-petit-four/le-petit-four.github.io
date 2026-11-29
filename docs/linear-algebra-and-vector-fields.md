@@ -36,7 +36,7 @@ When a 2D vector expression contains $x$ or $y$ (such as $\begin{bmatrix} -y \\ 
 
 Croissant visualizes 2x2 linear matrix transformations $\mathbf{A} = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$ applied to 2D space:
 
-- **Grid Deformations**: `drawTransformedGrid` (`src/engine/plotters.ts`) transforms grid lines under linear mapping $\vec{v} \mapsto \mathbf{A}\vec{v}$ on the Canvas 2D overlay, with the transformed axes highlighted, to visually illustrate shearing, rotation, scaling, and determinant orientation flipping.
+- **Grid Deformations**: `drawTransformedGrid` (`src/apps/croissant/engine/plotters.ts`) transforms grid lines under linear mapping $\vec{v} \mapsto \mathbf{A}\vec{v}$ on the Canvas 2D overlay, with the transformed axes highlighted, to visually illustrate shearing, rotation, scaling, and determinant orientation flipping.
 - **Basis Vectors** (optional, off by default; `matrixShowBasisVectors` in Visual Settings): Draws the transformed basis vectors $\mathbf{A}\hat{i}$ (Pistache green, labelled `î`) and $\mathbf{A}\hat{j}$ (Lavande purple, labelled `ĵ`).
 - **Animated Matrix Interpolation**: A matrix row's play button interpolates the grid from the identity to $\mathbf{A}$ over a configurable duration (default $1500\text{ms}$) with configurable easing functions (`cubic`, `smoothstep`, `linear`).
 

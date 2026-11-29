@@ -6,12 +6,12 @@ The Croissant mathematical engine powers 2D math plotting. It uses a **Dual Rend
 
 ## 1. WebGL Fragment Shader: Implicit Curves
 
-Implicit equations $F(x, y) = 0$ are transpiled from their `ExprNode` residual into GLSL (`compileToGLSL` in `src/engine/glsl-compiler.ts`), so panning and zooming only update uniforms. Explicit curves ($y = f(x)$, $x = g(y)$) are **not** compiled to GLSL; they are drawn on the Canvas 2D overlay (Section 2).
+Implicit equations $F(x, y) = 0$ are transpiled from their `ExprNode` residual into GLSL (`compileToGLSL` in `src/apps/croissant/engine/glsl-compiler.ts`), so panning and zooming only update uniforms. Explicit curves ($y = f(x)$, $x = g(y)$) are **not** compiled to GLSL; they are drawn on the Canvas 2D overlay (Section 2).
 
 Implicit curves are drawn **only** by this shader. If WebGL is unavailable, or the driver rejects a curve's shader, that curve is not drawn and its row shows a "Cannot draw" error (`glslErrors` from `buildGraphScene` plus driver failures found in `WebGLGraphCanvas.tsx`). A CPU path for implicit curves is planned, not built; see [roadmap.md](./roadmap.md).
 
 ### Shader Architecture
-`buildGraphScene` (`src/engine/graphScene.ts`) compiles each implicit cell's residual, and `generateFragmentShader` builds one fragment shader that evaluates all of them per pixel. Each residual becomes its own function so it can be sampled at neighbouring pixels:
+`buildGraphScene` (`src/apps/croissant/engine/graphScene.ts`) compiles each implicit cell's residual, and `generateFragmentShader` builds one fragment shader that evaluates all of them per pixel. Each residual becomes its own function so it can be sampled at neighbouring pixels:
 
 ```glsl
 precision highp float;
@@ -72,7 +72,7 @@ The shader is regenerated only when the list of compiled implicit curves changes
 
 ## 2. Canvas 2D Overlay: Explicit Curves, Vectors & Matrices
 
-Explicit curves, vector fields, constant vectors and 2x2 matrix grids are evaluated on the CPU with compiled mathjs functions and drawn on a Canvas 2D overlay stacked above the WebGL canvas (`src/engine/plotters.ts`, and the vector code in `WebGLGraphCanvas.tsx`). The overlay is redrawn on every pan and zoom, and still draws (with its own background and axes) when WebGL is unavailable.
+Explicit curves, vector fields, constant vectors and 2x2 matrix grids are evaluated on the CPU with compiled mathjs functions and drawn on a Canvas 2D overlay stacked above the WebGL canvas (`src/apps/croissant/engine/plotters.ts`, and the vector code in `WebGLGraphCanvas.tsx`). The overlay is redrawn on every pan and zoom, and still draws (with its own background and axes) when WebGL is unavailable.
 
 ### 1. Adaptive Recursive Subdivision for Explicit Curves
 On top of a coarse fixed-step pass, explicit function curves ($y = f(x)$ or $x = g(y)$) use an adaptive subdivision algorithm to maintain smoothness across varying curvature.
