@@ -7,8 +7,11 @@ built (see TODO.md).
 
 ## What this is
 
-A static single-page site deployed to GitHub Pages at `peter-hunt.github.io`.
-The site is **Petit Four**, a collection of small apps. It has two routes
+A static single-page site deployed to GitHub Pages at `le-petit-four.github.io`
+(repository `le-petit-four/le-petit-four.github.io`, owned by the
+`le-petit-four` GitHub organization). The site is **Petit Four**, a collection
+of small apps by PeterHunt. The old `peter-hunt.github.io` address is a
+separate repository that only redirects here. It has two routes
 (browser routing, no `#`; see `docs/react-vite.md`):
 
 - `/` : the Petit Four landing page (`src/pages/Landing.tsx`).

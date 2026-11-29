@@ -1,6 +1,6 @@
 # Croissant System Architecture
 
-This document provides a high-level architectural overview of **Croissant**, an interactive mathematical scratchpad and grapher embedded within [Peter Hunt's personal website](../README.md).
+This document provides a high-level architectural overview of **Croissant**, an interactive mathematical scratchpad and grapher and the first app on [Petit Four](../README.md), a collection of small apps.
 
 ---
 

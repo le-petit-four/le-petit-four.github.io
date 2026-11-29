@@ -24,10 +24,13 @@ when it is done.
   layout), `src/apps/croissant/` (engine, components, hooks, `CroissantApp`)
   and `src/shared/` (logos, theme helpers). Update import paths, tests,
   `vite.config.ts` chunk rules and the file paths in AGENTS.md and `docs/`.
-- [ ] **If the site moves to a new GitHub account**, the Pages URL becomes
-  `<account>.github.io` and the repository must be renamed to match. Update
-  the URLs in README.md, `docs/react-vite.md` and `index.html`. The old
-  `peter-hunt.github.io` address does not redirect.
+- [ ] **Publish the `peter-hunt.github.io` redirect.** The site moved to the
+  `le-petit-four` organization, and GitHub does not redirect Pages URLs after
+  a transfer. Create the repository `peter-hunt/peter-hunt.github.io`, push
+  the redirect files from the sibling folder `../peter-hunt.github.io`, and
+  set Pages to deploy from `main` at the root. Check that
+  `https://peter-hunt.github.io/croissant` lands on
+  `https://le-petit-four.github.io/croissant`.
 
 ## Bugs
 

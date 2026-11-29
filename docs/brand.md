@@ -8,7 +8,7 @@ left.
 
 | What | Name | Notes |
 |---|---|---|
-| The whole site | **Petit Four** | A tray of small assorted pastries: a collection of small apps. The URL stays `peter-hunt.github.io`. |
+| The whole site | **Petit Four** | A tray of small assorted pastries: a collection of small apps. Served at `le-petit-four.github.io` by the `le-petit-four` GitHub organization; `peter-hunt.github.io` redirects there. |
 | The grapher (was Manifold) | **Croissant** | *Croissant* means crescent; a crescent is a lune, the region between two circles, which is how its logo is drawn. |
 | The future to-do and idea app | **Macaron** | "A macaron at a time". In French a *macaron* is also a round badge or seal, so finishing a task earns one. |
 
@@ -87,6 +87,10 @@ the weakest pair for contrast.
 - **Petit Four:** four rounded iced squares in a 2×2 grid, in Framboise
   shell, Pistache shell, Lavande shell and Framboise filling, with a small
   piped dot on the last. Also the favicon.
+  The GitHub organization avatar is the same mark on vanilla, centred with
+  wide margins so a circular crop keeps it whole:
+  [`docs/brand/le-petit-four-avatar.svg`](brand/le-petit-four-avatar.svg), with
+  a 500×500 PNG beside it for upload (GitHub does not accept SVG avatars).
 - **Croissant:** a lune cut from two circles (outer `r = 48`, inner `r = 40`,
   centres offset by `(22, -16)`), golden crust fill with three caramel ridge
   lines. Line-art version for dark mode.

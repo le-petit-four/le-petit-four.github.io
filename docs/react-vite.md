@@ -1,6 +1,6 @@
 # Web Application Stack: React 19 & Vite Infrastructure
 
-This document details the choices behind using **React 19**, **TypeScript 6**, and **Vite 8** for Peter Hunt's personal website and the Croissant interactive math scratchpad.
+This document details the choices behind using **React 19**, **TypeScript 6**, and **Vite 8** for Petit Four, a collection of small apps, and its first app, Croissant, an interactive math scratchpad.
 
 ---
 
@@ -84,7 +84,7 @@ Static hosting services like GitHub Pages do not provide server-side rewrite rul
 ### The Solution: a copy of `index.html` per route
 The application uses React Router's `BrowserRouter`, so URLs have no `#`:
 
-- **URL Format**: `https://peter-hunt.github.io/croissant`
+- **URL Format**: `https://le-petit-four.github.io/croissant`
 - **Known routes** get their own `dist/<route>/index.html` (a copy of `index.html`), so GitHub Pages serves them with HTTP 200. The list lives in `scripts/spa-routes.mjs` and must match the `<Route>` paths in `src/App.tsx`.
 - **Any other path** is served `dist/404.html`, also a copy of `index.html`. The app loads (with HTTP status 404) and the catch-all route redirects to `/`.
 - **Assets** use absolute paths (`base: '/'` in `vite.config.ts`), so they load from any depth.

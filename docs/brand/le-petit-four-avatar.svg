@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <!-- GitHub avatar for the le-petit-four organization: the Petit Four mark
+       (docs/brand.md) on vanilla, kept inside the central circle so any crop works. -->
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#9c6324" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <rect width="500" height="500" fill="#fbf5ea"/>
+  <g filter="url(#shadow)">
+    <rect x="105" y="105" width="138" height="138" rx="30" fill="#f4b6c2"/>
+    <rect x="257" y="105" width="138" height="138" rx="30" fill="#cfe3b0"/>
+    <rect x="105" y="257" width="138" height="138" rx="30" fill="#d7ccf0"/>
+    <rect x="257" y="257" width="138" height="138" rx="30" fill="#d6336c"/>
+  </g>
+  <circle cx="326" cy="326" r="20" fill="#fbf5ea"/>
+</svg>

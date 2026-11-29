@@ -16,8 +16,8 @@ export default function Landing() {
             <h1 className="font-serif italic text-5xl sm:text-6xl tracking-tight">Petit Four</h1>
           </div>
         </header>
-        <p className="mt-5 font-serif text-xl text-text-secondary">Small things, freshly made.</p>
-        <p className="mt-1 text-sm text-text-secondary">A tray of small apps by Peter Hunt.</p>
+        <p className="mt-5 font-serif text-xl text-text-secondary">Small apps, freshly made.</p>
+        <p className="mt-1 text-sm text-text-secondary">A tray of small apps by PeterHunt.</p>
 
         <section aria-label="Apps" className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Link
@@ -45,7 +45,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <footer className="mt-16 text-xs text-text-secondary">© {new Date().getFullYear()} Peter Hunt</footer>
+        <footer className="mt-16 text-xs text-text-secondary">© {new Date().getFullYear()} PeterHunt</footer>
       </main>
     </div>
   );
