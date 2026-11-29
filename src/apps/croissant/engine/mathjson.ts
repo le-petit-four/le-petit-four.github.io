@@ -39,6 +39,45 @@ export function isPlaceholderOrTransientToken(token: any): boolean {
   );
 }
 
+/**
+ * Function names that reach the converter as a bare symbol inside a product
+ * when written without brackets (`\operatorname{erf}x` is
+ * `["Multiply", "erf", "x"]`). With brackets they arrive as proper function
+ * heads; see DECLARED_FUNCTIONS in computeEngine.ts.
+ */
+const PREFIX_FUNCTION_SYMBOLS: Record<string, (arg: string) => string> = {
+  erf: (a) => `erf(${a})`,
+  erfc: (a) => `(1 - erf(${a}))`,
+  arccot: (a) => `acot(${a})`,
+  Sinc: (a) => `sinc(${a})`,
+};
+
+/** The value of a MathJSON integer literal, or null. */
+function integerLiteral(json: any): number | null {
+  if (typeof json === 'number' && Number.isInteger(json)) return json;
+  if (json && typeof json === 'object' && !Array.isArray(json) && typeof json.num === 'string') {
+    const n = Number(json.num);
+    return Number.isInteger(n) ? n : null;
+  }
+  if (Array.isArray(json) && json[0] === 'Negate' && json.length === 2) {
+    const n = integerLiteral(json[1]);
+    return n === null ? null : -n;
+  }
+  return null;
+}
+
+/** [p, q] for a rational exponent p/q with integer literals, or null. */
+function rationalLiteral(json: any): [number, number] | null {
+  if (Array.isArray(json) && (json[0] === 'Rational' || json[0] === 'Divide') && json.length === 3) {
+    const p = integerLiteral(json[1]);
+    const q = integerLiteral(json[2]);
+    if (p !== null && q !== null && q !== 0) return [p, q];
+  }
+  return null;
+}
+
+const isOdd = (n: number) => Math.abs(n) % 2 === 1;
+
 export function mathJSONToMathJS(json: any): string {
   if (json === null || json === undefined) {
     throw new Error('Invalid MathJSON');
@@ -158,6 +197,9 @@ export function mathJSONToMathJS(json: any): string {
           }
         } else if (/^lim(_.*)?$/.test(argStr)) {
           throw new Error('Limits not computationally supported yet');
+        } else if (PREFIX_FUNCTION_SYMBOLS[argStr] && i + 1 < args.length) {
+          transformedArgs.push(PREFIX_FUNCTION_SYMBOLS[argStr](args[i + 1]));
+          i++;
         } else {
           transformedArgs.push(argStr);
         }
@@ -167,11 +209,24 @@ export function mathJSONToMathJS(json: any): string {
     }
     case 'Divide':
       return `(${args[0]} / ${args[1]})`;
-    case 'Power':
+    case 'Power': {
+      // x^(p/q) with q odd is real for negative x: (q-th root of x)^p. mathjs
+      // would return a complex number there; the shader treats these
+      // exponents the same way (exponentParity in glsl-compiler.ts).
+      const ratio = rationalLiteral(json[2]);
+      if (ratio && isOdd(ratio[1])) {
+        const [p, q] = ratio[1] < 0 ? [-ratio[0], -ratio[1]] : ratio;
+        return p === 1 ? `nthRoot(${args[0]}, ${q})` : `(nthRoot(${args[0]}, ${q}) ^ ${p})`;
+      }
       return `(${args[0]} ^ ${args[1]})`;
-    case 'Root':
+    }
+    case 'Root': {
       // MathJSON Root optionally has degree as second arg. If missing, it's 2.
+      // Odd integer degrees are real for negative input (cube root of -8 is -2).
+      const degree = json.length > 2 ? integerLiteral(json[2]) : 2;
+      if (degree !== null && degree > 0 && isOdd(degree)) return `nthRoot(${args[0]}, ${degree})`;
       return `(${args[0]} ^ (1 / ${args[1] || 2}))`;
+    }
     case 'Sqrt':
       return `sqrt(${args[0]})`;
     case 'Abs':
@@ -275,6 +330,46 @@ export function mathJSONToMathJS(json: any): string {
     // Functions/operators with exact matching names in MathJS
     case 'Exp':
       return `exp(${args[0]})`;
+
+    // Declared in computeEngine.ts so that \operatorname{erf}(x) is a call.
+    case 'erf':
+      return `erf(${args[0]})`;
+    case 'erfc':
+      return `(1 - erf(${args[0]}))`;
+    case 'arccot':
+      return `acot(${args[0]})`;
+
+    // Unnormalised sinc, sin(x) / x, registered in mathjsInstance.ts.
+    case 'Sinc':
+      return `sinc(${args[0]})`;
+
+    case 'Binomial': {
+      // binom(x, k) for a small non-negative integer k is the polynomial
+      // x (x - 1) ... (x - k + 1) / k!, defined for every real x. Otherwise
+      // use the Gamma form, which has the usual poles.
+      const k = integerLiteral(json[2]);
+      if (k !== null && k >= 0 && k <= 20) {
+        if (k === 0) return '1';
+        let factorial = 1;
+        const factors: string[] = [];
+        for (let j = 0; j < k; j++) {
+          factors.push(j === 0 ? args[0] : `(${args[0]} - ${j})`);
+          factorial *= j + 1;
+        }
+        return `((${factors.join(' * ')}) / ${factorial})`;
+      }
+      return `(gamma(${args[0]} + 1) / (gamma(${args[1]} + 1) * gamma(${args[0]} - ${args[1]} + 1)))`;
+    }
+
+    case 'Factorial2':
+      // Double factorial, extended to the reals:
+      // x!! = 2^(x/2) (pi/2)^((cos(pi x) - 1) / 4) Gamma(x/2 + 1).
+      // Exact on integers (5!! = 15, 6!! = 48) and built from Gamma, so both
+      // back ends share it.
+      return `(2 ^ (${args[0]} / 2) * (pi / 2) ^ ((cos(pi * ${args[0]}) - 1) / 4) * gamma(${args[0]} / 2 + 1))`;
+
+    case 'NotEqual':
+      throw new Error('Inequalities (≠) are not drawn');
 
     default:
       throw new Error(`Unsupported MathJSON operator: ${op}`);

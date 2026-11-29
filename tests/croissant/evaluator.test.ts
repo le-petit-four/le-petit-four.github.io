@@ -132,7 +132,7 @@ describe('GLSL Compiler', () => {
   it('compiles log with base correctly', () => {
     const res = parseExpression(["Multiply", "log_2", "x"]);
     const glsl = compileToGLSL(res.node);
-    expect(glsl).toBe('(log(mathCoord.x) / log(2.0))');
+    expect(glsl).toBe('(m_log(mathCoord.x) / m_log(2.0))');
   });
 
   it('compiles odd power with sign preservation', () => {

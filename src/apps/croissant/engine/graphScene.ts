@@ -1,4 +1,4 @@
-import { compile } from 'mathjs';
+import { compile } from './mathjsInstance';
 import type { EvalFunction } from 'mathjs';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { parseExpression, type ParseResult } from './evaluator';

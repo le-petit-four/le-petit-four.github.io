@@ -77,7 +77,7 @@ describe('A2: fragment shader draws implicit curves by gradient-normalised dista
     const glsl = compileToGLSL(res.implicitNode!, IMPLICIT_GLSL_VAR);
     const src = generateFragmentShader([{ id: 'a', glsl, color: [1, 0, 0] }]);
     expect(src).toContain(`float F0(vec2 ${IMPLICIT_GLSL_VAR}) { return ${glsl}; }`);
-    expect(src).toMatch(/d = abs\(f0\) \/ gradLen;/);
+    expect(src).toMatch(/d = abs\(f0\) \/ gradLen \/ \(1\.0 - max\(q, 0\.0\)\);/);
     expect(src).not.toMatch(/d = abs\(\(/); // old raw |F| < thickness test is gone
   });
 });

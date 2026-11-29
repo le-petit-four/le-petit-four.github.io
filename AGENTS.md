@@ -128,10 +128,17 @@ Do not assume these exist, whatever the docs or roadmap say:
   exists.
 - **Cancelling factors is only valid for implicit residuals `F = 0`.** Never
   simplify the right-hand side of `y = f(x)` in a way that changes its value.
+- **Use the app's mathjs instance.** Import `parse` and `compile` from
+  `src/apps/croissant/engine/mathjsInstance.ts`, not from `'mathjs'`: it
+  registers functions mathjs lacks (`sinc`).
 - **Do not pass mathjs strings to `ce.parse`.** It parses LaTeX; `x ^ 10`
   would read as `x^1 * 0`.
 - **A new function needs both back ends**: the mathjs mapping in
-  `mathjson.ts` and the GLSL mapping in `glsl-compiler.ts`.
+  `mathjson.ts` and the GLSL mapping in `glsl-compiler.ts`. Out of its domain
+  the shader version returns `GLSL_UNDEFINED` (see `m_sqrt`, `m_log`), as
+  mathjs gives NaN or a complex number there. If Cortex reads
+  `\operatorname{name}(x)` as a product, declare the name in
+  `computeEngine.ts` (`DECLARED_FUNCTIONS`).
 - **Focus is a one-shot request**, made when a cell is created. Do not add a
   standing "is focused" prop that re-focuses on render; that trapped focus
   once already.

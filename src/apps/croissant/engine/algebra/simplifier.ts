@@ -1,4 +1,4 @@
-import { parse } from 'mathjs';
+import { parse } from '../mathjsInstance';
 import type { MathNode, OperatorNode } from 'mathjs';
 import type { AlgebraTransformationResult, FactorAnalysis } from './types';
 import { extractDomainConstraints } from './domain';

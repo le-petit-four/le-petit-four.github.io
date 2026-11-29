@@ -1,4 +1,4 @@
-import { parse } from 'mathjs';
+import { parse } from './mathjsInstance';
 import type { MathNode, SymbolNode as MathSymbolNode, ConstantNode as MathConstantNode, OperatorNode as MathOperatorNode, AssignmentNode as MathAssignmentNode, FunctionNode as MathFunctionNode, ArrayNode as MathArrayNode } from 'mathjs';
 import type { ExprNode } from './ast';
 import { mathJSONToMathJS, formatCortexError, isPlaceholderOrTransientToken } from './mathjson';
@@ -6,10 +6,20 @@ import { transformEquation, type DomainConstraint } from './algebra';
 import { ce } from './computeEngine';
 
 
+/**
+ * Rewrites LaTeX that Cortex reads differently from a grapher's user before
+ * parsing. `x!=y` is read as "x not equal to y"; in LaTeX "not equal" is
+ * `\ne`, so `!=` here is a factorial followed by `=`. A space keeps them
+ * apart (`x! =y` parses as x! = y).
+ */
+export function normalizeLatexForParse(latex: string): string {
+  return latex.replace(/!=/g, '! =');
+}
+
 export function parseLatexToMathJSON(latex: string): any {
   try {
     if (!latex || latex.trim() === '') return null;
-    return ce.parse(latex).json;
+    return ce.parse(normalizeLatexForParse(latex)).json;
   } catch {
     return null;
   }

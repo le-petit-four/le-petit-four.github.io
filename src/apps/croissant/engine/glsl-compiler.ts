@@ -33,7 +33,10 @@ const GLSL_HELPER_FUNCTIONS = new Set([
   'sec', 'csc', 'cot', 'asec', 'acsc', 'acot',
   'sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth',
   'asinh', 'acosh', 'atanh', 'acoth', 'asech', 'acsch',
-  'gamma',
+  'gamma', 'erf', 'sinc',
+  // Domain-checked versions of GLSL built-ins: out of domain they return
+  // GLSL_UNDEFINED, as mathjs returns NaN or a complex number (not drawn).
+  'sqrt', 'asin', 'acos',
 ]);
 
 /**
@@ -134,21 +137,33 @@ export function compileToGLSL(node: ExprNode, varPrefix: string = 'mathCoord'): 
 
     case 'Function':
       const fnName = node.fn.toLowerCase();
+      // m_log is undefined for x <= 0 (mathjs: -Infinity or complex).
       if (fnName === 'log') {
         const valGLSL = compileToGLSL(node.args[0], varPrefix);
         if (node.args.length >= 2) {
           const baseGLSL = compileToGLSL(node.args[1], varPrefix);
-          return `(log(${valGLSL}) / log(${baseGLSL}))`;
+          return `(m_log(${valGLSL}) / m_log(${baseGLSL}))`;
         }
-        return `log(${valGLSL})`;
+        return `m_log(${valGLSL})`;
       }
-      if (fnName === 'ln') return `log(${compileToGLSL(node.args[0], varPrefix)})`;
-      if (fnName === 'log10') return `(log(${compileToGLSL(node.args[0], varPrefix)}) / log(10.0))`;
-      if (['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'abs', 'sqrt', 'exp', 'floor', 'ceil', 'sign'].includes(fnName)) {
+      if (fnName === 'ln') return `m_log(${compileToGLSL(node.args[0], varPrefix)})`;
+      if (fnName === 'log10') return `(m_log(${compileToGLSL(node.args[0], varPrefix)}) / log(10.0))`;
+      if (['sin', 'cos', 'tan', 'atan', 'abs', 'exp', 'floor', 'ceil', 'sign'].includes(fnName)) {
         return `${fnName}(${compileToGLSL(node.args[0], varPrefix)})`;
       }
+      // mathjs mod(x, 0) is x; GLSL mod(x, 0.0) is NaN.
       if (fnName === 'mod' && node.args.length === 2) {
-        return `mod(${compileToGLSL(node.args[0], varPrefix)}, ${compileToGLSL(node.args[1], varPrefix)})`;
+        return `m_mod(${compileToGLSL(node.args[0], varPrefix)}, ${compileToGLSL(node.args[1], varPrefix)})`;
+      }
+      // nthRoot(x, n) comes only with an odd integer n (mathjson.ts), which
+      // is real for negative x: sign-preserving, like odd powers below.
+      if (fnName === 'nthroot' && node.args.length === 2) {
+        const baseGLSL = compileToGLSL(node.args[0], varPrefix);
+        const degreeGLSL = compileToGLSL(node.args[1], varPrefix);
+        if (exponentParity(node.args[1]) === 'odd') {
+          return `(sign(${baseGLSL}) * pow(abs(${baseGLSL}), 1.0 / ${degreeGLSL}))`;
+        }
+        return `mpow(${baseGLSL}, 1.0 / ${degreeGLSL})`;
       }
       // Half away from zero, as mathjs round() does (round(-2.5) = -3).
       if (fnName === 'round') {
@@ -224,6 +239,18 @@ export function generateFragmentShader(compiledExpressions: CompiledExpression[]
       return ${GLSL_UNDEFINED};
     }
 
+    float m_sqrt(float x) { return x >= 0.0 ? sqrt(x) : ${GLSL_UNDEFINED}; }
+    float m_log(float x) { return x > 0.0 ? log(x) : ${GLSL_UNDEFINED}; }
+    float m_asin(float x) { return abs(x) <= 1.0 ? asin(x) : ${GLSL_UNDEFINED}; }
+    float m_acos(float x) { return abs(x) <= 1.0 ? acos(x) : ${GLSL_UNDEFINED}; }
+    float m_mod(float x, float y) { return y == 0.0 ? x : mod(x, y); }
+    // Abramowitz and Stegun 7.1.26, |error| < 1.5e-7 (float32 rounding is 6e-8).
+    float m_erf(float x) {
+      float t = 1.0 / (1.0 + 0.3275911 * abs(x));
+      float poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+      return sign(x) * (1.0 - poly * exp(-x * x));
+    }
+    float m_sinc(float x) { return abs(x) < 1e-4 ? 1.0 - x * x / 6.0 : sin(x) / x; }
     float m_sec(float x) { return 1.0 / cos(x); }
     float m_csc(float x) { return 1.0 / sin(x); }
     float m_cot(float x) { return cos(x) / sin(x); }
@@ -294,17 +321,31 @@ ${residualFns}
 
   if (compiledExpressions.length > 0) {
     shaderCode += `
-      // Implicit curves are drawn by distance to the zero set, |F| / |grad F|,
-      // measured in device pixels, so every curve has the same visible width
-      // as the Canvas2D explicit curves (lineWidth 2.5 CSS px) regardless of
-      // how steep F is. The gradient comes from central differences one
-      // pixel apart; a second difference much larger than the gradient means
-      // we are next to a pole (e.g. 1/x), not a root, and the pixel is skipped.
+      // Implicit curves are drawn by distance to the zero set, measured in
+      // device pixels, so every curve has the same visible width as the
+      // Canvas2D explicit curves (lineWidth 2.5 CSS px) regardless of how
+      // steep F is. Derivatives come from central differences one pixel apart.
+      //
+      // The distance is Newton's step for F / F' rather than for F:
+      //   d = |F F'| / (F'^2 - F F''),  with F'' taken along the gradient.
+      // For a simple root it matches |F| / |F'|. Where F has a repeated factor
+      // (F ~ t^m near the curve) it is still the true distance t, where
+      // |F| / |F'| = t / m would draw the curve m times too wide. Next to a
+      // pole (F ~ 1/t) the denominator is negative and the pixel is skipped,
+      // where |F| / |F'| would report the distance to the pole and draw a
+      // faint line along it (the poles of gamma). The correction is only
+      // allowed to lengthen the distance (q > 0): near a critical point of F
+      // (F' = 0 away from the curve) q is large and negative and would
+      // shrink the distance to almost nothing, drawing a dot there.
+      //
+      // A second difference larger than the gradient (a jump, or the pole
+      // itself) also skips the pixel.
       float curveHalfWidth = 1.25 * u_dpr;
       float curveAA = max(1.0, 0.5 * u_dpr);
       vec2 stepX = vec2(mathPerPixel.x, 0.0);
       vec2 stepY = vec2(0.0, mathPerPixel.y);
       float f0; float fxp; float fxm; float fyp; float fym; float gradLen; float gradMax; float curv; vec2 grad;
+      float kx; float ky; float q; vec2 n;
     `;
   }
 
@@ -322,9 +363,14 @@ ${residualFns}
       // every such pixel look like it lies on the curve.
       gradMax = max(abs(grad.x), abs(grad.y));
       gradLen = gradMax > 0.0 ? gradMax * length(grad / gradMax) : 0.0;
-      curv = max(abs(fxp + fxm - 2.0 * f0), abs(fyp + fym - 2.0 * f0));
-      if (gradLen > 0.0 && curv < gradLen) {
-        d = abs(f0) / gradLen;
+      kx = fxp + fxm - 2.0 * f0;
+      ky = fyp + fym - 2.0 * f0;
+      curv = max(abs(kx), abs(ky));
+      // q = F F'' / F'^2, kept as two ratios so nothing overflows.
+      n = gradLen > 0.0 ? grad / gradLen : vec2(0.0);
+      q = gradLen > 0.0 ? (f0 / gradLen) * ((kx * n.x * n.x + ky * n.y * n.y) / gradLen) : 1.0;
+      if (gradLen > 0.0 && curv < gradLen && q < 1.0) {
+        d = abs(f0) / gradLen / (1.0 - max(q, 0.0));
         if (d < curveHalfWidth + curveAA) {
           alpha = 1.0 - smoothstep(curveHalfWidth - curveAA, curveHalfWidth + curveAA, d);
           vec3 exprColor = vec3(${expr.color[0].toFixed(3)}, ${expr.color[1].toFixed(3)}, ${expr.color[2].toFixed(3)});
