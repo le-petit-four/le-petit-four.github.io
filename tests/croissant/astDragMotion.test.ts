@@ -7,6 +7,8 @@ import {
   stepSprings,
   edgeFromBoxes,
   HEADER_DRAG_PATH,
+  offsetsKeepingNodeInPlace,
+  findLayoutNodeByPath,
   type NodeBox,
   type SpringOffset,
 } from '../../src/apps/croissant/engine/astLayout';
@@ -38,6 +40,43 @@ function boxesFor(offsets: Map<string, { x: number; y: number }>) {
 }
 
 describe('AST explorer: connectors stay attached to dragged nodes', () => {
+  it('collapsing or expanding a node leaves that node where it was', () => {
+    const position = (collapsed: Set<string>, offsets: Map<string, { x: number; y: number }>, path: string) => {
+      const layoutNode = findLayoutNodeByPath(buildLayout(tree, '0', collapsed), path)!;
+      const o = offsets.get(path) ?? { x: 0, y: 0 };
+      return { x: layoutNode.x + o.x, y: layoutNode.y + o.y };
+    };
+    const open = new Set<string>();
+    const closed = new Set(['0-0']);
+    const start = new Map([['0-1', { x: 30, y: 10 }]]);
+    const afterCollapse = offsetsKeepingNodeInPlace(tree, '0-0', open, closed, start);
+    expect(position(closed, afterCollapse, '0-0')).toEqual(position(open, start, '0-0'));
+    const afterExpand = offsetsKeepingNodeInPlace(tree, '0-0', closed, open, afterCollapse);
+    expect(position(open, afterExpand, '0-0')).toEqual(position(open, start, '0-0'));
+    // The rest of the tree keeps its shape: back where it started, relative to '0-0'.
+    for (const p of ['0', '0-1', '0-0-0', '0-0-1']) {
+      const a = position(open, afterExpand, p);
+      const b = position(open, start, p);
+      expect(a.x - position(open, afterExpand, '0-0').x).toBeCloseTo(b.x - position(open, start, '0-0').x);
+    }
+  });
+
+  it('a collapsed node takes its hidden children with it, so they are under it when expanded', () => {
+    const full = buildLayout(tree);
+    const collapsed = buildLayout(tree, '0', new Set(['0-0']));
+    // The visible layout no longer has the children; the full one does.
+    expect(dragDrivenPaths(collapsed, '0-0')).toEqual(new Set(['0-0']));
+    const moved = dragDrivenPaths(full, '0-0');
+    expect(moved).toEqual(new Set(['0-0', '0-0-0', '0-0-1']));
+
+    const before = boxesFor(new Map()).boxes;
+    const after = boxesFor(new Map([...moved].map((p) => [p, { x: 120, y: 80 }]))).boxes;
+    for (const child of ['0-0-0', '0-0-1']) {
+      expect(after.get(child)!.x - after.get('0-0')!.x).toBeCloseTo(before.get(child)!.x - before.get('0-0')!.x);
+      expect(after.get(child)!.y - after.get('0-0')!.y).toBeCloseTo(before.get(child)!.y - before.get('0-0')!.y);
+    }
+  });
+
   it('pins the dragged node and its whole subtree, and nothing for a header drag', () => {
     const root = buildLayout(tree);
     expect(dragDrivenPaths(root, '0-0')).toEqual(new Set(['0-0', '0-0-0', '0-0-1']));

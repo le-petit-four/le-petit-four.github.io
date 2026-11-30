@@ -265,10 +265,12 @@ export const NODE_EASE_RATE = 18;
 const SNAP_DISTANCE = 0.1;
 
 /**
- * Paths whose positions must follow the pointer 1:1, without easing: the
- * dragged node and every node in its (visible) subtree. Dragging the header
- * moves the whole tree through the parent, not through node offsets, so it
- * pins nothing.
+ * Paths that move with a dragged node: the node and every node in its
+ * subtree of `root`. With the visible layout these are the pills that follow
+ * the pointer 1:1, without easing. With the full layout they also include
+ * the hidden children of a collapsed node, which must get the same offset to
+ * stay under it. Dragging the header moves the whole tree through the
+ * parent, not through node offsets, so it pins nothing.
  */
 export function dragDrivenPaths(root: LayoutNode | null, dragPath: string | null): Set<string> {
   if (!root || dragPath === null || dragPath === HEADER_DRAG_PATH) return new Set();
@@ -400,4 +402,33 @@ export function calculateConnectorPath(
   }
 
   return `M ${from.x} ${from.y} Q ${controlX} ${controlY}, ${to.x} ${to.y}`;
+}
+
+/**
+ * Drag offsets that keep the node at `path` where it is when the tree is laid
+ * out again with `collapsedAfter` instead of `collapsedBefore` (a node was
+ * collapsed or expanded). The tidy-tree layout recentres everything, so the
+ * toggled node would jump away from the pointer; instead the whole tree,
+ * hidden nodes included, is shifted by the node's jump in the other
+ * direction, and the change grows or shrinks around it.
+ */
+export function offsetsKeepingNodeInPlace(
+  node: ExprNode,
+  path: string,
+  collapsedBefore: Set<string>,
+  collapsedAfter: Set<string>,
+  offsets: ReadonlyMap<string, { x: number; y: number }>,
+): Map<string, { x: number; y: number }> {
+  const before = findLayoutNodeByPath(buildLayout(node, '0', collapsedBefore), path);
+  const after = findLayoutNodeByPath(buildLayout(node, '0', collapsedAfter), path);
+  const next = new Map(offsets);
+  if (!before || !after) return next;
+  const dx = before.x - after.x;
+  const dy = before.y - after.y;
+  if (dx === 0 && dy === 0) return next;
+  for (const p of collectSubtreePaths(buildLayout(node))) {
+    const o = offsets.get(p) ?? { x: 0, y: 0 };
+    next.set(p, { x: o.x + dx, y: o.y + dy });
+  }
+  return next;
 }

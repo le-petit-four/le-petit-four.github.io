@@ -12,6 +12,7 @@ import {
   stepSprings,
   edgeFromBoxes,
   HEADER_DRAG_PATH,
+  offsetsKeepingNodeInPlace,
   NODE_HEIGHT,
   type LayoutNode,
   type EdgeLink,
@@ -104,14 +105,15 @@ export default function VisualAST({
     hasDragged: boolean;
   } | null>(null);
 
+  // The toggled node stays where it is (so it can be clicked again without
+  // moving the pointer); the rest of the tree moves around it.
   const toggleCollapse = useCallback((path: string) => {
-    setCollapsedPaths((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  }, []);
+    const next = new Set(collapsedPaths);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    if (node) setDragOffsets((prev) => offsetsKeepingNodeInPlace(node, path, collapsedPaths, next, prev));
+    setCollapsedPaths(next);
+  }, [node, collapsedPaths]);
 
   const fullLayoutRoot = useMemo(() => {
     if (!node) return null;
@@ -482,7 +484,9 @@ export default function VisualAST({
     const initialScrollTop = container ? container.scrollTop : 0;
 
     const initialOffsets = new Map<string, { x: number; y: number }>();
-    const subtreePaths = dragDrivenPaths(layoutRoot, path);
+    // From the full layout, so the hidden children of a collapsed node move
+    // with it and are still under it when it is expanded again.
+    const subtreePaths = dragDrivenPaths(fullLayoutRoot, path);
 
     subtreePaths.forEach((p) => {
       const currentOffset = dragOffsets.get(p) || { x: 0, y: 0 };
