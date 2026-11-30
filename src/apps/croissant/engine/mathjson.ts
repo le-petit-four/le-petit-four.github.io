@@ -22,6 +22,33 @@ export function formatCortexError(json: any): string {
   }
 }
 
+/**
+ * MathJSON heads of the one-argument functions `mathJSONToMathJS` maps, with
+ * the name the user typed. Cortex reads a function name with nothing after it
+ * (`\\sin`, `y=\\ln`) as a bare symbol of that name, not as a call.
+ */
+const FUNCTION_NAMES: Record<string, string> = {
+  Sin: 'sin', Cos: 'cos', Tan: 'tan', Sec: 'sec', Csc: 'csc', Cot: 'cot',
+  Arcsin: 'arcsin', Arccos: 'arccos', Arctan: 'arctan',
+  Arcsec: 'arcsec', Arccsc: 'arccsc', Arccot: 'arccot', arccot: 'arccot',
+  Sinh: 'sinh', Cosh: 'cosh', Tanh: 'tanh', Sech: 'sech', Csch: 'csch', Coth: 'coth',
+  Arsinh: 'arsinh', Arcosh: 'arcosh', Artanh: 'artanh',
+  Arsech: 'arsech', Arcsch: 'arcsch', Arcoth: 'arcoth',
+  Ln: 'ln', Log: 'log', Exp: 'exp', Sinc: 'sinc', Sign: 'sgn',
+  Floor: 'floor', Ceil: 'ceil', Ceiling: 'ceil', Round: 'round',
+  Min: 'min', Max: 'max', erf: 'erf', erfc: 'erfc',
+};
+
+/** The typed name when `token` is a function name used without an argument. */
+export function bareFunctionName(token: unknown): string | null {
+  return typeof token === 'string' && Object.hasOwn(FUNCTION_NAMES, token) ? FUNCTION_NAMES[token] : null;
+}
+
+/** "Empty function: sin needs an argument". */
+export function emptyFunctionMessage(name: string): string {
+  return `Empty function: ${name} needs an argument`;
+}
+
 export function isPlaceholderOrTransientToken(token: any): boolean {
   if (typeof token !== 'string') return false;
   const lower = token.toLowerCase();
@@ -51,6 +78,11 @@ const PREFIX_FUNCTION_SYMBOLS: Record<string, (arg: string) => string> = {
   arccot: (a) => `acot(${a})`,
   Sinc: (a) => `sinc(${a})`,
 };
+
+/** A prefix function symbol (`erf` in `erf x`) that the converter applies to the next factor. */
+export function isPrefixFunctionSymbol(token: unknown): boolean {
+  return typeof token === 'string' && Object.hasOwn(PREFIX_FUNCTION_SYMBOLS, token);
+}
 
 /** The value of a MathJSON integer literal, or null. */
 function integerLiteral(json: any): number | null {

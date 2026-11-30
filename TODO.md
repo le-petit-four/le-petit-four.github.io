@@ -16,23 +16,96 @@ when it is done.
   Lissajous-style implicit curve, and the playground demos once sliders
   exist (docs/roadmap.md).
 
+## Design first
+
+- [ ] **Constant value dragger (noted 2026-11-29).** Drag a number in a
+  cell (or a slider created for an unknown constant, as Desmos offers "add
+  slider" for `a` in `y = ax`) to change it and watch the curve follow.
+  Needs: which numbers are draggable (every literal, or only those marked),
+  step size and range (from the digits shown? a settings popover?), the
+  gesture inside a MathLive field without breaking caret placement (a
+  modifier key, a handle beside the cell, or a separate slider row), and,
+  for named constants, Cross-Row Variable Scope (docs/roadmap.md, Stage 3).
+  Unknown constants are reported as an error for now ("Unknown constant a",
+  `findUnknownSymbols` in `src/apps/croissant/engine/evaluator.ts`); that
+  error is where an "add slider" action would go.
+- [ ] **How and when a cell shows its error (noted 2026-11-30).** Errors
+  appear with the edit itself, 300 ms after the last keystroke (the
+  debounce in `src/apps/croissant/components/MathInput.tsx`), which is too
+  fast for input that is only unfinished: typing `sin` shows "Empty
+  function: sin needs an argument" before the `(` comes. Two ideas, to
+  decide together:
+  - *Timing.* Hold "unfinished" errors (empty function, missing argument,
+    incomplete expression, unbalanced brackets) while the cell is focused,
+    until a longer pause (about 1 s) or blur; real errors (unknown
+    constant) keep the 300 ms delay. The graph update stays at 300 ms.
+  - *Form.* Replace the red note under the row
+    (`components/ExpressionRow.tsx`, "Inline Errors") with an error sign in
+    the row and the message on hover, so the row does not change height as
+    errors come and go. Needs a touch and keyboard equivalent of hover, and
+    the "Display only" and render-error notes moved the same way.
+- [ ] **Animate a curve as its expression changes (noted 2026-11-29).**
+  Editing `y = x` to `y = x + 1` could morph the old curve into the new one
+  instead of swapping it, and a dragged constant (above) would need the
+  same smooth redraw. Needs a revamp of how curves are displayed: keep the
+  previous compiled function, interpolate samples between old and new
+  (explicit curves, `engine/plotters.ts`) or blend residuals (implicit,
+  `engine/glsl-compiler.ts` with a mix uniform), and a frame loop with a
+  timer backstop like `curveFades.ts`. Check the cost first: re-sampling
+  two functions per frame for every edited curve, and recompiling the
+  shader on each keystroke, must stay within a frame on a laptop.
+  Decide what morphs (same plot type only? explicit to implicit?).
+- [ ] **Restrictions on a curve, and and/or between them (noted
+  2026-11-29).** As in Desmos: `y = x + 1 {x > 0}` draws the curve only
+  where the condition holds. Design it as a whole before building any of it:
+  - *Syntax.* Braces after the expression; several conditions; "and" as
+    `{0 < x < 2}`, `{x > 0, y < 3}` or `{x > 0}{y < 3}`; "or" needs its own
+    spelling (Desmos has none inside one brace: it uses a piecewise list).
+    Decide whether `and` / `or` are typed as words (MathLive already has
+    `and` and `or` inline shortcuts for `\land` and `\lor`), which binds
+    tighter, and whether parentheses group them.
+  - *Which variables.* `x` and `y` only at first, or any expression
+    (`{x^2 + y^2 < 4}`, which clips a curve to a disc)?
+  - *Parsing.* Typed in a cell, braces arrive as
+    `\left\lbrace x>0\right\rbrace`, which Cortex reads as a set and rejects
+    ("incompatible type"); the plain form `y=x+1\{x>0\}` parses to
+    `["Add", "x", ["When", 1, ["Less", 0, "x"]]]`, binding the condition to
+    the last term only. So the restriction has to be split off the LaTeX
+    before `ce.parse` (`parseExpression` in
+    `src/apps/croissant/engine/evaluator.ts`) and parsed on its own into a
+    condition tree (comparisons under And / Or / Not).
+  - *Evaluation.* Both back ends, as for any function: a mathjs predicate
+    for explicit curves (`engine/plotters.ts`, which must also break the
+    line and decide open or closed end points at the boundary) and a GLSL
+    mask for implicit ones (`engine/glsl-compiler.ts`; `GLSL_UNDEFINED`
+    outside). Strict and non-strict comparisons look the same except for
+    the end-point dot.
+  - *Relation to what exists.* `DomainConstraint` in
+    `engine/algebra/domain.ts` already describes where an expression is
+    defined; a user restriction is the same idea from the other side and
+    should probably share the type. Inequalities as regions (`y > x`) and
+    piecewise functions are separate roadmap items that will want the same
+    condition tree.
+
 ## Bugs
 
-- [ ] **Shift+Right does not mirror Shift+Left.** Shift+Left from just right
-  of a fraction, root, matrix or bounded `\int` now selects the block as one
-  unit (`planShiftLeft` in `src/apps/croissant/engine/bigOperatorBackspace.ts`).
-  Shift+Right from just left of a block still enters it.
+- [ ] **Math editing: known gaps.** Listed under "Known gaps" in
+  [docs/math-editing.md](docs/math-editing.md): an empty base (D6) is
+  MathLive's solid placeholder square rather than the dashed slot box, a
+  base deleted through a selection still orphans its scripts, clearing a
+  bounded integral takes many presses, the caret shows just right
+  of an empty slot's box rather than inside it (feels a little odd; a CSS
+  idea is in the doc), and the slot CSS depends on MathLive's internal
+  markup (recheck on upgrade).
+- [ ] **Shortcut words fire inside longer words.** With smart mode off
+  (`engine/mathFieldOptions.ts`), MathLive's inline shortcuts fire as soon
+  as their letters are typed. The ones that broke products of `x` and `y`
+  (`xx`, `xin`) and the units are dropped (`DROPPED_SHORTCUTS`); `and`, `or`,
+  `not`, `of`, `th`, `sh`, `ch` and the Greek names remain. Harmless while
+  cells hold only `x` and `y`; prune further when named variables arrive.
 
 ## Croissant editing and layout (reported 2026-11-28)
 
-- [ ] **Backspace leaves an empty exponent box.** Type `x^3`, leave the
-  exponent (caret right of the whole `x^3`) and press Backspace: the `3` goes
-  but an empty `x^{\placeholder{}}` box stays. It should go straight to `x`.
-  Handle it with the other MathLive editing rules: a capture-phase handler in
-  `src/apps/croissant/components/MathInput.tsx`, planned from atom facts as in
-  `src/apps/croissant/engine/bigOperatorBackspace.ts`. Note that
-  `normalizeLatexPlaceholders` in `MathInput.tsx` puts `\placeholder{}` back
-  into any empty `^{}` on input, which may be what keeps the box alive.
 - [ ] **The keyboard covers the bottom-left icons (reported 2026-11-29).**
   With the math keyboard open, the buttons at the bottom left of the
   sidebar cannot be reached. They should stay usable: either the keyboard
@@ -139,7 +212,8 @@ sitting on the keyboard's edge.
   `src/apps/croissant/engine/plotters.ts` evaluates the limit beside it and
   draws an open circle). This is not systematic: `y = x/x` should be the
   line `y = 1` with a hole at 0, and similar cancelling factors elsewhere
-  should be too. Step functions need their own handling: `floor`, `ceil`,
+  should be too (today Cortex's canonical form folds `x/x` to `1` before
+  the algebra layer sees it, so the cell draws `y = 1` with no hole). Step functions need their own handling: `floor`, `ceil`,
   the fractional part, `round`, `sign` and future piecewise or stepwise
   definitions should draw a break at each jump (no vertical connecting
   line) with a filled dot on the side that owns the value and an open dot

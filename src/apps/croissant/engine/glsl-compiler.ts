@@ -107,6 +107,7 @@ export function compileToGLSL(node: ExprNode, varPrefix: string = 'mathCoord'): 
       if (node.name === 'y') return `${varPrefix}.y`;
       if (node.name === 'pi' || node.name === 'PI') return '3.14159265359';
       if (node.name === 'e' || node.name === 'E') return '2.71828182846';
+      if (node.name === 'tau') return '6.28318530718';
 
       // If it's an unrecognized symbol (e.g. 'a', 'b'), throw so it doesn't draw everywhere
       throw new GLSLCompileError(`Unrecognized symbol: ${node.name}`);

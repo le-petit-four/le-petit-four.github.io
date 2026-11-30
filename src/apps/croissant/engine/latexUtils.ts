@@ -2,18 +2,86 @@
  * Utility functions for parsing, cleaning, and transforming LaTeX expressions.
  */
 
+const MATCHING_CLOSE: Record<string, string> = {
+  '(': ')', '[': ']', '\\{': '\\}', '\\lbrace': '\\rbrace', '\\lbrack': '\\rbrack',
+  '\\langle': '\\rangle', '|': '|', '\\|': '\\|', '\\vert': '\\vert', '\\Vert': '\\Vert',
+  '\\lvert': '\\rvert', '\\lVert': '\\rVert', '\\lfloor': '\\rfloor', '\\lceil': '\\rceil',
+};
+
 /**
- * Strips MathLive null ghost delimiters (\right., \left.) so unfinished brackets
- * typed by the user (e.g. [[1, 2, [3, 4]]) are left as-is without force-autocompleting
- * or appending synthetic trailing brackets. All brackets remain 100% visible and
- * consistent in solid text color.
+ * Closes every opened bracket pair: `\left(x\right?` (D7, a closing bracket
+ * Backspace turned into a ghost) becomes `\left(x\right)`. A `\right?` with
+ * no `\left` before it is left alone (it cannot be produced by editing).
+ */
+export function closeGhostFences(latex: string): string {
+  if (typeof latex !== 'string' || !latex.includes('\\right?')) return latex ?? '';
+  const tokenRe = /\\(left|right)\s*(\\[a-zA-Z]+|\\[{}|]|[^\sa-zA-Z\\])/g;
+  const stack: string[] = [];
+  return latex.replace(tokenRe, (whole: string, side: string, delim: string, offset: number) => {
+    if (side === 'left') {
+      stack.push(delim);
+      return whole;
+    }
+    const open = stack.pop();
+    if (delim !== '?' || open === undefined) return whole;
+    const close = MATCHING_CLOSE[open] ?? (open === '.' || open === '?' ? '.' : open);
+    // A command delimiter (`\rfloor`) must not run into a letter after it.
+    const after = latex.slice(offset + whole.length);
+    const spacer = /^\\[a-zA-Z]+$/.test(close) && /^[a-zA-Z]/.test(after) ? ' ' : '';
+    return `\\right${close}${spacer}`;
+  });
+}
+
+/**
+ * Repairs bracket pairs that MathLive left half-open. MathLive writes a pair
+ * with a missing side as `\left( ... \right.` (or `\left. ... \right)`), a
+ * "ghost" fence drawn as a faint bracket. This turns every such half pair
+ * into a plain bracket character and drops the null side, so the result is
+ * always valid LaTeX: `\left(x+1\right.` becomes `(x+1`, never a lone
+ * `\left(`. An opened pair (`\right?`, D7) is closed first; complete pairs
+ * are left alone. Run at commit (blur, Enter), not while typing.
+ *
+ * History: the first version (2026-07-24) only deleted `\left.` and
+ * `\right.`, which left `\left(x+1` behind; see docs/math-editing.md.
  */
 export function materializeGhostFences(latex: string): string {
   if (typeof latex !== 'string' || !latex) return latex ?? '';
+  latex = closeGhostFences(latex);
 
-  return latex
-    .replace(/\\right\./g, '')
-    .replace(/\\left\./g, '');
+  const tokenRe = /\\(left|right)\s*(\\[a-zA-Z]+|\\[{}|]|[^\sa-zA-Z\\])/g;
+  const tokens: { side: 'left' | 'right'; delim: string; start: number; end: number; plain?: boolean }[] = [];
+  for (let m = tokenRe.exec(latex); m; m = tokenRe.exec(latex)) {
+    tokens.push({ side: m[1] as 'left' | 'right', delim: m[2], start: m.index, end: m.index + m[0].length });
+  }
+  if (tokens.length === 0) return latex;
+
+  // Match pairs; a pair with a null side, or a side with no partner, is plain.
+  const stack: number[] = [];
+  tokens.forEach((t, i) => {
+    if (t.side === 'left') {
+      stack.push(i);
+      return;
+    }
+    const open = stack.pop();
+    if (open === undefined) {
+      t.plain = true;
+      return;
+    }
+    if (tokens[open].delim === '.' || t.delim === '.') {
+      tokens[open].plain = true;
+      t.plain = true;
+    }
+  });
+  stack.forEach((i) => (tokens[i].plain = true));
+
+  let out = '';
+  let last = 0;
+  for (const t of tokens) {
+    if (!t.plain) continue;
+    out += latex.slice(last, t.start) + (t.delim === '.' ? '' : t.delim);
+    last = t.end;
+  }
+  return out + latex.slice(last);
 }
 
 /**

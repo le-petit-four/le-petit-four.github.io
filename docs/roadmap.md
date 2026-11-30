@@ -96,7 +96,7 @@ The backlog is organized into **To-Fixes (Core Engine Improvements)** and **5 Se
 
 #### **Stage 3: Advanced Symbolic Engine & Data Tools** *(Medium-Hard Difficulty | High Computational Utility)*
 5. **Cross-Row Variable Scope** *(not built)*
-   - **Description**: Let rows define and use variables across the cell list ($a = 5$, $b = a^2$, $y = b \cdot x$): collect assignments, build a dependency graph, evaluate constants in dependency order, and substitute them before plotting. Today every cell is evaluated on its own, so an unknown symbol is simply not drawn (or, for an implicit curve, reported as an unrecognized symbol). Both back ends need the bound values: the mathjs scope for explicit curves, vectors and matrices, and the GLSL compiler (constants or uniforms) for implicit curves.
+   - **Description**: Let rows define and use variables across the cell list ($a = 5$, $b = a^2$, $y = b \cdot x$): collect assignments, build a dependency graph, evaluate constants in dependency order, and substitute them before plotting. Today every cell is evaluated on its own, and a cell using any name other than $x$, $y$, $\pi$, $e$, $\tau$ shows "Unknown constant a" (`findUnknownSymbols` in `engine/evaluator.ts`); that check is where bound variables would be let through, and where an "add slider" action could go (TODO.md, constant value dragger). Both back ends need the bound values: the mathjs scope for explicit curves, vectors and matrices, and the GLSL compiler (constants or uniforms) for implicit curves.
    - **Dependencies**: None.
    - **Scale of Change**: Medium-High (`evaluator.ts`, `graphScene.ts`, `glsl-compiler.ts`, `useExpressions.ts`).
 6. **Linear Algebra Operations & Matrix/Vector Binding**

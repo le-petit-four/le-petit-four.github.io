@@ -44,9 +44,11 @@ describe('B2: shader source is stable across unrelated edits', () => {
 });
 
 describe('B3: undrawable implicit curves are reported per cell', () => {
-  it('reports a GLSL generation failure on that cell and keeps the others', () => {
+  it('leaves a cell that cannot be compiled out and keeps the others', () => {
     const scene = buildGraphScene([mathCell('bad', 'ax = y^2'), mathCell('ok', 'x^2+y^2=4')], 'dark', createSceneCaches());
-    expect(scene.glslErrors.bad).toMatch(/Unrecognized symbol: a/);
+    // An unknown constant is now caught at parse time (the cell shows
+    // "Unknown constant a"), so it never reaches the GLSL compiler.
+    expect(scene.glslErrors.bad).toBeUndefined();
     expect(scene.glslCompiled.map((g) => g.id)).toEqual(['ok']);
   });
 });

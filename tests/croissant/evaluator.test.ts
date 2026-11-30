@@ -91,8 +91,10 @@ describe('Expression AST evaluator', () => {
 
   it('detects incomplete expressions containing Nothing argument nodes', () => {
     const mathJSON = ["Equal", "y", ["Sin", "Nothing"]];
+    const other = parseExpression(["Equal", "y", ["Add", "x", "Nothing"]], 'y = x+');
+    expect(other.error).toBe('Incomplete expression or missing argument');
     const res = parseExpression(mathJSON, 'y = \\sin(x)');
-    expect(res.error).toBe('Incomplete expression or missing argument');
+    expect(res.error).toBe('Empty function: sin needs an argument');
   });
 
   it('detects incomplete expressions containing transient editor tokens like topic_marker', () => {
@@ -143,14 +145,16 @@ describe('GLSL Compiler', () => {
 });
 
 describe('Ghost Bracket Cleaning', () => {
-  it('strips null right ghost fence placeholders while preserving unclosed left brackets as-is', () => {
+  // An unclosed bracket stays visible as a plain character, and the result
+  // is valid LaTeX (no \\left without \\right; docs/math-editing.md).
+  it('turns a ghost-closed bracket into a plain unclosed bracket', () => {
     const raw = '\\left(x + 1\\right.';
-    expect(materializeGhostFences(raw)).toBe('\\left(x + 1');
+    expect(materializeGhostFences(raw)).toBe('(x + 1');
   });
 
-  it('preserves unfinished nested square brackets as-is without force autocompleting', () => {
+  it('keeps unfinished nested square brackets without force-completing them', () => {
     const raw = '\\left[ \\left[ 1, 2, \\left[ 3, 4 \\right] \\right]\\right.';
-    expect(materializeGhostFences(raw)).toBe('\\left[ \\left[ 1, 2, \\left[ 3, 4 \\right] \\right]');
+    expect(materializeGhostFences(raw)).toBe('[ \\left[ 1, 2, \\left[ 3, 4 \\right] \\right]');
   });
 
   it('preserves plain unfinished nested square brackets as-is', () => {

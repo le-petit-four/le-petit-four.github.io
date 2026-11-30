@@ -59,7 +59,7 @@ Croissant is designed as a modular, responsive Single-Page Application (SPA). It
 
 The UI is structured around React 19 functional components utilizing strict TypeScript types:
 
-1. **`App.tsx`**: Top-level router entry point using `BrowserRouter`; GitHub Pages serves a copy of `index.html` for each route (see [react-vite.md](./react-vite.md)). `/` renders `site/Landing.tsx`; `/croissant` lazy-loads `apps/croissant/CroissantApp.tsx` so the landing page stays small.
+1. **`App.tsx`**: Top-level router entry point using `BrowserRouter`; GitHub Pages serves a copy of `index.html` for each route (see [react-vite.md](./react-vite.md)). `/` renders `site/Landing.tsx` (its byline links to the `peter-hunt` GitHub profile); `/croissant` lazy-loads `apps/croissant/CroissantApp.tsx` so the landing page stays small.
 2. **`CroissantApp.tsx`**: Primary container for the Croissant scratchpad layout. It holds:
    - The cell list (`CellItem = MathCellItem | TextCellItem | PlainCellItem`) from `useExpressions.ts`.
    - Visual settings from `useVisualSettings.ts` (persisted to `localStorage`, as is the sidebar width).
@@ -73,13 +73,13 @@ The UI is structured around React 19 functional components utilizing strict Type
    - **`PlainCellInput.tsx`**: Lightweight unformatted text cell for quick descriptions, scratch notes, and logs.
 4. **`NewCellPopover.tsx`**: Top toolbar creation menu supporting explicit cell instantiation (`Math`, `Markdown`, `Plain Text`) and mathematical template cards.
 5. **`WebGLGraphCanvas.tsx`**: Interactive graph component. Builds the scene with `buildGraphScene`, owns the WebGL context and shader program, uploads uniforms, draws the Canvas 2D overlay, and handles pointer drag, wheel and trackpad-pinch gestures.
-6. **`ASTExplorerPanel.tsx`** / **`VisualAST.tsx`**: The AST Explorer, a structural inspector for `ExprNode` expressions (tree layout in `src/apps/croissant/engine/astLayout.ts`), shown full screen or split with the graph.
+6. **`ASTExplorerPanel.tsx`** / **`VisualAST.tsx`**: The AST Explorer, a structural inspector for `ExprNode` expressions (tree layout in `src/apps/croissant/engine/astLayout.ts`), shown full screen or split with the graph. Nodes can be dragged (a node's subtree, hidden children included, moves with it) and collapsed; collapsing or expanding keeps the toggled node where it is and shifts the rest of the tree around it (`offsetsKeepingNodeInPlace`).
 
 ---
 
 ## 3. Per-Cell Evaluation (No Shared Scope)
 
-Each math cell is parsed and classified on its own. There is **no variable scope across rows**: typing $r = 5$ in one cell does not define $r$ for another, and a cell that uses an unknown symbol is simply not drawn (an implicit equation that reaches the GLSL compiler reports "Unrecognized symbol" on its row). Cross-row variable scope is planned work; see [roadmap.md](./roadmap.md).
+Each math cell is parsed and classified on its own. There is **no variable scope across rows**: typing $r = 5$ in one cell does not define $r$ for another, and a cell that uses a name other than $x$, $y$, $\pi$, $e$ or $\tau$ shows "Unknown constant r" on its row (`findUnknownSymbols` in `engine/evaluator.ts`) instead of being drawn. Cross-row variable scope is planned work; see [roadmap.md](./roadmap.md).
 
 ### Pipeline (`src/apps/croissant/engine/evaluator.ts`, `src/apps/croissant/engine/algebra/`)
 1. **Parsing**: `parseExpression` converts LaTeX to MathJSON with the shared Cortex engine (`src/apps/croissant/engine/computeEngine.ts`), then to a mathjs string (`mathJSONToMathJS` in `src/apps/croissant/engine/mathjson.ts`), a mathjs AST, and finally a `ExprNode` (`convertMathJsToExpr`). Integrals, sums, products, limits, derivatives, determinants, 3D vectors and matrices larger than 2x2 are marked `displayOnly`: shown, not evaluated.
@@ -138,7 +138,8 @@ This guarantees that the point under the cursor remains stationary on screen dur
 
 - **[engine.md](./engine.md)**: Deep dive into GLSL compilation of implicit curves, vector fields, adaptive subdivision, and asymptote handling.
 - **[parser.md](./parser.md)**: Parsing pipeline from LaTeX to MathJSON, mathjs, `ExprNode` and GLSL.
-- **[mathlive-latex.md](./mathlive-latex.md)**: MathLive WYSIWYG editor integration, Web Component shadow DOM CSS styling, and backspace event handling.
+- **[mathlive-latex.md](./mathlive-latex.md)**: MathLive WYSIWYG editor integration and Web Component shadow DOM CSS styling.
+- **[math-editing.md](./math-editing.md)**: Editing rules in a math cell (empty slots, caret placement, Backspace and Delete), their decisions and history.
 - **[react-vite.md](./react-vite.md)**: Web application tech stack, Vite build architecture, Tailwind CSS v4, and GitHub Pages deployment.
 - **[infrastructure-and-tools.md](./infrastructure-and-tools.md)**: Oxlint, Vitest test suite, and CI/CD pipelines.
 - **[brand.md](./brand.md)**: Names, colours, type and the motion rules (durations, easing curves, what animates and how).

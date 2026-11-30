@@ -1,7 +1,7 @@
 import { parse } from './mathjsInstance';
 import type { MathNode, SymbolNode as MathSymbolNode, ConstantNode as MathConstantNode, OperatorNode as MathOperatorNode, AssignmentNode as MathAssignmentNode, FunctionNode as MathFunctionNode, ArrayNode as MathArrayNode } from 'mathjs';
 import type { ExprNode } from './ast';
-import { mathJSONToMathJS, formatCortexError, isPlaceholderOrTransientToken } from './mathjson';
+import { mathJSONToMathJS, formatCortexError, isPlaceholderOrTransientToken, bareFunctionName, emptyFunctionMessage, isPrefixFunctionSymbol } from './mathjson';
 import { transformEquation, type DomainConstraint } from './algebra';
 import { ce } from './computeEngine';
 
@@ -110,6 +110,41 @@ export function convertMathJsToExpr(node: MathNode): ExprNode {
   return { type: 'Constant', value: 0 };
 }
 
+/**
+ * Names a cell may use without defining them: the plot variables and the
+ * constants both back ends know (mathjs, and the GLSL compiler's `Symbol`
+ * case). mathjs knows more (`phi` is the golden ratio there, while `\phi`
+ * is just a Greek letter to the user), so this list is explicit.
+ */
+export const KNOWN_SYMBOLS: ReadonlySet<string> = new Set(['x', 'y', 'pi', 'e', 'tau']);
+
+const GREEK_DISPLAY: Record<string, string> = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η',
+  theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ',
+  rho: 'ρ', sigma: 'σ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+};
+
+/**
+ * Symbols in a mathjs expression that are neither plot variables nor known
+ * constants, in order of first appearance. Function names are not symbols.
+ */
+export function findUnknownSymbols(node: MathNode): string[] {
+  const unknown: string[] = [];
+  node.traverse((child, path) => {
+    // @ts-expect-error mathjs node types
+    if (!child.isSymbolNode || path === 'fn') return;
+    const name = (child as MathSymbolNode).name;
+    if (!KNOWN_SYMBOLS.has(name) && !unknown.includes(name)) unknown.push(name);
+  });
+  return unknown;
+}
+
+/** "Unknown constant a (...)" / "Unknown constants a, b (...)", Greek names as letters. */
+export function unknownSymbolsMessage(names: readonly string[]): string {
+  const shown = names.map((n) => GREEK_DISPLAY[n] ?? n).join(', ');
+  return `Unknown constant${names.length > 1 ? 's' : ''} ${shown} (x, y, π, e, τ only for now)`;
+}
+
 export interface ParseResult {
   node: ExprNode;
   error?: string;
@@ -166,6 +201,11 @@ export function hasUnbalancedLatexBrackets(latex: string): boolean {
 /**
  * Traverses MathJSON structure recursively to find any Cortex error nodes.
  */
+function isMissingArgument(arg: unknown): boolean {
+  if (isPlaceholderOrTransientToken(arg)) return true;
+  return Array.isArray(arg) && arg[0] === 'Error' && JSON.stringify(arg[1]) === JSON.stringify("'missing'");
+}
+
 function detectMathJSONError(json: any): string | null {
   if (!json) return null;
 
@@ -173,7 +213,8 @@ function detectMathJSONError(json: any): string | null {
     if (isPlaceholderOrTransientToken(json)) {
       return 'Incomplete expression or missing argument';
     }
-    return null;
+    const fn = bareFunctionName(json);
+    return fn ? emptyFunctionMessage(fn) : null;
   }
 
   if (Array.isArray(json)) {
@@ -188,7 +229,15 @@ function detectMathJSONError(json: any): string | null {
       return formatCortexError(json);
     }
 
-    for (let i = 0; i < json.length; i++) {
+    // sin() and sin^2 with nothing after: the call exists but its argument
+    // is Cortex's 'missing' error or a placeholder token.
+    const fn = bareFunctionName(op);
+    if (fn && json.length === 2 && isMissingArgument(json[1])) return emptyFunctionMessage(fn);
+
+    // The head is a function name by position, not a bare one.
+    for (let i = 1; i < json.length; i++) {
+      // `erf x` is ["Multiply", "erf", "x"]; the converter makes it a call.
+      if (op === 'Multiply' && i + 1 < json.length && isPrefixFunctionSymbol(json[i])) continue;
       const childErr = detectMathJSONError(json[i]);
       if (childErr) return childErr;
     }
@@ -291,6 +340,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
     const plotType: 'explicit-y' | 'explicit-x' | 'implicit' = algebraRes.plotType;
     const evalNode = parse(evalString);
 
+
     // Only 2D vectors and 2x2 matrices can be drawn; other shapes are shown only.
     // @ts-expect-error mathjs types
     if (rootNode.isArrayNode) {
@@ -309,6 +359,18 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
             : `Display only: ${rows.length}×${cols} matrices are not drawn (2×2 only)`,
         };
       }
+    }
+
+    // No variables across rows yet: an undefined name would draw nothing
+    // (or fail on the GPU) without saying why.
+    const unknownSymbols = findUnknownSymbols(parsedNode);
+    if (unknownSymbols.length > 0) {
+      return {
+        node: convertMathJsToExpr(rootNode),
+        mathjsString,
+        mathJSON,
+        error: unknownSymbolsMessage(unknownSymbols),
+      };
     }
 
     let isMatrix = false;

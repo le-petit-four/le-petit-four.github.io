@@ -66,7 +66,7 @@ The shader is regenerated only when the list of compiled implicit curves changes
    $$\log_b(x) \implies \frac{\ln(x)}{\ln(b)}$$
 
 4. **Unknown Symbols**:
-   Only `x`, `y`, `pi` and `e` compile. Any other symbol throws `GLSLCompileError` ("Unrecognized symbol"), so the curve is reported on its row rather than drawn everywhere.
+   Only `x`, `y`, `pi`, `e` and `tau` compile. Any other symbol throws `GLSLCompileError` ("Unrecognized symbol"), so the curve is reported on its row rather than drawn everywhere. In practice a cell with another name never gets here: `parseExpression` (`engine/evaluator.ts`) reports "Unknown constant a" first, from the same list (`KNOWN_SYMBOLS`); keep the two in step.
 
 ---
 

@@ -119,8 +119,8 @@ in `docs/brand.md`.
 Do not assume these exist, whatever the docs or roadmap say:
 
 - No variable scope across rows. `a = 5` on one row does not define `a` for
-  another; an unknown symbol does not plot (in an implicit equation the row
-  shows a "Cannot draw on the GPU" error).
+  another; a name other than `x`, `y`, `pi`, `e`, `tau` makes the row show
+  "Unknown constant a" (`findUnknownSymbols` in `engine/evaluator.ts`).
 - No CPU path for implicit curves. Without WebGL they are not drawn.
 - No saving or sharing of a workspace. Reloading resets the cells.
 - The Geometry and Sets tabs are placeholders.
@@ -134,6 +134,15 @@ Do not assume these exist, whatever the docs or roadmap say:
 - **Import MathLive through `src/apps/croissant/engine/mathliveSetup.ts`**, not `'mathlive'`
   directly, so fonts and the shared engine are configured before any field
   exists.
+- **A math cell is always in math mode.** MathLive's smart mode and smart
+  superscript are off and words become symbols through inline shortcuts
+  (`engine/mathFieldOptions.ts`). Editing rules (empty slots, caret,
+  Backspace, Delete) are pure planners in `engine/mathEditing.ts`, designed in
+  `docs/math-editing.md`; agree changes there with the owner before
+  building them, and never rewrite `mf.value` while the user types. `math-field` is `user-select: text` in
+  `src/index.css`: MathLive drops every click and drag on a field whose
+  computed `user-select` is `none`, so never put an editable field under
+  `select-none` without that rule.
 - **Cancelling factors is only valid for implicit residuals `F = 0`.** Never
   simplify the right-hand side of `y = f(x)` in a way that changes its value.
 - **Use the app's mathjs instance.** Import `parse` and `compile` from

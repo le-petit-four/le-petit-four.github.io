@@ -77,6 +77,12 @@
     --placeholder-opacity: 1;
     --contains-highlight-background-color: transparent;
     background-color: transparent;
+    /* MathLive ignores every pointer event on a field whose computed
+       user-select is "none" (no click-to-place caret, no drag selection), and
+       the cell list is select-none so rows can be dragged. Read-only fields
+       in notes opt back out with an inline style. */
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   math-field::part(content),
