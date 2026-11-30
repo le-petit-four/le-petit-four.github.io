@@ -17,7 +17,18 @@ export default function Landing() {
           </div>
         </header>
         <p className="mt-5 font-serif text-xl text-text-secondary">Small apps, freshly made.</p>
-        <p className="mt-1 text-sm text-text-secondary">A tray of small apps by PeterHunt.</p>
+        <p className="mt-1 text-sm text-text-secondary">
+          A tray of small apps by{' '}
+          <a
+            href="https://github.com/peter-hunt"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
+          >
+            PeterHunt
+          </a>
+          .
+        </p>
 
         <section aria-label="Apps" className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Link
