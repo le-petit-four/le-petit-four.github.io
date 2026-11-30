@@ -73,6 +73,12 @@ The backlog is organized into **To-Fixes (Core Engine Improvements)** and **5 Se
 - **Dependencies**: The code split into `src/apps/croissant/` (so demos import the canvas, not the whole app); sliders need a parameter, which is the first slice of Cross-Row Variable Scope (Stage 3). Most demos only need explicit curves, which are drawn on the CPU and need no shader work.
 - **Scale of Change**: Medium (a demo registry, a slider cell or control, per-demo cell presets; new routes in `scripts/spa-routes.mjs`).
 
+#### **ML / AI demonstrations: a separate module** *(requested 2026-11-29; not built)*
+- **Description**: Interactive demonstrations and visualizations of machine-learning ideas, kept apart from the grapher: clustering (k-means stepping through assign and update, DBSCAN), and later linear and logistic regression by gradient descent, decision boundaries of simple classifiers, a small neural network learning a 2D dataset, and dimensionality reduction (PCA). Points can be placed or dragged on the canvas and the algorithm run step by step.
+- **Where**: its own app, `src/apps/<name>/` with its own route, `ROUTES` entry, landing tile and `tests/<name>/` (see AGENTS.md), not inside Croissant. Anything it shares with Croissant (a 2D canvas with axes, colours) moves to `src/shared/` first.
+- **Dependencies**: Data Tables (Stage 3) for loading points, if datasets are to be typed in rather than placed by hand.
+- **Scale of Change**: Medium-High (a new app; the algorithms are small, the canvas and step controls are most of the work).
+
 #### **Stage 2: Core Graphing Capabilities & Interactivity** *(Medium Difficulty | High Interactive Utility)*
 3. **Interactive Curve Point Tracing & Coordinate Inspection**
    - **Description**: Hover and drag along plotted explicit and implicit 2D curves to inspect exact $(x, y)$ coordinate values in real time with canvas tooltip overlays.
@@ -83,6 +89,11 @@ The backlog is organized into **To-Fixes (Core Engine Improvements)** and **5 Se
    - **Dependencies**: Stage 1 GLSL compiler.
    - **Scale of Change**: Medium (`glsl-compiler.ts`, `plotters.ts`, inequality parser AST nodes).
 
+4b. **Conditional / Restricted Graphs** *(requested 2026-11-29; not built)*
+   - **Description**: Restrict a curve to a domain or condition, as in `y = x^2 {0 < x < 2}` or `y = sin(x) {x > 0}`, and piecewise definitions built from such pieces. Explicit curves skip samples outside the condition (with end dots at the cut, see the step-function item in TODO.md); implicit curves multiply the residual by a mask in the shader. Shares parsing and GLSL work with Inequalities & Region Shading.
+   - **Dependencies**: Stage 1 GLSL compiler; a syntax decision for the condition (braces after the expression, or a `\mid`/`\text{for}` clause).
+   - **Scale of Change**: Medium (`mathjson.ts` / `evaluator.ts` for the condition, `plotters.ts`, `glsl-compiler.ts`).
+
 #### **Stage 3: Advanced Symbolic Engine & Data Tools** *(Medium-Hard Difficulty | High Computational Utility)*
 5. **Cross-Row Variable Scope** *(not built)*
    - **Description**: Let rows define and use variables across the cell list ($a = 5$, $b = a^2$, $y = b \cdot x$): collect assignments, build a dependency graph, evaluate constants in dependency order, and substitute them before plotting. Today every cell is evaluated on its own, so an unknown symbol is simply not drawn (or, for an implicit curve, reported as an unrecognized symbol). Both back ends need the bound values: the mathjs scope for explicit curves, vectors and matrices, and the GLSL compiler (constants or uniforms) for implicit curves.
@@ -92,8 +103,8 @@ The backlog is organized into **To-Fixes (Core Engine Improvements)** and **5 Se
    - **Description**: Extend the variable scope to support matrix arithmetic, vector combinations (addition, dot/cross products), and matrix/vector scope variable binding ($M = [[a,b],[c,d]]$, $v = M \cdot u$).
    - **Dependencies**: Stage 3 Cross-Row Variable Scope.
    - **Scale of Change**: Medium-High (`evaluator.ts`, `@cortex-js/compute-engine` AST transpilation).
-7. **Data Tables & Regression Curve Fitting**
-   - **Description**: Input data tables with multi-optimization best-fit curve fitting (linear, polynomial, exponential) that auto-bind fitted formulas $f(x)$ into the math scope.
+7. **Data Tables & Regression Curve Fitting** *(requested again 2026-11-29)*
+   - **Description**: Table cells plotted as points, with best-fit lines and curves drawn over them. Input data tables with multi-optimization best-fit curve fitting (linear, polynomial, exponential) that auto-bind fitted formulas $f(x)$ into the math scope.
    - **Dependencies**: Table cells (a new cell type on the existing polymorphic cell union) & Stage 3 Cross-Row Variable Scope.
    - **Scale of Change**: Medium-High (Table component, Levenberg-Marquardt / polynomial solver).
 

@@ -34,8 +34,8 @@ themselves.
 on chocolate brown.
 
 Optional nod to the maths: in Croissant, show a pastry's construction (for
-example the two circles behind the croissant lune) on hover or on its own
-page, drawn with thin dashed lines.
+example the curve the croissant's bands are laid along) on hover or on its
+own page, drawn with thin dashed lines.
 
 ## Colour
 
@@ -134,19 +134,28 @@ Motion explains where things came from and went; it is never decoration.
 
 ## Marks
 
-- **Petit Four:** four rounded iced squares in a 2×2 grid, in Framboise
-  shell, Pistache shell, Lavande shell and Framboise filling, with a small
-  piped dot on the last. Also the favicon.
-  The GitHub organization avatar is the same mark on vanilla, centred with
-  wide margins so a circular crop keeps it whole:
+Every mark, with its dark version and the options that were not taken, is
+shown in [`docs/brand/marks.md`](brand/marks.md). In light mode all marks use
+flat fills with no outlines.
+
+- **Petit Four:** four glazed cakes in a 2×2 grid. Each has a pale fondant
+  top dripping over a deeper body (Framboise, Pistache, Lavande, and a
+  Framboise-filling cake with a night-tone glaze), with a piped dot on the
+  last. Also the favicon. The GitHub organization avatar is the same mark on
+  vanilla, centred with wide margins so a circular crop keeps it whole:
   [`docs/brand/le-petit-four-avatar.svg`](brand/le-petit-four-avatar.svg), with
   a 500×500 PNG beside it for upload (GitHub does not accept SVG avatars).
-- **Croissant:** a lune cut from two circles (outer `r = 48`, inner `r = 40`,
-  centres offset by `(22, -16)`), golden crust fill with three caramel ridge
-  lines. Line-art version for dark mode.
-- **Macaron:** side view of a macaron (shell, filling, shell). The round
-  "badge" form, a dashed ring with a short label, is the reward stamp for a
-  finished task.
+- **PeterHunt (the toque):** the avatar of the `peter-hunt` GitHub account, a
+  chef's toque with a Framboise band on Framboise shell. No face.
+  [`docs/brand/peter-hunt-avatar.svg`](brand/peter-hunt-avatar.svg), with a
+  500×500 PNG beside it for upload.
+- **Croissant:** a tiled crescent, five flat bands along a curve with small
+  gaps and no outlines, pale gold at the tips and crust in between. Line-art
+  version for dark mode.
+- **Macaron:** side view of a macaron: domed shells, each on a ruffled foot,
+  around a thick filling, symmetric with 4 px margins in an 80×56 box. The
+  round "badge" form, a dashed ring with a short label, is the reward stamp
+  for a finished task.
 
 ## Migration
 

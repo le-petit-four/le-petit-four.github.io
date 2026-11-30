@@ -33,15 +33,23 @@ when it is done.
   `src/apps/croissant/engine/bigOperatorBackspace.ts`. Note that
   `normalizeLatexPlaceholders` in `MathInput.tsx` puts `\placeholder{}` back
   into any empty `^{}` on input, which may be what keeps the box alive.
+- [ ] **The keyboard covers the bottom-left icons (reported 2026-11-29).**
+  With the math keyboard open, the buttons at the bottom left of the
+  sidebar cannot be reached. They should stay usable: either the keyboard
+  leaves room for them (sits beside or above them, or the sidebar's bottom
+  bar moves above it) or the keyboard is redesigned a bit, for example
+  narrower or docked under the graph rather than across the whole window.
+  Decide together with the keyboard animation item under "Motion polish".
 - [ ] **Mobile layout.** `CroissantApp.tsx` has no breakpoints: the resizable
   sidebar and graph sit side by side at any width. Plan: below `md`, stack
   graph over cells (or a Cells/Graph toggle), full-width keyboard, larger
   touch targets for the colour dot and drag handle, and pinch-zoom/pan on the
   canvas.
-- [ ] **Alternative Croissant marks.** The ridge lines are now clipped to the
-  lune (`src/shared/logos/CroissantLogo.tsx`). Still to do: draw a few
-  alternatives (ridge count and angle, line-art only, filled without
-  outline) side by side and pick one.
+- [ ] **Croissant sample and the new mark.** The Croissant mark is now the
+  tiled crescent (`src/shared/logos/CroissantLogo.tsx`), but the "Croissant"
+  sample (`hooks/samples.ts`) still draws the old lune from two circles.
+  Either keep it as a lune sample or add one that lays the five bands along
+  their curve.
 
 ## Motion polish (reviewed 2026-11-28)
 
@@ -86,10 +94,20 @@ sitting on the keyboard's edge.
   removes it. Ideas if it needs revisiting: delete it but keep the caret in
   place (focus the row that moves up without scrolling), or animate the rows
   up more slowly in that one case.
-- [ ] **The vector side tag restarts its slide on every hover change.** It
-  is remounted when it switches between the chevron and the labelled form,
-  so moving the pointer quickly in and out of a row replays the 150 ms slide
-  each time. If that flickers, keep one element and animate only the label.
+- [ ] **The vector side tag's motion is inconsistent.** It is remounted when
+  it switches between the chevron and the labelled form, so moving the
+  pointer quickly in and out of a row replays the 150 ms slide each time,
+  and collapsing back to the bare `>` still slides rightward, as if it were
+  opening. Wanted (2026-11-29): one element where the `>` itself moves right
+  to reveal the word "vector" and moves back left to hide it, or another
+  design whose open and close read as the same motion in reverse.
+- [ ] **The math keyboard has no animation (reported 2026-11-29).** The
+  MathLive virtual keyboard appears and disappears at once, and the order
+  in which it and the hanging "close keyboard" tab appear and leave looks
+  odd (the tab is not in step with the keyboard). Give the keyboard an
+  enter and exit, and move the tab with it as one piece. Related: the
+  keyboard theming item below, and the keyboard layout item under
+  "Croissant editing and layout".
 - [ ] **Browsers without `@starting-style`** (Safari before 17.5, Firefox
   before 129) show `pop` panels without an entrance; exits still animate.
 - [ ] **Check in a visible browser.** The built-in browser pane throttles

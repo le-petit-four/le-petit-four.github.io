@@ -27,7 +27,7 @@ export interface Sample {
   cells: SampleCellSpec[];
 }
 
-// The croissant is the lune from the logo: inside the circle C1 = 0 and
+// The croissant is a lune (the app's first logo): inside the circle C1 = 0 and
 // outside C2 = 0, with
 //   C1 = x^2 + y^2 - 36              (centre (0, 0), radius 6)
 //   C2 = (x - 3)^2 + (y - 2)^2 - 25  (centre (3, 2), radius 5).
@@ -47,7 +47,7 @@ export const SAMPLES: Sample[] = [
   {
     id: 'croissant',
     title: 'Croissant',
-    blurb: 'The logo, drawn from two circles with implicit equations',
+    blurb: 'A croissant lune, drawn from two circles with implicit equations',
     cells: [
       {
         type: 'text',

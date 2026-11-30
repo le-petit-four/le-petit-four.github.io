@@ -65,8 +65,9 @@ describe('dropped row settles from where it was released', () => {
   });
 });
 
-// The ridge lines' round caps used to stick out past the lune outline.
-describe('Croissant logo ridges stay inside the lune', () => {
+// The tiled crescent: five flat bands, each stroked in its own fill colour
+// (which rounds the corners) and no separate outline.
+describe('Croissant logo', () => {
   function renderLogos(count: number) {
     host = document.createElement('div');
     document.body.appendChild(host);
@@ -77,17 +78,15 @@ describe('Croissant logo ridges stay inside the lune', () => {
     });
   }
 
-  it('clips the ridges to a clip path that exists', () => {
+  it('draws five bands with no outline in another colour', () => {
     renderLogos(1);
-    const group = host!.querySelector('g[clip-path]')!;
-    expect(group.querySelectorAll('line')).toHaveLength(3);
-    const id = /url\(#(.+)\)/.exec(group.getAttribute('clip-path')!)![1];
-    expect(host!.querySelector(`clipPath[id="${id}"] path`)).not.toBeNull();
+    const paths = [...host!.querySelectorAll('svg path')];
+    expect(paths).toHaveLength(5);
+    for (const p of paths) expect(p.getAttribute('stroke')).toBe(p.getAttribute('fill'));
   });
 
-  it('gives each logo on a page its own clip id', () => {
+  it('needs no ids, so several logos can share a page', () => {
     renderLogos(2);
-    const ids = [...host!.querySelectorAll('clipPath')].map(c => c.id);
-    expect(new Set(ids).size).toBe(2);
+    expect(host!.querySelectorAll('[id]')).toHaveLength(0);
   });
 });

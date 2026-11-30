@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <!-- GitHub avatar for the peter-hunt account: a chef's toque with a
+       Framboise band on Framboise shell, flat fills and no outlines
+       ("Shop window", docs/brand.md). Kept inside the central circle so
+       GitHub's round crop keeps it whole. -->
+  <rect width="500" height="500" fill="#f4b6c2"/>
+  <ellipse cx="250" cy="382" rx="122" ry="14" fill="#e99aad"/>
+  <g transform="translate(250 270) scale(1.25)">
+    <g fill="#ffffff">
+      <circle cx="-58" cy="-30" r="50"/>
+      <circle cx="58" cy="-30" r="50"/>
+      <circle cx="0" cy="-52" r="60"/>
+      <rect x="-80" y="-30" width="160" height="70"/>
+      <rect x="-88" y="30" width="176" height="50" rx="14"/>
+    </g>
+    <rect x="-80" y="24" width="160" height="8" rx="4" fill="#eedfcb"/>
+    <g fill="none" stroke="#eedfcb" stroke-width="6" stroke-linecap="round">
+      <path d="M-30 18 Q-36 -14 -26 -40"/>
+      <path d="M30 18 Q36 -14 26 -40"/>
+    </g>
+  </g>
+  <rect x="140" y="326" width="220" height="26" fill="#d6336c"/>
+  <circle cx="320" cy="339" r="7" fill="#f4b6c2"/>
+</svg>
