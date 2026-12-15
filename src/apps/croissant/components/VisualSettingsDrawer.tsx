@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { usePresence } from '../hooks/usePresence';
+import { usePresence } from '../../../shared/motion/usePresence';
 import { X, Palette, Activity, Grid, Compass, Cpu, RotateCcw, Check, Sparkles } from 'lucide-react';
 import type { VisualSettings } from '../hooks/useVisualSettings';
 import { formatNumber } from '../engine/numberFormatter';

@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '../../../shared/motion/reducedMotion';
+
 /**
  * Height animations for sidebar rows as they are created and deleted.
  *
@@ -15,10 +17,6 @@ export const CELL_EXIT_MS = 200;
 // from zero speed, so a row deleted while still opening turns round smoothly.
 const EASE_ENTER = 'cubic-bezier(0.3, 0, 0, 1)';
 const EASE_MOVE = 'cubic-bezier(0.4, 0, 0.2, 1)';
-
-export function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-}
 
 /** The row's box edges as they are now: height, vertical padding, borders and the list gap below it. */
 function openBox(row: HTMLElement): Keyframe {

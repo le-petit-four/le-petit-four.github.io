@@ -7,7 +7,7 @@ import { buildGraphScene, createSceneCaches, type SceneCaches } from '../engine/
 import { plotExplicitY, plotExplicitX, drawTransformedGrid } from '../engine/plotters';
 import { createCurveFades, createFadeScheduler, stepCurveFades } from '../engine/curveFades';
 import type { SceneExplicit } from '../engine/graphScene';
-import { prefersReducedMotion } from './cellMotion';
+import { prefersReducedMotion } from '../../../shared/motion/reducedMotion';
 
 import { formatNumber } from '../engine/numberFormatter';
 import { computeBackingSize, DEFAULT_MAX_CANVAS_DIM } from '../engine/canvasSizing';

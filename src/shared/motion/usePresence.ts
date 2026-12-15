@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { prefersReducedMotion } from '../components/cellMotion';
+import { prefersReducedMotion } from './reducedMotion';
 
 /** How long a `pop-closed` exit runs (index.css, 150 ms), plus a frame of slack. */
 export const EXIT_MS = 170;

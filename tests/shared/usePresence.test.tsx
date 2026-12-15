@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { usePresence, EXIT_MS } from '../../src/apps/croissant/hooks/usePresence';
+import { usePresence, EXIT_MS } from '../../src/shared/motion/usePresence';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -8,7 +8,7 @@ import PlainCellInput from './PlainCellInput';
 import type { CellInputHandle } from './cellInputHandle';
 import { sortableRowStyle } from './sortableRowStyle';
 import { animateCellIn, animateCellOut } from './cellMotion';
-import { usePresence } from '../hooks/usePresence';
+import { usePresence } from '../../../shared/motion/usePresence';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { GRAPH_COLORS } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';

@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import { prefersReducedMotion } from './cellMotion';
+import { prefersReducedMotion } from '../../../shared/motion/reducedMotion';
 
 /** What fills Croissant's main area. */
 export interface MainViewState {

@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState, type KeyboardEvent as ReactK
 import { Plus, X, Grid2X2, Sigma, Calculator, Triangle, Sparkles, FileText, AlignLeft, ChevronDown, type LucideIcon } from 'lucide-react';
 import '../engine/mathliveSetup';
 import { TEMPLATE_OPTIONS, type TemplateOption } from './templateOptions';
-import { usePresence } from '../hooks/usePresence';
+import { usePresence } from '../../../shared/motion/usePresence';
 
 interface NewCellPopoverProps {
   onAddMathCell: (initialLatex?: string) => void;

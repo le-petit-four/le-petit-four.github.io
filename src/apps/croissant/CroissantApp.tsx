@@ -11,7 +11,7 @@ import ExpressionRow from './components/ExpressionRow';
 import { settleDroppedRow } from './components/sortableRowStyle';
 import { useExpressions, cellsFromSpecs, isPageEmpty } from './hooks/useExpressions';
 import { useLeavingCells } from './hooks/useLeavingCells';
-import { usePresence } from './hooks/usePresence';
+import { usePresence } from '../../shared/motion/usePresence';
 import { switchView, canCrossFadeViews, isBaseView, viewSwitchDirection, type MainViewState } from './components/viewSwitch';
 import type { Sample } from './hooks/samples';
 import SamplesPanel from './components/SamplesPanel';
