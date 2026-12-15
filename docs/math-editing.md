@@ -3,8 +3,8 @@
 How typing, the caret and deletion behave in a math cell, why, and what is
 built. This is the design record: add to it when an editing rule is
 proposed, decided or changed, and agree a change with the owner before
-building it. The MathLive integration itself (setup, shadow DOM styling,
-keyboard layouts) is in [mathlive-latex.md](mathlive-latex.md).
+building it. The integration itself (setup, shadow DOM styling, keyboard
+layouts) is in `components/MathInput.tsx` and `engine/mathliveSetup.ts`.
 
 Status: **decided and built (2026-11-29; forward Delete, shortcut clean-up
 and empty bases 2026-11-30).** Decisions in section 4; rules in
@@ -86,14 +86,14 @@ from outside (load, sample, template) and once at commit (blur, Enter) for
 `materializeGhostFences` and the vector-to-`bmatrix` conversion.
 
 **P5. Every rule has a planner test and a browser check**, since MathLive
-does not run under Vitest. Section 5 lists the cases.
+does not run under Vitest. Section 5 lists the browser-only cases.
 
 ---
 
 ## 2. Why the earlier patches existed
 
 Recovered from git history (2026-11-29). Each problem below is still a case
-the current design must handle; section 5 says where it is tested.
+the current design must handle.
 
 | When | Patch | Problem it answered | What answers it now |
 | :--- | :--- | :--- | :--- |
@@ -154,6 +154,8 @@ Other measured facts the design relies on:
 - Scripts on an ordinary atom are a separate atom after the base (`x`, then
   `_{a}^{b}`, slots: subscript then superscript). Big operators carry their
   bounds inside (slots: superscript then subscript).
+- Smart superscript leaves an exponent after one digit (`x^0.5` became
+  `x^0 · .5`), so it is off, as smart mode is.
 - Event order for a typed key (measured with listeners on the host and the
   hidden keyboard sink): MathLive applies an inline shortcut (`sqrt`) or
   makes a fraction (`/`) while handling `keydown`, so a bubbling `keydown`
@@ -212,6 +214,10 @@ Other measured facts the design relies on:
 
 All agreed 2026-11-29, with the recommended options.
 
+- **D0. MathLive for input** (from the first commit), over a plain text
+  field (clumsy syntax such as `x^2 / (sqrt(y + 1))`) and KaTeX or MathJax
+  (they render but have no editing caret). The cost is MathLive's shadow
+  DOM internals and special event handling.
 - **D1. Empty slot = empty branch + CSS box** (not placeholder atoms
   restyled). Matches MathLive's deletion semantics, makes "caret inside an
   empty box" the natural state, and Tab already visits empty branches.
@@ -242,44 +248,16 @@ All agreed 2026-11-29, with the recommended options.
 
 ---
 
-## 5. Cases and where they are tested
+## 5. Cases only a browser can check
 
-Planner tests: `tests/croissant/mathEditing.test.ts`. Commit-time repair:
-`tests/croissant/latexUtils.test.ts`, `tests/croissant/evaluator.test.ts`.
-Shortcut set: `tests/croissant/mathFieldOptions.test.ts`. Browser-checked
-on 2026-11-29 with real keys and with synthetic Backspace on a live field;
-repeat these after changing a rule or upgrading MathLive.
+The planners are tested in `tests/croissant/mathEditing.test.ts`; the tests
+are the list of cases. MathLive does not run under Vitest, so repeat these
+by hand after changing a rule or upgrading MathLive.
 
-| Case | Expected | Unit test | Browser |
-| :--- | :--- | :--- | :--- |
-| `x^2`, caret right, Backspace ×3 | into exponent → `x^{}` (box visible) → `x` | yes | yes |
-| `x_{1}^{2}` from the right | exponent cleared and removed, caret after `_1`, then the subscript; base never orphaned | yes | yes |
-| Caret at the start of a filled exponent | caret moves out next to the base, nothing deleted | yes | yes |
-| Type `sqrt`, `abs`, `cbrt`, `int` | caret inside the first slot, nothing selected, even typing fast | yes | yes |
-| `\sqrt` / `\frac` + Enter | caret in the first slot; no new cell | yes (planner) | yes |
-| `1/` | empty denominator box with the caret in it | yes | yes |
-| Fast typing: `sqrt`, Right, `+`... | Right leaves the new block; later keys never land back inside | no (event timing) | yes |
-| Keyboard-style `insert` of `\sqrt{}` | caret inside | yes (planner) | yes |
-| Empty root, fraction parts, scripts, bounds | dashed box, bar over the root's box | no (CSS) | yes |
-| Select all of `y=x/x+\sqrt{}+x^2` | no boxes on filled slots; the empty root keeps its box | no (CSS) | yes |
-| `\int_{0}^{1}x` from the right, repeatedly | integrand, into lower bound, clear, remove, into upper, clear, remove, `\int`, empty: never stuck | yes | yes |
-| `\int_{}^{}` (old "trapped in an empty limit") | each empty bound removed on its own, caret right of `\int` | yes | yes |
-| `\sin\left(x\right)` from the right | `)` becomes a ghost, caret after `x`; `x`; empty pair; `\sin` | yes | yes |
-| Typed ghost (`sin(x`, Right), Backspace | `x` deleted, not a step inside | yes | yes |
-| `sin(x+1` (opened), caret after `x`, type `)` | `\sin(x)+1` | MathLive | yes |
-| Opened pair while editing, then blur | curve plots; committed as `\right)` | yes (`closeGhostFences`) | yes |
-| Undo after opening | the solid bracket is back | no | yes |
-| Caret after `(`, Backspace | pair unwrapped to `x+1` | yes | yes |
-| `\frac{1}{x}` / `\frac{x}{}` | into denominator; empty part → the other part | yes | yes |
-| `\sqrt[3]{x}` | radicand cleared → into index → empty index → `\sqrt{}` → gone | yes | yes |
-| Matrix | cells cleared in turn; empty matrix removed | yes | yes |
-| Half pair `\left(x+1\right.` on blur | `(x+1`, shown as unbalanced; never a lone `\left` | yes | yes |
-| Shift+Left / Shift+Right onto a block | whole block selected | yes | yes |
-| Delete before `(x+1)`, repeatedly | `(` goes (`\left.`), caret before `x`; contents deleted; empty pair removed | yes | yes |
-| Delete between `x` and `^2`; before `\int_0^1` | into the exponent / upper bound, nothing deleted | yes | yes |
-| Type `y=xx` | stays `xx` (x times x), not `x ×` | yes | yes |
-| Backspace between `x` and `^2`; Delete before `x` | `x` becomes a selected empty base box; typing `z` gives `z^2` | yes | yes |
-| Backspace / Delete with the empty base selected | caret moves past it, nothing deleted | yes | yes |
-| Clear `^2` on an empty base from inside | the script and the empty base go together | yes | yes |
-| Empty slot in a cell (`y=\sqrt{}`) | "Missing required argument", no crash | parse path | yes |
-| Backspace in an empty cell | deletes the cell (unchanged) | existing | yes |
+| Case | Expected |
+| :--- | :--- |
+| Fast typing: `sqrt`, Right, `+`... | Right leaves the new block; later keys never land back inside |
+| Empty root, fraction parts, scripts, bounds | dashed box, bar over the root's box |
+| Select all of `y=x/x+\sqrt{}+x^2` | no boxes on filled slots; the empty root keeps its box |
+| `sin(x+1` (opened), caret after `x`, type `)` | `\sin(x)+1` |
+| Undo after opening a bracket pair | the solid bracket is back |

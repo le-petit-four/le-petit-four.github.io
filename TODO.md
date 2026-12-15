@@ -10,6 +10,42 @@ when it is done.
 
 ## Next
 
+- [ ] **Macaron portable backups and recovery (before broad early releases).**
+  JSON text export/restore already exists and is now visible in the local-only
+  warning. Exercise round trips across browser profiles, site origins and
+  document versions; validate malformed/unsupported files and provide a
+  non-destructive recovery/export path if a stored document cannot load.
+  Consider a plain-text/Markdown interchange format separately from the
+  lossless versioned JSON backup.
+- [ ] **Petit Four accounts and project/workspace saving (design first).**
+  Plan optional account-backed storage and cross-device sync for Macaron,
+  with a broader saved-workspace model for Petit Four (including Croissant).
+  Keep offline local work and portable backups available; define ownership,
+  privacy, migrations, conflict handling and recovery before choosing a
+  backend or sign-in provider.
+
+- [ ] **Macaron checks still to do by hand.** Dragging in the box, panel
+  focus, saving across a reload and the phone layout were checked in the
+  browser on 2026-12-15. Not yet checked: real touch (hold, drag and
+  scrolling), calendar drops, the resize tab's flick and settle, a screen
+  reader, the OLED theme and reduced motion.
+- [ ] **Macaron assembly.** `BoxMacaron.tsx` uses a rounded central
+  mound that morphs continuously into the exact capsule band while the upper
+  cookie descends. Distinct shell/foot/filling tones now need live visual
+  acceptance. Tune volume-preserving spread/contact and reversal/settle; make both ruffled feet and the ghost outline
+  match the chosen logo at all stages. Test planned/started/done mixed in a
+  tray so planned doesn't read as empty. The optional top view is a first
+  management-view trial; refine viewpoint transition and category clarity.
+- [ ] **Macaron interaction refinements.** Tune initial tray capacity and the chevron-only resize tab
+  travel/velocity at real sizes. Explore Showcase date organisation and
+  filtering (scheduled work vs deadlines), calendar week/agenda zoom, duration/
+  workload planning, category renaming/merging and explicit archived corrections.
+  Check the completion reward for unplaced tasks which leave the Showcase
+  immediately on completion. Keep the notebook lightweight until its next design review.
+- [ ] **Macaron questions to answer from use.** Do empty places feel like
+  obligations? Is the box the right form on a phone? Which suggestions in
+  Recommended next get skipped? Deleting a task asks first but cannot be undone.
+
 - [ ] **More samples.** The Samples menu (`src/apps/croissant/hooks/samples.ts`) has
   Croissant, curves and asymptotes, implicit curves, a vector field and a
   matrix transform. Candidates: polar-looking curves drawn implicitly, a
@@ -18,76 +54,149 @@ when it is done.
 
 ## Design first
 
+Each item is a problem and what has been measured, not a design. Ideas
+already raised are listed as ideas; better ones are welcome.
+
 - [ ] **Constant value dragger (noted 2026-11-29).** Drag a number in a
-  cell (or a slider created for an unknown constant, as Desmos offers "add
-  slider" for `a` in `y = ax`) to change it and watch the curve follow.
-  Needs: which numbers are draggable (every literal, or only those marked),
-  step size and range (from the digits shown? a settings popover?), the
-  gesture inside a MathLive field without breaking caret placement (a
-  modifier key, a handle beside the cell, or a separate slider row), and,
-  for named constants, Cross-Row Variable Scope (docs/roadmap.md, Stage 3).
-  Unknown constants are reported as an error for now ("Unknown constant a",
-  `findUnknownSymbols` in `src/apps/croissant/engine/evaluator.ts`); that
-  error is where an "add slider" action would go.
+  cell, or a slider made for an unknown constant, and watch the curve
+  follow. Open: which numbers are draggable, step and range, and a gesture
+  that does not break caret placement in a MathLive field. Named constants
+  need names across rows (docs/roadmap.md). Known: an unknown constant is
+  reported as an error today (`findUnknownSymbols` in
+  `src/apps/croissant/engine/evaluator.ts`).
 - [ ] **How and when a cell shows its error (noted 2026-11-30).** Errors
-  appear with the edit itself, 300 ms after the last keystroke (the
-  debounce in `src/apps/croissant/components/MathInput.tsx`), which is too
-  fast for input that is only unfinished: typing `sin` shows "Empty
-  function: sin needs an argument" before the `(` comes. Two ideas, to
-  decide together:
-  - *Timing.* Hold "unfinished" errors (empty function, missing argument,
-    incomplete expression, unbalanced brackets) while the cell is focused,
-    until a longer pause (about 1 s) or blur; real errors (unknown
-    constant) keep the 300 ms delay. The graph update stays at 300 ms.
-  - *Form.* Replace the red note under the row
-    (`components/ExpressionRow.tsx`, "Inline Errors") with an error sign in
-    the row and the message on hover, so the row does not change height as
-    errors come and go. Needs a touch and keyboard equivalent of hover, and
-    the "Display only" and render-error notes moved the same way.
+  appear 300 ms after the last keystroke (the debounce in
+  `src/apps/croissant/components/MathInput.tsx`), too fast for input that
+  is only unfinished: typing `sin` shows "Empty function: sin needs an
+  argument" before the `(` comes. The red note under the row also changes
+  the row's height as errors come and go. Ideas raised: hold "unfinished"
+  errors longer than real ones; an error sign in the row with the message
+  on hover (needs a touch and keyboard equivalent).
 - [ ] **Animate a curve as its expression changes (noted 2026-11-29).**
-  Editing `y = x` to `y = x + 1` could morph the old curve into the new one
-  instead of swapping it, and a dragged constant (above) would need the
-  same smooth redraw. Needs a revamp of how curves are displayed: keep the
-  previous compiled function, interpolate samples between old and new
-  (explicit curves, `engine/plotters.ts`) or blend residuals (implicit,
-  `engine/glsl-compiler.ts` with a mix uniform), and a frame loop with a
-  timer backstop like `curveFades.ts`. Check the cost first: re-sampling
-  two functions per frame for every edited curve, and recompiling the
-  shader on each keystroke, must stay within a frame on a laptop.
-  Decide what morphs (same plot type only? explicit to implicit?).
+  Editing `y = x` to `y = x + 1` could morph the old curve into the new
+  one, and a dragged constant would want the same smooth redraw. Open: what
+  morphs (same plot type only?), and the cost, which must stay within a
+  frame on a laptop for both back ends. Known: fades need a timer backstop
+  (`engine/curveFades.ts`).
 - [ ] **Restrictions on a curve, and and/or between them (noted
   2026-11-29).** As in Desmos: `y = x + 1 {x > 0}` draws the curve only
-  where the condition holds. Design it as a whole before building any of it:
-  - *Syntax.* Braces after the expression; several conditions; "and" as
-    `{0 < x < 2}`, `{x > 0, y < 3}` or `{x > 0}{y < 3}`; "or" needs its own
-    spelling (Desmos has none inside one brace: it uses a piecewise list).
-    Decide whether `and` / `or` are typed as words (MathLive already has
-    `and` and `or` inline shortcuts for `\land` and `\lor`), which binds
-    tighter, and whether parentheses group them.
-  - *Which variables.* `x` and `y` only at first, or any expression
-    (`{x^2 + y^2 < 4}`, which clips a curve to a disc)?
-  - *Parsing.* Typed in a cell, braces arrive as
-    `\left\lbrace x>0\right\rbrace`, which Cortex reads as a set and rejects
-    ("incompatible type"); the plain form `y=x+1\{x>0\}` parses to
-    `["Add", "x", ["When", 1, ["Less", 0, "x"]]]`, binding the condition to
-    the last term only. So the restriction has to be split off the LaTeX
-    before `ce.parse` (`parseExpression` in
-    `src/apps/croissant/engine/evaluator.ts`) and parsed on its own into a
-    condition tree (comparisons under And / Or / Not).
-  - *Evaluation.* Both back ends, as for any function: a mathjs predicate
-    for explicit curves (`engine/plotters.ts`, which must also break the
-    line and decide open or closed end points at the boundary) and a GLSL
-    mask for implicit ones (`engine/glsl-compiler.ts`; `GLSL_UNDEFINED`
-    outside). Strict and non-strict comparisons look the same except for
-    the end-point dot.
-  - *Relation to what exists.* `DomainConstraint` in
-    `engine/algebra/domain.ts` already describes where an expression is
-    defined; a user restriction is the same idea from the other side and
-    should probably share the type. Inequalities as regions (`y > x`) and
-    piecewise functions are separate roadmap items that will want the same
-    condition tree.
+  where the condition holds. Design it as a whole, with inequalities and
+  piecewise functions in mind (docs/roadmap.md, Conditions). Open: the
+  syntax for "and" and "or", and whether a condition may be any expression
+  (`{x^2 + y^2 < 4}`). Known:
+  - Typed in a cell, braces arrive as `\left\lbrace x>0\right\rbrace`,
+    which Cortex reads as a set and rejects ("incompatible type").
+  - The plain form `y=x+1\{x>0\}` parses to
+    `["Add", "x", ["When", 1, ["Less", 0, "x"]]]`: the condition binds to
+    the last term only.
+  - MathLive already has `and` and `or` inline shortcuts (`\land`, `\lor`).
+  - `DomainConstraint` in `engine/algebra/domain.ts` already describes
+    where an expression is defined.
+  - Desmos has no "or" inside one brace; it uses a piecewise list.
 
 ## Bugs
+
+- [ ] **Zero-valued expressions disappear.** Entering `0` or `1-1` gives
+  MathJSON `0`, which `parseExpression` in `engine/evaluator.ts` treats as
+  blank; `buildGraphScene` then compiles a constant implicit residual instead
+  of drawing the horizontal line. Distinguish null/empty from numeric zero
+  through parsing, cell state and scene construction. Confirmed by a
+  LaTeX-to-scene probe.
+
+- [ ] **Chained equality silently drops operands.** `x=y=1` arrives as
+  `["Equal","x","y",1]`, but the `Equal` case of `engine/mathjson.ts`
+  takes only the first two operands, drawing `x=y`. Reject unsupported
+  chained equalities until their semantics are designed; test via LaTeX.
+
+- [ ] **Non-real matrix entries reach the drawing code.** A 2×2 matrix with
+  `sqrt(-1)` in a slot is accepted as a transform, and its complex entry is
+  passed to `drawTransformedGrid`. Validate every matrix entry as a finite
+  real number and report a row error (alongside the constant-matrix fix).
+  Confirmed by a scene probe.
+
+- [ ] **Large integral GLSL literals are malformed.** `compileToGLSL`
+  appends `.0` to any integer, producing `1e+21.0` for `1e21`. Format
+  finite scientific-notation literals correctly and reject non-finite or
+  out-of-range constants. Add a compiler regression.
+
+- [ ] **Graph viewport resets on switching main views.** `CroissantApp.tsx`
+  mounts separate graph instances in the full and split layouts and unmounts
+  the graph in Algebra CAS/full AST. The canvas owns its bounds in refs, so
+  returning resets pan and zoom. Lift bounds into persistent page state;
+  verify view switching in the browser.
+
+- [ ] **Unbounded drawing loops during zoom/pan.** `drawTransformedGrid`
+  in `engine/plotters.ts` sizes its loops by distance from the origin, not
+  viewport size; panning far away or zooming out with a matrix can require
+  excessive strokes. The vector and label loops in
+  `components/WebGLGraphCanvas.tsx` likewise need finite bounds, iteration
+  limits and zoom guards. Use viewport-aware sampling and test a bounded
+  draw budget. Vector fields also evaluate every grid point twice per frame.
+
+- [ ] **WebGL lifecycle and fallback.** `WebGLGraphCanvas.tsx` has no context
+  loss/restoration handling or unmount cleanup for GPU resources/zoom RAF.
+  Changing anti-aliasing rebuilds the program but reuses the original
+  context. If a combined shader fails even though individual curves compile,
+  the fallback can still fail without a row error. Make resource ownership,
+  context recovery and combined-shader failure explicit.
+
+- [ ] **2×2 matrices with `x` or `y` evaluate at `(1, 1)` instead of reporting an error.**
+  `parseExpression` (`src/apps/croissant/engine/evaluator.ts`) and
+  `buildGraphScene` (`src/apps/croissant/engine/graphScene.ts`) evaluate 2×2
+  matrices at `{ x: 1, y: 1 }`, and `findUnknownSymbols` lets `x` and `y`
+  through as plot variables. Entering `\begin{bmatrix} x & 0 \\ 0 & y \end{bmatrix}`
+  silently draws the identity matrix. Reject `x` and `y` inside 2×2 matrices
+  with a clear row message that linear transformation matrices must be
+  constant, and add a regression test.
+- [ ] **Plain expressions containing `y` fail silently on the explicit-y path.**
+  Related to the self-dependent equation bug below: `transformEquation`
+  (`src/apps/croissant/engine/algebra/simplifier.ts`) defaults every
+  expression without `=` to `explicit-y`. Typing `y^2 - 1` or `x + y` passes
+  `parseExpression` (which probes at `{ x: 1, y: 1 }`), then throws
+  `Undefined symbol y` on every sample in `plotExplicitY`
+  (`src/apps/croissant/engine/plotters.ts`), drawing nothing with no row
+  message. Decide how bare expressions in `y` or `(x, y)` should behave
+  (for example `x = f(y)` for `y`-only or a clear row error requiring `=`),
+  and pass `tau` explicitly alongside `e` and `pi` in the plotter evaluation
+  scopes rather than relying on mathjs's built-in `tau`.
+- [ ] **`plotExplicitX` drops domain constraints and holes, and `plotExplicitY` ignores `forbiddenVar`.**
+  `WebGLGraphCanvas.tsx` passes `expr.domainConstraints` and `holeStyle` to
+  `plotExplicitY`, while `plotExplicitX` (`src/apps/croissant/engine/plotters.ts`)
+  accepts neither, so `x = (y^2 - 1)/(y - 1)` draws straight through `y = 1`
+  with no open-circle hole marker. `plotExplicitY` also compares
+  `c.forbiddenValue` against `mathX` without checking `c.forbiddenVar === 'x'`.
+  Thread `domainConstraints` and `holeStyle` through `plotExplicitX`, check
+  `forbiddenVar` in both explicit plotters, and add regression coverage.
+- [ ] **AST Explorer skips dark-theme colour resolution and re-parses on render.**
+  `ASTExplorerPanel.tsx` (`src/apps/croissant/components/ASTExplorerPanel.tsx`)
+  passes raw `expr.color` to its filter-tab dots and `VisualAST` instead of
+  `resolveVisibleColor(expr.color, theme)`, so dark and OLED themes show
+  light-mode macaron fillings. It also calls `parseExpression(expr.mathJSON)`
+  inline during render on every pan, zoom or drag update instead of reusing
+  `expr.parsed.node` already stored on `MathCellItem`.
+- [ ] **Self-dependent equations take the explicit plotting path.**
+  `transformEquation` (`engine/algebra/simplifier.ts`) classifies `y = xy`
+  as explicit-y and `x = x + y` as explicit-x based only on the left side.
+  Their right sides still need the dependent variable, which the explicit
+  plotter does not supply, so evaluation throws and the curves disappear
+  without a row error. Check right-side symbol dependencies before choosing
+  the explicit path; otherwise retain an implicit residual. Add regressions
+  for both orientations and verify the curves in the browser.
+- [ ] **Positive-factor cancellation loses domain restrictions when drawing.**
+  `y e^{\sqrt{x}} = e^{\sqrt{x}}` becomes `y = 1` with an extracted
+  `x >= 0` constraint, but `plotExplicitY` (`engine/plotters.ts`) only
+  enforces isolated forbidden values, so it draws the line for negative x
+  too. Preserve and enforce the original domain through cancellation and
+  both rendering paths, or avoid cancellation where that cannot be done.
+  An engine-level canvas probe confirmed drawing across x = -5 through 5;
+  add regression coverage and verify the clipped curve in the browser.
+- [ ] **Variable vector fields can be classified as constant.**
+  `parseExpression` (`engine/evaluator.ts`) infers constancy from three fixed
+  sample points. The vector `(sin(20 pi x), 0)` is nearly zero at all three
+  and becomes a single near-zero vector, although its value at x = 0.025 is
+  `(1, 0)`. Determine constancy from symbol dependencies (or a proven
+  simplification), rather than agreement at sampled points. Add a regression
+  and verify that the default rendering remains a vector field.
 
 - [ ] **Math editing: known gaps.** Listed under "Known gaps" in
   [docs/math-editing.md](docs/math-editing.md): an empty base (D6) is
@@ -105,6 +214,36 @@ when it is done.
   cells hold only `x` and `y`; prune further when named variables arrive.
 
 ## Croissant editing and layout (reported 2026-11-28)
+
+- [ ] **Up and Down should move between cells (reported 2026-11-30).** In
+  a math cell, Up and Down should first move the caret between levels
+  (into or out of a superscript or subscript, a fraction's numerator and
+  denominator) as MathLive does, and only when there is no level left to
+  go to in that direction move focus to the cell above or below. Text
+  cells already do this (`components/TextCellInput.tsx`, the `ArrowUp` /
+  `ArrowDown` branch); math cells do not. Needs a way to tell that
+  MathLive's move did nothing (compare the selection before and after, or
+  MathLive's `move-out` / boundary events) and a caret position for the
+  cell entered (start or end, or nearest horizontally). Editing rules go
+  through `docs/math-editing.md`.
+- [ ] **Dragging a cell sideways widens the sidebar (reported
+  2026-11-30).** Dragging a row to the right stretches the sidebar's
+  content towards the graph instead of keeping the list fixed. The drag
+  should be vertical only: the row's background stays anchored to the
+  left edge of the sidebar. `DndContext` in `CroissantApp.tsx` has no
+  `modifiers`; restricting to the vertical axis (and to the list's
+  bounds) and clipping horizontal overflow in the sidebar's scroll
+  container is the likely fix. Check in the running app.
+- [ ] **Option to hide discontinuity markers (reported 2026-11-30).** The
+  open circle drawn at a hole (for example `y = sin(x)/x` at 0, and `x/x`
+  once that is handled, see "Removable discontinuities" under
+  Maintenance) can hide other curves passing near it. Add a visual setting
+  to show or hide them (`VisualSettingsDrawer.tsx`,
+  `hooks/useVisualSettings.ts`, passed to the hole drawing in
+  `plotExplicitY`, `engine/plotters.ts`), and possibly a per-curve
+  override in the cell's settings popover, as vectors have. Decide also
+  whether a hidden hole leaves a gap in the line or draws it through, and
+  whether the marker could be smaller or drawn under other curves instead.
 
 - [ ] **The keyboard covers the bottom-left icons (reported 2026-11-29).**
   With the math keyboard open, the buttons at the bottom left of the
@@ -189,6 +328,16 @@ sitting on the keyboard's edge.
 
 ## Maintenance
 
+- [ ] **Splitter resize cleanup in `CroissantApp` and `act(...)` warning in `leavingCells.test.tsx`.**
+  In `src/apps/croissant/CroissantApp.tsx`, the component-level `stopResizing`
+  bound to `window` `blur` and `mouseleave` only clears `isResizingRef.current`
+  (not `isAstResizingRef.current`) and cannot remove the closure-scoped
+  `pointermove` listeners attached inside `handlePointerDownResize` and
+  `handlePointerDownAstResize`; switching both splitters to `setPointerCapture`
+  on the handle element avoids global `window` listeners altogether.
+  Separately, `does not keep its neighbour from taking a focus request` in
+  `tests/croissant/leavingCells.test.tsx` logs two React `act(...)` warnings
+  to `stderr` during `npm test`.
 - [ ] **Vendor chunks are still over 500 kB.** The sandbox is now split
   (`vite.config.ts`, `codeSplitting.groups`): app 232 kB, mathjs 649 kB,
   MathLive 799 kB, compute engine 1.73 MB. Each library ships as one
