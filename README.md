@@ -10,7 +10,7 @@ Each app is named after a French pastry:
 | App | What it is | Status |
 |---|---|---|
 | **[Croissant](https://le-petit-four.github.io/croissant)** | A math scratchpad and 2D grapher. | Fresh from the oven |
-| **Macaron** | A to-do list, one macaron at a time. | In the oven |
+| **[Macaron](https://le-petit-four.github.io/macaron)** | A daily planning box and accomplishment collection. | First prototype |
 
 The site used to live at `peter-hunt.github.io`; that address now redirects
 here.
@@ -50,6 +50,12 @@ Integrals, sums, limits and derivatives are shown but not evaluated, and
 nothing is saved between visits yet. See [docs/roadmap.md](./docs/roadmap.md)
 for what is planned.
 
+## Macaron
+
+Capture tasks, choose a small daily box, record accomplishments and close the
+day into a dated collection. The prototype saves locally in IndexedDB.
+See [docs/macaron.md](./docs/macaron.md) for how it behaves and why.
+
 ---
 
 ## Built with
@@ -77,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Croissant is then at `http://localhost:5173/croissant`.
+The apps are then at `http://localhost:5173/croissant` and `/macaron`.
 
 Before committing, run all four checks:
 
@@ -98,25 +104,14 @@ Every push to `main` runs the same checks in GitHub Actions
 - **[AGENTS.md](./AGENTS.md):** a short, current map of the code and its
   conventions. Start here.
 - **[TODO.md](./TODO.md):** known bugs and maintenance items.
-- **[docs/roadmap.md](./docs/roadmap.md):** planned features.
-- **[docs/brand.md](./docs/brand.md):** names, colours, type and logos.
-- **[docs/architecture.md](./docs/architecture.md):** how Croissant fits
-  together.
-- **[docs/engine.md](./docs/engine.md):** shader compilation, adaptive
-  subdivision, vector fields and asymptotes.
-- **[docs/parser.md](./docs/parser.md):** LaTeX to MathJSON to mathjs to
-  `ExprNode`.
-- **[docs/linear-algebra-and-vector-fields.md](./docs/linear-algebra-and-vector-fields.md):**
-  vectors, vector fields and matrix grids.
-- **[docs/mathlive-latex.md](./docs/mathlive-latex.md):** the MathLive
-  integration.
-- **[docs/react-vite.md](./docs/react-vite.md):** the web stack and routing on
-  GitHub Pages.
-- **[docs/infrastructure-and-tools.md](./docs/infrastructure-and-tools.md):**
-  linting, tests and CI.
-
-Parts of `docs/` describe plans rather than what is built; where they disagree
-with AGENTS.md, AGENTS.md is right.
+- **[docs/roadmap.md](./docs/roadmap.md):** where the site is heading, as
+  topics, and why earlier choices were made.
+- **[docs/brand.md](./docs/brand.md):** names, colours, type, motion and
+  logos.
+- **[docs/macaron.md](./docs/macaron.md):** Macaron's design tenets, current
+  behaviour and earlier choices.
+- **[docs/math-editing.md](./docs/math-editing.md):** how typing and deleting
+  behave in a math cell, and why.
 
 ---
 

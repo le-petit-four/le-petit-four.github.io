@@ -7,7 +7,7 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ROUTES = ['croissant'];
+const ROUTES = ['croissant', 'macaron'];
 const dist = 'dist';
 const index = join(dist, 'index.html');
 

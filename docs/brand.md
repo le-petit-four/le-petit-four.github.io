@@ -1,8 +1,7 @@
 # Brand and visual style
 
-Decisions about names, colours, type and drawing style. The rename, theme,
-fonts, marks and routing are built; see "Migration" at the end for what is
-left.
+Decisions about names, colours, type, motion and drawing style. How
+Macaron uses them is in [Macaron](macaron.md).
 
 ## Names
 
@@ -10,13 +9,13 @@ left.
 |---|---|---|
 | The whole site | **Petit Four** | A tray of small assorted pastries: a collection of small apps. Served at `le-petit-four.github.io` by the `le-petit-four` GitHub organization; `peter-hunt.github.io` redirects there. |
 | The grapher (was Manifold) | **Croissant** | *Croissant* means crescent; a crescent is a lune, the region between two circles, which is how its logo is drawn. |
-| The future to-do and idea app | **Macaron** | "A macaron at a time". In French a *macaron* is also a round badge or seal, so finishing a task earns one. |
+| The daily planning app | **Macaron** | "A macaron at a time". A finished daily box preserves the day's accomplishments. |
 
 The theme is French pastry. Later apps take pastry names too. Searchability
 was knowingly traded for the theme: "Croissant" is also an ML metadata
 format, a cross-posting app and a chess GUI.
 
-Useful copy for Macaron, all real French idioms:
+Possible copy for Macaron, all real French idioms. Keep action labels plain:
 
 - *Avoir du pain sur la planche*: lots of work ahead (heading for a full list).
 - *C'est du gâteau*: that's easy (message when a task is done).
@@ -40,7 +39,7 @@ own page, drawn with thin dashed lines.
 ## Colour
 
 Two layers: a frame palette for the site chrome and the macaron palette for
-content colours (curves in Croissant, task colours in Macaron).
+content colours (curves in Croissant, optional labelled categories in Macaron).
 
 ### Frame
 
@@ -72,7 +71,8 @@ for tints and drawings (logos, badges).
 | Chocolat | `#CDB2A0` | `#6B3E26` | `#D9B49A` |
 
 The source of truth is `MACARONS` in `src/apps/croissant/engine/colorUtils.ts` and the
-`--color-<flavour>` tokens in `src/index.css`. Citron filling on vanilla is
+`--color-<flavour>` tokens in `src/index.css`. Macaron's pastry art takes its
+shells from `--macaron-shell-<flavour>` there, with deeper tones on dark themes. Citron filling on vanilla is
 the weakest pair for contrast.
 
 ## Type
@@ -88,7 +88,8 @@ Motion explains where things came from and went; it is never decoration.
 
 - **Short.** 150 ms for hover and colour changes, 200 to 240 ms for things
   that appear, move or leave. Nothing over 300 ms except the theme
-  cross-fade and the matrix animation the user starts.
+  cross-fade, the matrix animation the user starts and the assembly of a
+  finished macaron (2.4 s, the length of the hold that completes it).
 - **Three curves, all starting from rest** (`--ease-enter`, `--ease-exit`,
   `--ease-move` in `src/index.css`): enter `cubic-bezier(0.3, 0, 0, 1)`
   (gentle start, long soft landing), exit `cubic-bezier(0.4, 0, 1, 1)`
@@ -109,7 +110,7 @@ Motion explains where things came from and went; it is never decoration.
   inert at once so it cannot take focus or clicks.
 - **Reduced motion** (`prefers-reduced-motion: reduce`) turns all of it off:
   every animation class in `src/index.css` is listed in its media query, and
-  script animations go through `prefersReducedMotion()` in `cellMotion.ts`.
+  script animations go through `prefersReducedMotion()` in `src/shared/motion/`.
 - **Where it lives.** CSS keyframes in `src/index.css` for looks (opacity,
   border, scale); the Web Animations API for anything that needs measuring
   (heights, FLIP moves). No animation library. Popovers and panels use the
@@ -154,24 +155,5 @@ flat fills with no outlines.
   version for dark mode.
 - **Macaron:** side view of a macaron: domed shells, each on a ruffled foot,
   around a thick filling, symmetric with 4 px margins in an 80×56 box. The
-  round "badge" form, a dashed ring with a short label, is the reward stamp
-  for a finished task.
-
-## Migration
-
-1. **Done.** Rename Manifold to Croissant in code, docs and UI. No backward
-   compatibility needed: nobody uses the site yet, so no route redirect and no
-   localStorage key migration. Rename `ManifoldNode` to a product-neutral
-   name (for example `ExprNode`).
-2. **Done.** New Croissant pages start with one empty math cell. Whole-page
-   samples, led by a "Croissant" sample that draws the logo from its two
-   circles, are picked from the Samples menu (`src/apps/croissant/hooks/samples.ts`).
-3. **Done.** Restructure into `src/site/`, `src/apps/croissant/`, `src/shared/`
-   (logos and the theme bootstrap); tests in `tests/croissant/`.
-4. **Done.** Switch from `HashRouter` to `BrowserRouter`, with
-   `dist/<route>/index.html` copies (`scripts/spa-routes.mjs`).
-5. **Done.** Apply this theme: tokens as CSS variables in `src/index.css`,
-   with the dark set under `:root[data-theme="dark"]`, new marks and favicon, Petit Four landing
-   page with a tile per app. The theme setting is named "Shop window",
-   "Night bakery" and "Midnight" (Night bakery on true black). With no saved
-   settings the theme follows the system.
+  round "badge" form is available for exploration. In the daily box the same
+  drawing is assembled in stages to show a task's state.

@@ -41,14 +41,14 @@ export default function Landing() {
             <span className="mt-auto text-xs font-medium px-2.5 py-1 rounded-md bg-accent/15 text-accent">Fresh from the oven</span>
           </Link>
 
-          <div className={`${tileBase} bg-surface border border-border`}>
+          <Link to="/macaron" className={`${tileBase} bg-surface border border-border hover:border-crust hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary`}>
             <div className="h-[72px] flex items-center">
               <MacaronIcon width={80} />
             </div>
             <h2 className="font-serif text-2xl">Macaron</h2>
             <p className="text-sm text-text-secondary">A to-do list, one macaron at a time.</p>
-            <span className="mt-auto text-xs font-medium px-2.5 py-1 rounded-md bg-crust/20 text-primary">In the oven</span>
-          </div>
+            <span className="mt-auto text-xs font-medium px-2.5 py-1 rounded-md bg-crust/20 text-primary">Open Macaron</span>
+          </Link>
 
           <div className={`${tileBase} justify-center border-2 border-dashed border-border text-text-secondary`}>
             <span className="text-3xl leading-none" aria-hidden="true">+</span>

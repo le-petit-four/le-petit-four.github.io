@@ -1,9 +1,9 @@
 # AGENTS.md
 
-Orientation for AI coding sessions (and new contributors). Read this first; it
-is kept short and current on purpose. Where it disagrees with `docs/`, trust
-this file and the code: parts of `docs/` describe plans rather than what is
-built (see TODO.md).
+Orientation for AI coding sessions (and new contributors). Read this first,
+then the code. It is kept short on purpose: add a line here only for
+something the code cannot tell you and that a session would get wrong
+without it, and remove lines that stop being true.
 
 ## What this is
 
@@ -11,18 +11,20 @@ A static single-page site deployed to GitHub Pages at `le-petit-four.github.io`
 (repository `le-petit-four/le-petit-four.github.io`, owned by the
 `le-petit-four` GitHub organization). The site is **Petit Four**, a collection
 of small apps by PeterHunt. The old `peter-hunt.github.io` address is a
-separate repository that only redirects here. It has two routes
-(browser routing, no `#`; see `docs/react-vite.md`):
+separate repository that only redirects here. It has three routes
+(browser routing, no `#`):
 
 - `/` : the Petit Four landing page (`src/site/Landing.tsx`).
 - `/croissant` : **Croissant**, an interactive math scratchpad and 2D grapher
-  (`src/apps/croissant/`). Nearly all the code is here. It is lazy-loaded so
+  (`src/apps/croissant/`). Most of the code is here. It is lazy-loaded so
   the landing page stays small.
+- `/macaron` : **Macaron**, a daily task box and local accomplishment collection
+  (`src/apps/macaron/`).
 
 Stack: React 19, TypeScript 6, Vite 8, Tailwind CSS 4, MathLive (math input),
 Cortex compute engine (LaTeX to MathJSON), mathjs (numeric evaluation),
-dnd-kit (row reordering). No backend, no persistence beyond `localStorage`
-for visual settings and sidebar width.
+dnd-kit (row reordering). No backend. Macaron saves its document in IndexedDB;
+`localStorage` holds visual settings and sidebar width.
 
 ## Commands
 
@@ -49,10 +51,11 @@ src/
   main.tsx, App.tsx    entry point and routes (each app is a lazy route)
   index.css            theme tokens and global styles, shared by every page
   site/                the Petit Four landing page
-  shared/              used by more than one part: logos/, theme.ts
+  shared/              used by more than one part: logos/, motion/, theme.ts
   apps/croissant/      the grapher: CroissantApp.tsx (the page), engine/
                        (no React), components/, hooks/
-tests/croissant/       Croissant's tests (one folder per app)
+  apps/macaron/        daily planning page, model, storage and components
+tests/<app>/           tests for each app; tests/shared/ for src/shared/
 ```
 
 A new app gets `src/apps/<name>/` with its page component, a lazy route in
@@ -108,7 +111,7 @@ one expression is parsed and classified.
 Rows open and close their height as cells are created and deleted
 (`components/cellMotion.ts`); a deleted row stays mounted, inert, until it
 has closed (`hooks/useLeavingCells.ts`). Popovers and panels do the same
-with `hooks/usePresence.ts` and the interruptible `pop` transition classes
+with `src/shared/motion/usePresence.ts` and the interruptible `pop` transition classes
 in `src/index.css` (no animation plugin is installed). Switching the main
 view (graph, inspector, Algebra CAS) goes through `switchView`
 (`components/viewSwitch.ts`), a view-transition cross-fade. Motion rules are
@@ -122,7 +125,7 @@ Do not assume these exist, whatever the docs or roadmap say:
   another; a name other than `x`, `y`, `pi`, `e`, `tau` makes the row show
   "Unknown constant a" (`findUnknownSymbols` in `engine/evaluator.ts`).
 - No CPU path for implicit curves. Without WebGL they are not drawn.
-- No saving or sharing of a workspace. Reloading resets the cells.
+- No saving or sharing of a Croissant workspace. Reloading resets the cells.
 - The Geometry and Sets tabs are placeholders.
 - No symbolic calculus. Integrals, sums, limits and derivatives are display
   only.
@@ -153,7 +156,9 @@ Do not assume these exist, whatever the docs or roadmap say:
 - **A new function needs both back ends**: the mathjs mapping in
   `mathjson.ts` and the GLSL mapping in `glsl-compiler.ts`. Out of its domain
   the shader version returns `GLSL_UNDEFINED` (see `m_sqrt`, `m_log`), as
-  mathjs gives NaN or a complex number there. If Cortex reads
+  mathjs gives NaN or a complex number there. A new symbol needs both too:
+  `KNOWN_SYMBOLS` in `engine/evaluator.ts` and the symbol case in
+  `glsl-compiler.ts`. If Cortex reads
   `\operatorname{name}(x)` as a product, declare the name in
   `computeEngine.ts` (`DECLARED_FUNCTIONS`).
 - **Focus is a one-shot request**, made when a cell is created. Do not add a
@@ -163,6 +168,9 @@ Do not assume these exist, whatever the docs or roadmap say:
   that take the cell id rather than new inline closures per render.
 - **A new route** needs adding to `ROUTES` in `scripts/spa-routes.mjs` too,
   or a direct visit to it returns HTTP 404.
+- **Macaron's saved document is people's only copy.** A changed or new field
+  in `src/apps/macaron/model/day.ts` also needs `isDocument` (`storage.ts`),
+  and a shape old documents do not have needs a version bump and migration.
 - **Colours come from theme tokens** in `src/index.css` (Tailwind classes such
   as `bg-surface`, `text-primary`, `text-framboise`), not raw Tailwind palette
   colours. Curve colours are the macaron fillings in
@@ -175,7 +183,7 @@ Do not assume these exist, whatever the docs or roadmap say:
 
 ## Tests
 
-`tests/<app>/` (so far only `tests/croissant/`), run by Vitest. Engine tests are plain Node. Component and hook
+`tests/<app>/` runs with Vitest. Model and engine tests are plain Node. Component and hook
 tests opt into a DOM with a `// @vitest-environment happy-dom` header (see
 `cellFocus.test.tsx`). MathLive does not define its element under test, so UI
 behaviour inside a math field has to be checked in the browser.
@@ -187,11 +195,14 @@ also check it in the running app; passing tests have missed real UI bugs here.
 
 - `TODO.md` : known bugs and maintenance items. Add to it when you find
   something you are not fixing now.
-- `docs/roadmap.md` : planned features.
+- `docs/roadmap.md` : topics and rough direction, with earlier choices and
+  their reasons. Work out new designs with the owner when picked up.
+- `docs/macaron.md` : Macaron's design tenets, current behaviour, storage
+  rules and earlier choices with their reasons.
 - `docs/brand.md` : names (site "Petit Four", grapher "Croissant", to-do app
-  "Macaron"), colours, type and the order of the rebrand work.
-- `docs/` : longer design notes per area. Useful background, partly out of
-  date.
+  "Macaron"), colours, type, motion and marks.
+- `docs/math-editing.md` : the editing rules in a math cell and MathLive's
+  measured behaviour.
 - `.agents/` : git-ignored scratch space for task briefs and review notes.
   Nothing there is published; anything worth keeping moves to `TODO.md`.
 

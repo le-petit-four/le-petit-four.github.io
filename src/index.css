@@ -31,6 +31,17 @@
 }
 
 @layer base {
+  /* Pastry art uses the brand shell tones rather than an opacity of the
+     filling. Keep these separate from the shared graph/content colours. */
+  :root {
+    --macaron-shell-framboise: #f4b6c2;
+    --macaron-shell-pistache: #cfe3b0;
+    --macaron-shell-lavande: #d7ccf0;
+    --macaron-shell-citron: #f7e7a1;
+    --macaron-shell-myrtille: #c5d3f2;
+    --macaron-shell-chocolat: #cdb2a0;
+  }
+
   /* "Night bakery": pastel line art on chocolate. Content uses the brighter night tones. */
   :root[data-theme="dark"],
   :root[data-theme="oled"] {
@@ -54,6 +65,14 @@
     --color-citron: #f2d45c;
     --color-myrtille: #8fa8ee;
     --color-chocolat: #d9b49a;
+
+    /* Richer cookie tones keep each shell distinct against chocolate/OLED. */
+    --macaron-shell-framboise: #9a5068;
+    --macaron-shell-pistache: #648749;
+    --macaron-shell-lavande: #76629e;
+    --macaron-shell-citron: #a58b39;
+    --macaron-shell-myrtille: #526eae;
+    --macaron-shell-chocolat: #886048;
   }
 
   /* "Midnight": Night bakery on true black for OLED screens. */
