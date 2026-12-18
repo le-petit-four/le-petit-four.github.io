@@ -33,7 +33,7 @@ export interface AtomFact {
   latex: string | undefined;
   /**
    * A bracket pair whose closing bracket is a ghost: drawn faint, not typed.
-   * MathLive serialises it as the real bracket, so the caller reads it from
+   * MathLive serializes it as the real bracket, so the caller reads it from
    * the rendered field.
    */
   ghostClose?: boolean;
@@ -196,7 +196,7 @@ export function planShiftLeft(
 ): [number, number] | null {
   if (focus <= 0 || focus >= atoms.length || anchor < 0 || anchor >= atoms.length) return null;
   // Only when the focus is at or left of the anchor, i.e. the selection grows
-  // leftwards. Shrinking a rightward selection keeps MathLive's behaviour.
+  // leftwards. Shrinking a rightward selection keeps MathLive's behavior.
   if (focus > anchor) return null;
   if (!hasDescendants(atoms, focus)) return null;
   return [anchor, offsetBefore(atoms, focus)];

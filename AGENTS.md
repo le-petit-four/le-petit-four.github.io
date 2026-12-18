@@ -92,7 +92,7 @@ Paths in this section are relative to `src/apps/croissant/`.
    caches so unrelated edits do not recompile the shader.
 6. **Draw.** `components/WebGLGraphCanvas.tsx` stacks two canvases:
    - WebGL fragment shader (`engine/glsl-compiler.ts`): grid, axes and
-     **implicit curves**, drawn from the residual `F(x, y)` normalised by its
+     **implicit curves**, drawn from the residual `F(x, y)` normalized by its
      gradient so line width is uniform.
    - Canvas 2D overlay (`engine/plotters.ts`): **explicit curves**
      (adaptive subdivision, asymptote breaks, hole markers), vector fields and
@@ -146,7 +146,7 @@ Do not assume these exist, whatever the docs or roadmap say:
   `src/index.css`: MathLive drops every click and drag on a field whose
   computed `user-select` is `none`, so never put an editable field under
   `select-none` without that rule.
-- **Cancelling factors is only valid for implicit residuals `F = 0`.** Never
+- **Canceling factors is only valid for implicit residuals `F = 0`.** Never
   simplify the right-hand side of `y = f(x)` in a way that changes its value.
 - **Use the app's mathjs instance.** Import `parse` and `compile` from
   `src/apps/croissant/engine/mathjsInstance.ts`, not from `'mathjs'`: it
@@ -164,16 +164,18 @@ Do not assume these exist, whatever the docs or roadmap say:
 - **Focus is a one-shot request**, made when a cell is created. Do not add a
   standing "is focused" prop that re-focuses on render; that trapped focus
   once already.
-- **Keep row callbacks stable.** `ExpressionRow` is memoised; pass callbacks
+- **Keep row callbacks stable.** `ExpressionRow` is memoized; pass callbacks
   that take the cell id rather than new inline closures per render.
 - **A new route** needs adding to `ROUTES` in `scripts/spa-routes.mjs` too,
   or a direct visit to it returns HTTP 404.
 - **Macaron's saved document is people's only copy.** A changed or new field
   in `src/apps/macaron/model/day.ts` also needs `isDocument` (`storage.ts`),
   and a shape old documents do not have needs a version bump and migration.
-- **Colours come from theme tokens** in `src/index.css` (Tailwind classes such
+- **American spelling**, except `flavour` and the code names built on it:
+  it is a field of Macaron's saved document. See `docs/brand.md`.
+- **Colors come from theme tokens** in `src/index.css` (Tailwind classes such
   as `bg-surface`, `text-primary`, `text-framboise`), not raw Tailwind palette
-  colours. Curve colours are the macaron fillings in
+  colors. Curve colors are the macaron fillings in
   `src/apps/croissant/engine/colorUtils.ts`, swapped for night tones on dark themes by
   `resolveVisibleColor`. See `docs/brand.md`.
 - **Cell ids** come from `createCellId()` (`crypto.randomUUID()`), generated
@@ -186,7 +188,7 @@ Do not assume these exist, whatever the docs or roadmap say:
 `tests/<app>/` runs with Vitest. Model and engine tests are plain Node. Component and hook
 tests opt into a DOM with a `// @vitest-environment happy-dom` header (see
 `cellFocus.test.tsx`). MathLive does not define its element under test, so UI
-behaviour inside a math field has to be checked in the browser.
+behavior inside a math field has to be checked in the browser.
 
 A bug fix needs a regression test. For anything visual (curves, focus, drag),
 also check it in the running app; passing tests have missed real UI bugs here.
@@ -197,12 +199,12 @@ also check it in the running app; passing tests have missed real UI bugs here.
   something you are not fixing now.
 - `docs/roadmap.md` : topics and rough direction, with earlier choices and
   their reasons. Work out new designs with the owner when picked up.
-- `docs/macaron.md` : Macaron's design tenets, current behaviour, storage
+- `docs/macaron.md` : Macaron's design tenets, current behavior, storage
   rules and earlier choices with their reasons.
 - `docs/brand.md` : names (site "Petit Four", grapher "Croissant", to-do app
-  "Macaron"), colours, type, motion and marks.
+  "Macaron"), colors, type, motion and marks.
 - `docs/math-editing.md` : the editing rules in a math cell and MathLive's
-  measured behaviour.
+  measured behavior.
 - `.agents/` : git-ignored scratch space for task briefs and review notes.
   Nothing there is published; anything worth keeping moves to `TODO.md`.
 

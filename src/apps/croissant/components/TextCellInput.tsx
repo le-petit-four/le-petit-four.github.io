@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useImperativeHandle, type Ref } from 'react';
+import { AlertCircle } from 'lucide-react';
 import type { CellInputHandle } from './cellInputHandle';
 import type { CaretPlacement } from '../hooks/emptyCellBackspace';
 import '../engine/mathliveSetup';
@@ -88,7 +89,7 @@ function ReadOnlyMathField({ latex, style, className }: { latex: string; style?:
  */
 function renderMarkdownWithMath(text: string) {
   if (!text) {
-    return <span className="text-text-secondary/50 italic text-sm">Empty note cell (click to edit...)</span>;
+    return <span className="text-text-secondary/50 italic text-sm">Empty note cell (click to edit…)</span>;
   }
 
   // 1. Strip HTML/Markdown comments <!-- ... -->
@@ -276,30 +277,30 @@ interface LaTeXSuggestion {
 
 const LATEX_AUTOCOMPLETE_DATABASE: LaTeXSuggestion[] = [
   { command: '\\frac', label: '\\frac{a}{b}', template: '\\frac{a}{b}', cursorOffset: 6, description: 'Fraction', category: 'algebra' },
-  { command: '\\dfrac', label: '\\dfrac{a}{b}', template: '\\dfrac{a}{b}', cursorOffset: 7, description: 'Display Fraction', category: 'algebra' },
-  { command: '\\int', label: '\\int_{a}^{b}', template: '\\int_{a}^{b} ', cursorOffset: 6, description: 'Definite Integral', category: 'calculus' },
-  { command: '\\iint', label: '\\iint', template: '\\iint ', cursorOffset: 6, description: 'Double Integral', category: 'calculus' },
-  { command: '\\iiint', label: '\\iiint', template: '\\iiint ', cursorOffset: 7, description: 'Triple Integral', category: 'calculus' },
-  { command: '\\oint', label: '\\oint_{C}', template: '\\oint_{C} ', cursorOffset: 7, description: 'Contour Integral', category: 'calculus' },
+  { command: '\\dfrac', label: '\\dfrac{a}{b}', template: '\\dfrac{a}{b}', cursorOffset: 7, description: 'Display fraction', category: 'algebra' },
+  { command: '\\int', label: '\\int_{a}^{b}', template: '\\int_{a}^{b} ', cursorOffset: 6, description: 'Definite integral', category: 'calculus' },
+  { command: '\\iint', label: '\\iint', template: '\\iint ', cursorOffset: 6, description: 'Double integral', category: 'calculus' },
+  { command: '\\iiint', label: '\\iiint', template: '\\iiint ', cursorOffset: 7, description: 'Triple integral', category: 'calculus' },
+  { command: '\\oint', label: '\\oint_{C}', template: '\\oint_{C} ', cursorOffset: 7, description: 'Contour integral', category: 'calculus' },
   { command: '\\sum', label: '\\sum_{i=1}^{n}', template: '\\sum_{i=1}^{n} ', cursorOffset: 7, description: 'Summation', category: 'calculus' },
   { command: '\\prod', label: '\\prod_{i=1}^{n}', template: '\\prod_{i=1}^{n} ', cursorOffset: 8, description: 'Product', category: 'calculus' },
   { command: '\\lim', label: '\\lim_{x \\to 0}', template: '\\lim_{x \\to 0} ', cursorOffset: 7, description: 'Limit', category: 'calculus' },
-  { command: '\\sqrt', label: '\\sqrt{x}', template: '\\sqrt{x}', cursorOffset: 6, description: 'Square Root', category: 'algebra' },
-  { command: '\\partial', label: '\\partial', template: '\\partial ', cursorOffset: 9, description: 'Partial Derivative', category: 'calculus' },
-  { command: '\\nabla', label: '\\nabla', template: '\\nabla ', cursorOffset: 7, description: 'Nabla / Del', category: 'calculus' },
+  { command: '\\sqrt', label: '\\sqrt{x}', template: '\\sqrt{x}', cursorOffset: 6, description: 'Square root', category: 'algebra' },
+  { command: '\\partial', label: '\\partial', template: '\\partial ', cursorOffset: 9, description: 'Partial derivative', category: 'calculus' },
+  { command: '\\nabla', label: '\\nabla', template: '\\nabla ', cursorOffset: 7, description: 'Nabla / del', category: 'calculus' },
   { command: '\\sin', label: '\\sin(x)', template: '\\sin(x)', cursorOffset: 5, description: 'Sine', category: 'algebra' },
   { command: '\\cos', label: '\\cos(x)', template: '\\cos(x)', cursorOffset: 5, description: 'Cosine', category: 'algebra' },
   { command: '\\tan', label: '\\tan(x)', template: '\\tan(x)', cursorOffset: 5, description: 'Tangent', category: 'algebra' },
-  { command: '\\begin{bmatrix}', label: '\\begin{bmatrix}', template: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}', cursorOffset: 17, description: 'Bracket Matrix', category: 'matrix' },
-  { command: '\\begin{pmatrix}', label: '\\begin{pmatrix}', template: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}', cursorOffset: 17, description: 'Parentheses Matrix', category: 'matrix' },
-  { command: '\\begin{cases}', label: '\\begin{cases}', template: '\\begin{cases} x & \\text{if } x > 0 \\\\ -x & \\text{otherwise} \\end{cases}', cursorOffset: 14, description: 'Piecewise Cases', category: 'algebra' },
+  { command: '\\begin{bmatrix}', label: '\\begin{bmatrix}', template: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}', cursorOffset: 17, description: 'Bracket matrix', category: 'matrix' },
+  { command: '\\begin{pmatrix}', label: '\\begin{pmatrix}', template: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}', cursorOffset: 17, description: 'Parentheses matrix', category: 'matrix' },
+  { command: '\\begin{cases}', label: '\\begin{cases}', template: '\\begin{cases} x & \\text{if } x > 0 \\\\ -x & \\text{otherwise} \\end{cases}', cursorOffset: 14, description: 'Piecewise cases', category: 'algebra' },
   { command: '\\alpha', label: '\\alpha', template: '\\alpha ', cursorOffset: 7, description: 'Alpha', category: 'greek' },
   { command: '\\beta', label: '\\beta', template: '\\beta ', cursorOffset: 6, description: 'Beta', category: 'greek' },
   { command: '\\theta', label: '\\theta', template: '\\theta ', cursorOffset: 7, description: 'Theta', category: 'greek' },
   { command: '\\pi', label: '\\pi', template: '\\pi ', cursorOffset: 4, description: 'Pi', category: 'greek' },
   { command: '\\infty', label: '\\infty', template: '\\infty ', cursorOffset: 7, description: 'Infinity', category: 'symbol' },
-  { command: '\\cdot', label: '\\cdot', template: '\\cdot ', cursorOffset: 6, description: 'Dot Product', category: 'symbol' },
-  { command: '\\vec', label: '\\vec{v}', template: '\\vec{v}', cursorOffset: 5, description: 'Vector Arrow', category: 'algebra' },
+  { command: '\\cdot', label: '\\cdot', template: '\\cdot ', cursorOffset: 6, description: 'Dot product', category: 'symbol' },
+  { command: '\\vec', label: '\\vec{v}', template: '\\vec{v}', cursorOffset: 5, description: 'Vector arrow', category: 'algebra' },
 ];
 
 /**
@@ -313,27 +314,27 @@ function validateMarkdownSyntax(text: string): { status: 'valid' | 'warning'; me
   // Count occurrences of $$ vs $
   const blockMatches = text.match(/\$\$/g) || [];
   if (blockMatches.length % 2 !== 0) {
-    return { status: 'warning', message: '⚠️ Unclosed block math ($$)' };
+    return { status: 'warning', message: 'Unclosed block math ($$)' };
   }
 
   // Count single $ (excluding $$)
   const singleDollarText = text.replace(/\$\$/g, '');
   const inlineMatches = singleDollarText.match(/\$/g) || [];
   if (inlineMatches.length % 2 !== 0) {
-    return { status: 'warning', message: '⚠️ Unclosed inline math ($)' };
+    return { status: 'warning', message: 'Unclosed inline math ($)' };
   }
 
   // Count **
   const boldMatches = text.match(/\*\*/g) || [];
   if (boldMatches.length % 2 !== 0) {
-    return { status: 'warning', message: '⚠️ Unclosed bold (**)' };
+    return { status: 'warning', message: 'Unclosed bold (**)' };
   }
 
   // Count HTML comments
   const openComments = (text.match(/<!--/g) || []).length;
   const closeComments = (text.match(/-->/g) || []).length;
   if (openComments !== closeComments) {
-    return { status: 'warning', message: '⚠️ Unclosed comment (<!--)' };
+    return { status: 'warning', message: 'Unclosed comment (<!--)' };
   }
 
   // Systematic parsing using Cortex-JS Compute Engine
@@ -344,10 +345,10 @@ function validateMarkdownSyntax(text: string): { status: 'valid' | 'warning'; me
     try {
       const parsed = ce.parse(rawLatex);
       if (parsed.json && Array.isArray(parsed.json) && parsed.json[0] === 'Error') {
-        return { status: 'warning', message: `⚠️ Cortex-JS Syntax Error in math block` };
+        return { status: 'warning', message: `Cortex-JS syntax error in math block` };
       }
     } catch {
-      return { status: 'warning', message: '⚠️ Invalid LaTeX math syntax' };
+      return { status: 'warning', message: 'Invalid LaTeX math syntax' };
     }
   }
 
@@ -613,8 +614,9 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
       <div className="w-full flex items-center justify-between gap-1.5 pb-1 opacity-75 hover:opacity-100 focus-within:opacity-100 transition-opacity border-b border-border/20 mb-1">
         <div className="flex items-center gap-1.5 min-w-0">
           {lintResult.status === 'warning' && lintResult.message && (
-            <span className="px-1.5 py-0.5 rounded font-mono text-[9px] font-semibold text-amber-300 bg-amber-500/20 border border-amber-500/30 truncate">
-              {lintResult.message}
+            <span title={lintResult.message} className="flex items-center gap-1 min-w-0 px-1.5 py-0.5 rounded font-mono text-[9px] font-semibold text-text-primary bg-citron/20 border border-citron/40">
+              <AlertCircle size={10} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{lintResult.message}</span>
             </span>
           )}
         </div>
@@ -627,7 +629,7 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
               showLivePreview ? 'bg-primary/25 text-primary border border-primary/40' : 'text-text-secondary hover:text-text-primary bg-surface-hover/80 border border-border/40'
             }`}
           >
-            {showLivePreview ? 'Hide Live Preview' : 'Live Preview'}
+            {showLivePreview ? 'Hide live preview' : 'Live preview'}
           </button>
           <button
             type="button"
@@ -655,7 +657,7 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
           }
         }}
         onKeyDown={handleKeyDown}
-        placeholder="Type Markdown notes or math (e.g. # Title, - Note, $y=\sin(x)$)... Shift+Enter for newline"
+        placeholder="Type Markdown notes or math (e.g. # Title, - Note, $y=\sin(x)$)… Shift+Enter for newline"
         className="w-full bg-transparent border-none outline-none focus:outline-none focus:ring-0 text-text-primary font-mono text-xs sm:text-sm p-1 leading-relaxed tracking-tight min-h-[60px] resize-none select-text"
       />
 
@@ -666,11 +668,11 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
         </div>
       )}
 
-      {/* Floating LaTeX Autocomplete Popover */}
+      {/* Floating LaTeX autocomplete Popover */}
       {autocomplete.isVisible && autocomplete.suggestions.length > 0 && (
         <div className="absolute top-10 left-1 z-50 bg-surface/95 backdrop-blur-md border border-primary/40 rounded-xl shadow-2xl p-1.5 flex flex-col gap-1 max-h-[190px] w-[260px] overflow-y-auto font-mono text-xs">
           <div className="px-2 py-0.5 text-[9px] uppercase tracking-wider text-primary font-semibold border-b border-border/30">
-            LaTeX Autocomplete (Tab / Enter)
+            LaTeX autocomplete (Tab / Enter)
           </div>
           {autocomplete.suggestions.map((s, idx) => (
             <button

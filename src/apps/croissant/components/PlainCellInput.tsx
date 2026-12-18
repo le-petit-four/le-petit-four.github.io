@@ -40,7 +40,7 @@ export default function PlainCellInput({ value, onChange, onEnter, onBackspaceEm
     });
   };
 
-  // autoFocus is a one-shot request honoured on mount only (new cells).
+  // autoFocus is a one-shot request honored on mount only (new cells).
   const autoFocusOnMountRef = useRef(autoFocus);
   useEffect(() => {
     if (textareaRef.current) {
@@ -79,7 +79,7 @@ export default function PlainCellInput({ value, onChange, onEnter, onBackspaceEm
           resizeTextarea();
         }}
         onKeyDown={handleKeyDown}
-        placeholder="Type plain text notes or logs... (Shift+Enter for newline)"
+        placeholder="Type plain text notes or logs… (Shift+Enter for newline)"
         className="w-full bg-transparent border-none outline-none focus:outline-none focus:ring-0 text-text-primary font-sans text-xs sm:text-sm p-1 leading-relaxed min-h-[48px] resize-none select-text placeholder:text-text-secondary/50"
       />
     </div>

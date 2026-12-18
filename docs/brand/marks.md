@@ -1,6 +1,6 @@
 # Marks
 
-The marks of Petit Four and its apps, as drawn. Rules for colour and style
+The marks of Petit Four and its apps, as drawn. Rules for color and style
 are in [`docs/brand.md`](../brand.md). In light ("Shop window") every mark
 uses flat fills with no outlines; in dark ("Night bakery") the app marks
 become line art on chocolate.
@@ -9,7 +9,7 @@ become line art on chocolate.
 
 | Mark | Light | Dark | Source |
 |---|---|---|---|
-| Petit Four | <img src="../../public/favicon.svg" width="96" alt="Petit Four: four glazed cakes"> | same drawing; the piped dot takes the page colour | `src/shared/logos/PetitFourLogo.tsx`, `public/favicon.svg` |
+| Petit Four | <img src="../../public/favicon.svg" width="96" alt="Petit Four: four glazed cakes"> | same drawing; the piped dot takes the page color | `src/shared/logos/PetitFourLogo.tsx`, `public/favicon.svg` |
 | Croissant | <img src="croissant-tiled.svg" width="120" alt="Croissant: a tiled crescent"> | <img src="croissant-tiled-dark.svg" width="120" alt="Croissant line art"> | `src/shared/logos/CroissantLogo.tsx`, `croissant-tiled.svg` |
 | Macaron | <img src="macaron-domed.svg" width="110" alt="Macaron: domed shells with ruffled feet"> | <img src="macaron-domed-dark.svg" width="110" alt="Macaron line art"> | `src/shared/logos/MacaronIcon.tsx`, `macaron-domed.svg` |
 
@@ -36,11 +36,11 @@ loses nothing.
   under shell `#f4b6c2`), Pistache (`#b9d394` under `#cfe3b0`), Lavande
   (`#bfb1e2` under `#d7ccf0`) and Framboise filling (`#d6336c` under night
   `#f27a9c`). The piped dot (r = 5) sits on the last cake's glaze.
-- **Croissant.** Five bands along a crescent: centre (100, 152), radius 54,
+- **Croissant.** Five bands along a crescent: center (100, 152), radius 54,
   spanning 100° either side of the top, the band thickness falling off
   towards the tips. Each band's outer edge puffs out a little, and the bands
-  are separated by small gaps. Each is stroked in its own colour, which
-  rounds the corners without an outline. Colours from tip to tip: light
+  are separated by small gaps. Each is stroked in its own color, which
+  rounds the corners without an outline. Colors from tip to tip: light
   crust `#f2c27b`, crust `#d99a4e`, golden `#e9b56c`, crust, light crust.
 - **Toque.** Three overlapping puffs over a band, with two pleat lines and a
   Framboise ribbon (`#d6336c`) across the band.

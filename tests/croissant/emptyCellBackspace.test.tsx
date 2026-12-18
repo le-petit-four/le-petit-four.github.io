@@ -35,7 +35,7 @@ describe('planEmptyCellBackspace', () => {
 describe('applyEmptyCellBackspace / clearCellFocusRequest', () => {
   const cells = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
-  it('removes the cell and attaches a one-shot focus request to the neighbour', () => {
+  it('removes the cell and attaches a one-shot focus request to the neighbor', () => {
     const next = applyEmptyCellBackspace(cells, 'b', 7);
     expect(next).toEqual([{ id: 'a', focusRequest: { token: 7, caret: 'end' } }, { id: 'c' }]);
     expect(next[1]).toBe(cells[2]);
@@ -86,7 +86,7 @@ function Sidebar({ initial }: { initial: CellItem[] }) {
             toggleVisibility: a.toggleVisibility,
             setColor: a.setColor,
             onEnter: a.addNewExpressionAfterId,
-            onBackspaceEmpty: a.deleteEmptyCellAndFocusNeighbour,
+            onBackspaceEmpty: a.deleteEmptyCellAndFocusNeighbor,
             onFocusRequestHandled: a.clearFocusRequest,
             onFocusCell: a.markCellSeen,
           }),
@@ -227,7 +227,7 @@ describe('Backspace in an empty cell (rendered rows)', () => {
     const outside = document.getElementById('outside') as HTMLInputElement;
     act(() => outside.focus());
     // Request focus for a cell while the user is in another control.
-    act(() => { api!.deleteEmptyCellAndFocusNeighbour('b'); });
+    act(() => { api!.deleteEmptyCellAndFocusNeighbor('b'); });
     expect(ids()).toEqual(['a']);
     expect(document.activeElement).toBe(outside);
     expect(api!.expressions[0].focusRequest).toBeUndefined();

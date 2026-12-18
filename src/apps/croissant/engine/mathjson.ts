@@ -122,7 +122,7 @@ export function mathJSONToMathJS(json: any): string {
 
   if (typeof json === 'string') {
     if (isPlaceholderOrTransientToken(json)) {
-      throw new Error('Parse Error: Incomplete expression or missing argument');
+      throw new Error('Parse error: Incomplete expression or missing argument');
     }
     // Map CE constants to MathJS constants
     if (json === 'Pi') return 'pi';
@@ -137,7 +137,7 @@ export function mathJSONToMathJS(json: any): string {
     if (json.num) return json.num;
     if (json.sym) {
       if (isPlaceholderOrTransientToken(json.sym)) {
-        throw new Error('Parse Error: Incomplete expression or missing argument');
+        throw new Error('Parse error: Incomplete expression or missing argument');
       }
       if (json.sym === 'Pi') return 'pi';
       if (json.sym === 'ExponentialE') return 'e';
@@ -153,13 +153,13 @@ export function mathJSONToMathJS(json: any): string {
   const op = json[0];
 
   if (typeof op === 'string' && isPlaceholderOrTransientToken(op)) {
-    throw new Error('Parse Error: Incomplete expression or missing argument');
+    throw new Error('Parse error: Incomplete expression or missing argument');
   }
 
   // If the array represents an error
   if (op === 'Error' || op === 'ErrorCode') {
     const friendlyMsg = formatCortexError(json);
-    throw new Error(`Parse Error: ${friendlyMsg}`);
+    throw new Error(`Parse error: ${friendlyMsg}`);
   }
 
   // Intercept dynamically parsed operator names (like log_2 which Cortex might parse as a direct function invocation)
@@ -170,14 +170,14 @@ export function mathJSONToMathJS(json: any): string {
       if (json.length > 1) {
         return `log(${mathJSONToMathJS(json[1])}, ${base})`;
       } else {
-        throw new Error('Parse Error: Missing required argument for logarithm');
+        throw new Error('Parse error: Missing required argument for logarithm');
       }
     }
     if (/^ln(_.*)?$/.test(op)) {
       if (json.length > 1) {
         return `log(${mathJSONToMathJS(json[1])})`;
       } else {
-        throw new Error('Parse Error: Missing required argument for natural logarithm');
+        throw new Error('Parse error: Missing required argument for natural logarithm');
       }
     }
     if (/^lim(_.*)?$/.test(op)) {
@@ -218,14 +218,14 @@ export function mathJSONToMathJS(json: any): string {
             transformedArgs.push(`log(${args[i+1]}, ${base})`);
             i++; // Consume the next argument for the logarithm
           } else {
-            throw new Error('Parse Error: Missing required argument for logarithm');
+            throw new Error('Parse error: Missing required argument for logarithm');
           }
         } else if (/^ln(_.*)?$/.test(argStr)) {
           if (i + 1 < args.length) {
             transformedArgs.push(`log(${args[i+1]})`);
             i++;
           } else {
-            throw new Error('Parse Error: Missing required argument for natural logarithm');
+            throw new Error('Parse error: Missing required argument for natural logarithm');
           }
         } else if (/^lim(_.*)?$/.test(argStr)) {
           throw new Error('Limits not computationally supported yet');
@@ -371,7 +371,7 @@ export function mathJSONToMathJS(json: any): string {
     case 'arccot':
       return `acot(${args[0]})`;
 
-    // Unnormalised sinc, sin(x) / x, registered in mathjsInstance.ts.
+    // Unnormalized sinc, sin(x) / x, registered in mathjsInstance.ts.
     case 'Sinc':
       return `sinc(${args[0]})`;
 

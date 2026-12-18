@@ -1,5 +1,5 @@
 /**
- * Backspace in an empty cell: which cell goes, and which neighbour gets focus.
+ * Backspace in an empty cell: which cell goes, and which neighbor gets focus.
  * React-free so the decision can be unit tested directly.
  */
 
@@ -7,7 +7,7 @@ export type CaretPlacement = 'start' | 'end';
 
 /**
  * One-shot request for an already mounted cell to take focus. The token makes
- * each request distinct; the row honours a request once and then asks the
+ * each request distinct; the row honors a request once and then asks the
  * store to clear it, so later renders never re-focus.
  */
 export interface FocusRequest {
@@ -42,7 +42,7 @@ export function withoutCell<T extends { id: string }>(cells: T[], id: string): T
 
 /**
  * Applies the plan to a cell list: removes the empty cell and attaches a focus
- * request to its neighbour. Returns the same array when nothing changes.
+ * request to its neighbor. Returns the same array when nothing changes.
  */
 export function applyEmptyCellBackspace<T extends { id: string; focusRequest?: FocusRequest }>(
   cells: T[],

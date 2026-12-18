@@ -953,7 +953,7 @@ export default function WebGLGraphCanvas({
         <div className="absolute bottom-4 left-4 z-10 pointer-events-auto flex items-center gap-2 bg-surface/85 backdrop-blur-md border border-border px-3 py-1.5 rounded-xl shadow-lg text-xs animate-in fade-in slide-in-from-bottom-2">
           <div className="flex items-center gap-1.5 font-semibold text-text-primary pr-2 border-r border-border/60">
             <Compass size={14} className="text-primary" />
-            <span className="hidden sm:inline">Vector Field</span>
+            <span className="hidden sm:inline">Vector field</span>
           </div>
 
           {/* Heatmap Toggle Button */}
@@ -963,14 +963,14 @@ export default function WebGLGraphCanvas({
             }
             className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
               settings.vectorColorMode === 'magnitude'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs'
+                ? 'bg-citron/20 text-text-primary border border-citron/40 shadow-xs'
                 : 'bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent'
             }`}
-            title="Toggle Vector Magnitude Heatmap"
+            title="Toggle vector magnitude heatmap"
           >
             <Flame
               size={13}
-              className={settings.vectorColorMode === 'magnitude' ? 'text-amber-400 animate-pulse' : 'text-text-secondary'}
+              className={settings.vectorColorMode === 'magnitude' ? 'text-primary animate-pulse' : 'text-text-secondary'}
             />
             <span>Heatmap: {settings.vectorColorMode === 'magnitude' ? 'ON' : 'OFF'}</span>
           </button>
@@ -983,7 +983,7 @@ export default function WebGLGraphCanvas({
                 ? 'bg-primary/20 text-primary border border-primary/40 shadow-xs'
                 : 'bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent'
             }`}
-            title="Toggle Vector Length Normalization (Uniform Arrow Lengths)"
+            title="Toggle vector length normalization (uniform arrow lengths)"
           >
             <Maximize2
               size={13}
@@ -1012,7 +1012,7 @@ export default function WebGLGraphCanvas({
               updateSetting('vectorLengthScale', scales[nextIdx]);
             }}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent transition-all"
-            title="Cycle Vector Length Scale (0.1x -> 0.2x -> 0.5x -> 1.0x -> 1.5x)"
+            title="Cycle vector length scale (0.1x -> 0.2x -> 0.5x -> 1.0x -> 1.5x)"
           >
             <Sliders size={13} />
             <span>Scale: {settings.vectorLengthScale.toFixed(2)}x</span>
@@ -1023,7 +1023,7 @@ export default function WebGLGraphCanvas({
             <button
               onClick={() => onOpenSettings('vectors')}
               className="p-1 text-text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-colors ml-0.5"
-              title="Open All Vector Preferences"
+              title="Open all vector preferences"
             >
               <Settings size={15} />
             </button>
@@ -1036,21 +1036,21 @@ export default function WebGLGraphCanvas({
         <button
           onClick={handleZoomIn}
           className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
-          title="Zoom In"
+          title="Zoom in"
         >
           <ZoomIn size={20} />
         </button>
         <button
           onClick={handleHome}
           className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
-          title="Home Scope"
+          title="Home scope"
         >
           <Home size={20} />
         </button>
         <button
           onClick={handleZoomOut}
           className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
-          title="Zoom Out"
+          title="Zoom out"
         >
           <ZoomOut size={20} />
         </button>

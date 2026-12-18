@@ -193,7 +193,7 @@ function slotStart(atoms: AtomFact[], block: number, n: number): number {
 }
 
 describe('blockKind', () => {
-  it('recognises the blocks with editing rules, and nothing else', () => {
+  it('recognizes the blocks with editing rules, and nothing else', () => {
     expect(blockKind('^{2}')).toBe('scripts');
     expect(blockKind('_{1}^{2}')).toBe('scripts');
     expect(blockKind('\\frac{1}{x}')).toBe('frac');

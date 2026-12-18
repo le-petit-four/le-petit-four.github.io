@@ -54,7 +54,7 @@ export function animateCellIn(row: HTMLElement | null): Animation | null {
   const open = openBox(row);
   row.style.overflow = 'hidden';
   const animation = row.animate([CLOSED_BOX, open], { duration: CELL_ENTER_MS, easing: EASE_ENTER });
-  // Unclip on finish only. It is cancelled when the row unmounts, or when the
+  // Unclip on finish only. It is canceled when the row unmounts, or when the
   // row is deleted mid-way and animateCellOut takes over, which keeps the
   // clip; the cancel event arrives later and must not undo that.
   animation.addEventListener('finish', () => {

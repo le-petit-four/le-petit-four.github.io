@@ -44,7 +44,7 @@ function withEmptySlots(layouts: unknown[]): unknown[] {
 /**
  * CSS that MathLive's parts API cannot reach, injected into the field's
  * shadow root: the empty-slot box (docs/math-editing.md, D1), a hidden menu
- * toggle, and brackets in solid text colour.
+ * toggle, and brackets in solid text color.
  */
 function injectShadowStyles(mf: MathfieldElement) {
   if (mf && mf.shadowRoot && !mf.shadowRoot.querySelector('style[data-croissant-style]')) {
@@ -129,7 +129,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
 
   // Parents pass inline callbacks; keep the latest in refs so the listener
   // effect below never re-runs (re-running it used to cancel a pending
-  // debounced edit). autoFocus is honoured once, on mount.
+  // debounced edit). autoFocus is honored once, on mount.
   const onChangeRef = useRef(onChange);
   const onEnterRef = useRef(onEnter);
   const onBackspaceEmptyRef = useRef(onBackspaceEmpty);
@@ -194,7 +194,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
     // out as x^0 times .5. Leave the exponent with Right, as in Desmos.
     mf.smartSuperscript = SMART_SUPERSCRIPT;
     (mf as any).menuToggle = 'hidden';
-    // No MathLive context menu: it offers text mode, colours and other
+    // No MathLive context menu: it offers text mode, colors and other
     // things a cell does not support.
     (mf as any).menuItems = [];
 
@@ -210,14 +210,14 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
           'symbols',
           {
             id: 'linear-algebra',
-            label: 'Lin Alg',
-            tooltip: 'Linear Algebra & Matrices',
+            label: 'Lin alg',
+            tooltip: 'Linear algebra & matrices',
             rows: [
               [
                 {
                   latex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}',
                   insert: '\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}',
-                  tooltip: '2×2 Transformation Matrix',
+                  tooltip: '2×2 transformation matrix',
                   aside: '2×2 Matrix',
                   width: 1.5,
                   class: 'matrix-keycap small'
@@ -225,7 +225,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
                 {
                   latex: '\\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\end{bmatrix}',
                   insert: '\\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\end{bmatrix}',
-                  tooltip: '2×2 Identity Matrix',
+                  tooltip: '2×2 identity matrix',
                   aside: 'Identity',
                   width: 1.5,
                   class: 'matrix-keycap small'
@@ -233,15 +233,15 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
                 {
                   latex: '\\begin{bmatrix} v_x \\\\ v_y \\end{bmatrix}',
                   insert: '\\begin{bmatrix} -y \\\\ x \\end{bmatrix}',
-                  tooltip: '2D Vector Field',
-                  aside: 'Vector Field',
+                  tooltip: '2D vector field',
+                  aside: 'Vector field',
                   width: 1.5,
                   class: 'matrix-keycap small'
                 },
                 {
                   latex: '\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}',
                   insert: '\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}',
-                  tooltip: 'Matrix Determinant',
+                  tooltip: 'Matrix determinant',
                   aside: 'Determinant',
                   width: 1.5,
                   class: 'matrix-keycap small'
@@ -267,16 +267,16 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
                 {
                   latex: '\\vec{a} \\cdot \\vec{b}',
                   insert: '\\cdot',
-                  tooltip: 'Dot Product (·)',
-                  aside: 'Dot Product',
+                  tooltip: 'Dot product (·)',
+                  aside: 'Dot product',
                   width: 1.5,
                   class: 'small'
                 },
                 {
                   latex: '\\vec{a} \\times \\vec{b}',
                   insert: '\\times',
-                  tooltip: 'Cross Product (×)',
-                  aside: 'Cross Product',
+                  tooltip: 'Cross product (×)',
+                  aside: 'Cross product',
                   width: 1.5,
                   class: 'small'
                 },
@@ -286,22 +286,22 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
           {
             id: 'calculus',
             label: 'Calculus',
-            tooltip: 'Calculus & Analysis',
+            tooltip: 'Calculus & analysis',
             rows: [
               [
                 {
                   latex: '\\int_{a}^{b}',
                   insert: '\\int_{#?}^{#?} #? \\, d#?',
-                  tooltip: 'Definite Integral (with limits)',
-                  aside: 'Definite Integral',
+                  tooltip: 'Definite integral (with limits)',
+                  aside: 'Definite integral',
                   width: 1.5,
                   class: 'small'
                 },
                 {
                   latex: '\\int',
                   insert: '\\int #? \\, d#?',
-                  tooltip: 'Indefinite Integral',
-                  aside: 'Indefinite Integral',
+                  tooltip: 'Indefinite integral',
+                  aside: 'Indefinite integral',
                   width: 1.5,
                   class: 'small'
                 },
@@ -316,8 +316,8 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
                 {
                   latex: '\\frac{\\partial}{\\partial x}',
                   insert: '\\frac{\\partial}{\\partial #?} #?',
-                  tooltip: 'Partial Derivative (∂/∂x)',
-                  aside: 'Partial Derivative',
+                  tooltip: 'Partial derivative (∂/∂x)',
+                  aside: 'Partial derivative',
                   width: 1.5,
                   class: 'small'
                 },
@@ -334,7 +334,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
                 {
                   latex: '\\sum_{i=1}^{n}',
                   insert: '\\sum_{#?=#?}^{#?} #?',
-                  tooltip: 'Summation Series (∑)',
+                  tooltip: 'Summation series (∑)',
                   aside: 'Summation',
                   width: 1.5,
                   class: 'small'
@@ -342,7 +342,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
                 {
                   latex: '\\prod_{i=1}^{n}',
                   insert: '\\prod_{#?=#?}^{#?} #?',
-                  tooltip: 'Product Series (∏)',
+                  tooltip: 'Product series (∏)',
                   aside: 'Product',
                   width: 1.5,
                   class: 'small'
@@ -411,7 +411,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
 
     // Depth and LaTeX of every atom, by model offset (engine/mathEditing.ts).
     // A ghost closing bracket (faint, typed by MathLive, not by the user)
-    // serialises as the real one, so it is read from the rendered field: the
+    // serializes as the real one, so it is read from the rendered field: the
     // pair whose right edge is a ghost's right edge.
     const readAtoms = (): AtomFact[] => {
       const atoms: AtomFact[] = [];

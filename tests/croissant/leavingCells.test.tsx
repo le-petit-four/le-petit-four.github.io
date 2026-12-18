@@ -89,8 +89,8 @@ describe('a leaving row', () => {
   });
 
   // Backspace in an empty cell left focus inside the closing row, so its
-  // neighbour thought focus was taken and did not take it.
-  it('does not keep its neighbour from taking a focus request', () => {
+  // neighbor thought focus was taken and did not take it.
+  it('does not keep its neighbor from taking a focus request', () => {
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
@@ -100,10 +100,10 @@ describe('a leaving row', () => {
       key: expr.id, expr, updateExpression: noop, deleteExpression: noop, toggleVisibility: noop,
       setColor: noop, onEnter: noop, onFocusRequestHandled: noop, ...extra,
     });
-    const draw = (neighbour: CellItem, leaving: boolean) => act(() => root!.render(
+    const draw = (neighbor: CellItem, leaving: boolean) => act(() => root!.render(
       createElement(DndContext, null,
-        createElement(SortableContext, { items: [neighbour], strategy: verticalListSortingStrategy },
-          row(neighbour, {}),
+        createElement(SortableContext, { items: [neighbor], strategy: verticalListSortingStrategy },
+          row(neighbor, {}),
           row(gone, { isLeaving: leaving, onLeft: noop }))),
     ));
 

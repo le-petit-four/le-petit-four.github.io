@@ -2,7 +2,7 @@
   <!-- Croissant mark, "Night bakery" line art in the night crust tone. Same drawing as src/shared/logos/CroissantLogo.tsx. Five bands along a
        crescent with small gaps and no outlines, like the Petit Four squares;
        construction described in docs/brand/marks.md. -->
-  <!-- Drawn on its chocolate page colour so the file previews anywhere. -->
+  <!-- Drawn on its chocolate page color so the file previews anywhere. -->
   <rect x="22" y="52" width="156" height="124" rx="16" fill="#1e1714"/>
   <g stroke-width="3.5" stroke-linejoin="round">
     <path d="M36.5 159.2 L34.6 156.7 L32.7 154.1 L31.0 151.3 L29.5 148.4 L28.2 145.4 L27.3 142.2 L26.6 139.1 L26.4 135.9 L26.6 132.7 L27.1 129.6 L28.0 126.6 L29.3 123.7 L30.8 121.0 L32.6 118.4 L62.2 133.1 L61.5 134.7 L60.9 136.4 L60.2 138.0 L59.5 139.6 L58.8 141.2 L58.1 142.8 L57.3 144.5 L56.5 146.2 L55.6 147.9 L54.7 149.7 L53.9 151.5 L53.1 153.5 L52.4 155.4 L51.7 157.5 Z" fill="none" stroke="#f2c27b"/>

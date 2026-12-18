@@ -7,7 +7,7 @@ interface CroissantLogoProps {
 
 // The croissant is five flat bands laid along a crescent with small gaps
 // between them and no outlines, pale gold at the tips and crust in between.
-// Each band is stroked in its own colour, which rounds its corners. The paths
+// Each band is stroked in its own color, which rounds its corners. The paths
 // follow the construction in docs/brand/marks.md;
 // docs/brand/croissant-tiled.svg is the same drawing.
 const BANDS = [

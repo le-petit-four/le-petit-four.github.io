@@ -234,7 +234,7 @@ export function flattenTreeRaw(
 }
 
 /**
- * Where a node pill is drawn: centre X, top Y, and pill height. Connector
+ * Where a node pill is drawn: center X, top Y, and pill height. Connector
  * endpoints are derived from these, so a line is always attached to the pill
  * positions it is computed from.
  */
@@ -331,7 +331,7 @@ export function stepNodePositions(
 
 /**
  * Connector endpoints for a link, taken from the given node positions: the
- * vertical centre of the parent pill to the vertical centre of the child pill.
+ * vertical center of the parent pill to the vertical center of the child pill.
  * Returns null if either node has no position.
  */
 export function edgeFromBoxes(link: EdgeLink, boxes: ReadonlyMap<string, NodeBox>): Edge | null {
@@ -407,7 +407,7 @@ export function calculateConnectorPath(
 /**
  * Drag offsets that keep the node at `path` where it is when the tree is laid
  * out again with `collapsedAfter` instead of `collapsedBefore` (a node was
- * collapsed or expanded). The tidy-tree layout recentres everything, so the
+ * collapsed or expanded). The tidy-tree layout recenters everything, so the
  * toggled node would jump away from the pointer; instead the whole tree,
  * hidden nodes included, is shifted by the node's jump in the other
  * direction, and the change grows or shrinks around it.

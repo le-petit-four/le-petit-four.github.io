@@ -213,7 +213,7 @@ export interface CompiledExpression {
  */
 export function generateFragmentShader(compiledExpressions: CompiledExpression[]): string {
   // One function per implicit curve so the residual can be sampled at
-  // neighbouring pixels to estimate its gradient.
+  // neighboring pixels to estimate its gradient.
   const residualFns = compiledExpressions
     .map((expr, i) => `    float F${i}(vec2 ${IMPLICIT_GLSL_VAR}) { return ${expr.glsl}; }`)
     .join('\n');

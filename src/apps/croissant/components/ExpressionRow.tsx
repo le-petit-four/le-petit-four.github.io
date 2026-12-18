@@ -304,7 +304,7 @@ const ExpressionRow = memo(({
           : 'bg-background border border-border focus-within:border-primary/50'
       } ${isDragging ? 'border-primary shadow-lg scale-[1.02]' : ''} ${isEntering ? 'cell-enter' : ''} ${isLeaving ? 'cell-exit' : ''}`}
     >
-      {/* Drag strip: the row's whole left edge, full height, up to the colour
+      {/* Drag strip: the row's whole left edge, full height, up to the color
           dot, so a row can be picked up without aiming for the grip dots.
           Pointer only; the grip button below stays the keyboard activator.
           A plain click does nothing (the sensor needs 5 px of movement). */}
@@ -317,25 +317,28 @@ const ExpressionRow = memo(({
       <div className="flex items-center gap-2">
         {/* Drag Handle. Darkens while the pointer is anywhere on the drag
             strip above, not only on the dots, since the strip drags too. */}
-        <button {...attributes} {...listeners} data-drag-handle className="relative text-text-secondary/50 hover:text-text-primary [[data-drag-strip]:hover~*_&]:text-text-primary transition-colors cursor-grab active:cursor-grabbing p-1 touch-none">
+        <button {...attributes} {...listeners} data-drag-handle aria-label="Reorder cell" title="Drag to reorder" className="relative text-text-secondary/50 hover:text-text-primary [[data-drag-strip]:hover~*_&]:text-text-primary transition-colors cursor-grab active:cursor-grabbing p-1 touch-none">
           <GripVertical size={18} />
         </button>
 
         {/* Color / Visibility Toggle OR Text / Plain Icon */}
         <div className="relative flex-shrink-0 w-8 h-8 flex items-center justify-center">
           {expr.type === 'text' ? (
-            <div className="w-6 h-6 rounded-md bg-primary/15 text-primary flex items-center justify-center" title="Markdown Note ($math$ enabled)">
+            <div className="w-6 h-6 rounded-md bg-primary/15 text-primary flex items-center justify-center" title="Markdown note ($math$ enabled)">
               <FileText size={14} />
             </div>
           ) : expr.type === 'plain' ? (
-            <div className="w-6 h-6 rounded-md bg-myrtille/15 text-myrtille flex items-center justify-center" title="Plain Text Note">
+            <div className="w-6 h-6 rounded-md bg-myrtille/15 text-myrtille flex items-center justify-center" title="Plain text note">
               <AlignLeft size={14} />
             </div>
           ) : (
             <>
               {hasContent && (
                 <button
-                  aria-label="Color and visibility options"
+                  aria-label={expr.visible ? 'Hide graph' : 'Show graph'}
+                  title={`Click to ${expr.visible ? 'hide' : 'show'} · hold or right-click for colors`}
+                  // The pointer handlers below tell a click from a hold; this is the keyboard's click.
+                  onClick={(e) => { if (e.detail === 0) toggleVisibility(expr.id); }}
                   onPointerDown={() => {
                     timerRef.current = window.setTimeout(() => {
                       setShowColorPicker(true);
@@ -399,7 +402,7 @@ const ExpressionRow = memo(({
                     })}
                   </div>
                   <button onClick={() => { toggleVisibility(expr.id); setShowColorPicker(false); }} className="text-xs font-medium bg-surface-hover py-1.5 rounded-lg hover:text-primary transition-colors">
-                    {expr.visible ? 'Hide Graph' : 'Show Graph'}
+                    {expr.visible ? 'Hide graph' : 'Show graph'}
                   </button>
                 </div>
               )}
@@ -443,13 +446,15 @@ const ExpressionRow = memo(({
         {/* Delete Button */}
         <button
           type="button"
+          aria-label="Delete cell"
+          title="Delete cell"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             e.preventDefault();
             deleteExpression(expr.id);
           }}
-          className="text-text-secondary/50 hover:text-red-400 p-2 rounded-lg hover:bg-surface-hover transition-colors shrink-0 cursor-pointer"
+          className="text-text-secondary/50 hover:text-framboise p-2 rounded-lg hover:bg-surface-hover transition-colors shrink-0 cursor-pointer"
         >
           <Trash2 size={18} />
         </button>
@@ -467,19 +472,19 @@ const ExpressionRow = memo(({
               // Remounted when it switches form, so each form slides out
               // from behind the sidebar edge.
               key={isRowActive ? 'tag-open' : 'tag-closed'}
-              // Centred on the row: top is the row's middle, and the tag is
+              // Centered on the row: top is the row's middle, and the tag is
               // pulled up by half its own height.
               style={{ left: `${sidebarWidth + 1}px`, top: `${(rowAnchor?.top ?? 0) + (rowAnchor?.height ?? 0) / 2}px` }}
               /* Its size switches at once between the chevron and the
-                 labelled form; only a short slide from the left and the
-                 colours animate. Growing it (transition-all) read as a
+                 labeled form; only a short slide from the left and the
+                 colors animate. Growing it (transition-all) read as a
                  jarring zoom on so small a tag. */
               className={`fixed z-30 -translate-y-1/2 flex items-center justify-center transition-colors cursor-pointer rounded-r-xl border-l-0 animate-in fade-in slide-in-from-left-2 duration-150 ${
                 isRowActive
                   ? 'px-2.5 py-1 bg-surface/95 text-primary border border-primary/50 shadow-xl gap-1.5 text-xs font-semibold hover:bg-surface'
                   : 'w-5 h-7 bg-surface/90 text-text-secondary hover:text-primary border border-border shadow-md'
               }`}
-              title="Vector Field Options"
+              title="Vector field options"
             >
               <ChevronRight size={14} className={isRowActive ? 'text-primary font-bold' : 'text-text-secondary'} />
               {isRowActive && (
@@ -503,10 +508,11 @@ const ExpressionRow = memo(({
               <div className="flex items-center justify-between border-b border-border pb-2">
                 <div className="flex items-center gap-1.5 font-bold text-text-primary">
                   <Compass size={15} className="text-primary" />
-                  <span>Cell Vector Options</span>
-                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">Per-Cell</span>
+                  <span>Cell vector options</span>
+                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">Per-cell</span>
                 </div>
                 <button
+                  aria-label="Close vector options"
                   onClick={() => setShowVectorPopover(false)}
                   className="p-1 text-text-secondary hover:text-text-primary rounded-md hover:bg-surface-hover transition-colors"
                 >
@@ -514,13 +520,13 @@ const ExpressionRow = memo(({
                 </button>
               </div>
 
-              {/* Per-Cell Display Mode Toggle (Single vs Field) */}
+              {/* Per-Cell Display mode Toggle (Single vs Field) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
-                    Display Mode
+                    Display mode
                   </label>
-                  <span className="text-[9px] text-text-secondary font-mono">Per-Cell</span>
+                  <span className="text-[9px] text-text-secondary font-mono">Per-cell</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 bg-background/60 rounded-xl border border-border/60">
                   <button
@@ -559,8 +565,8 @@ const ExpressionRow = memo(({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-1">
-                    <span className="text-text-secondary font-medium">Length Scale</span>
-                    <span className="text-[9px] text-text-secondary font-mono">(Per-Cell)</span>
+                    <span className="text-text-secondary font-medium">Length scale</span>
+                    <span className="text-[9px] text-text-secondary font-mono">(Per-cell)</span>
                   </div>
                   <span className="font-mono font-semibold text-primary">
                     {(mathExpr.vectorLengthScale ?? settings?.vectorLengthScale ?? 0.2).toFixed(2)}x
@@ -580,11 +586,14 @@ const ExpressionRow = memo(({
               {/* Per-Cell Normalization */}
               <div className="flex items-center justify-between py-1 border-t border-border/40 pt-2">
                 <div className="flex flex-col">
-                  <span className="font-semibold text-text-primary">Normalize Arrow Lengths</span>
+                  <span className="font-semibold text-text-primary">Normalize arrow lengths</span>
                   <span className="text-[10px] text-text-secondary">Force equal length arrows</span>
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-label="Normalize arrow lengths"
+                  aria-checked={mathExpr.vectorNormalize ?? settings?.vectorNormalize ?? false}
                   onClick={() => setVectorNormalize?.(mathExpr.id, !(mathExpr.vectorNormalize ?? settings?.vectorNormalize ?? false))}
                   className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer ${
                     (mathExpr.vectorNormalize ?? settings?.vectorNormalize ?? false) ? 'bg-primary' : 'bg-surface-hover border border-border'
@@ -601,7 +610,7 @@ const ExpressionRow = memo(({
               {/* Per-Cell Arrow Color Mode */}
               <div className="pt-2 border-t border-border/40">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="font-semibold text-text-primary">Color Scheme</span>
+                  <span className="font-semibold text-text-primary">Color scheme</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 bg-background/60 rounded-xl border border-border/60">
                   <button
@@ -622,7 +631,7 @@ const ExpressionRow = memo(({
                         : 'text-text-secondary hover:text-text-primary'
                     }`}
                   >
-                    Magnitude Heat
+                    Magnitude heat
                   </button>
                 </div>
               </div>
@@ -630,7 +639,7 @@ const ExpressionRow = memo(({
               {/* Per-Cell Length Calculation Mode */}
               <div className="pt-2 border-t border-border/40">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="font-semibold text-text-primary">Scaling Context</span>
+                  <span className="font-semibold text-text-primary">Scaling context</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 bg-background/60 rounded-xl border border-border/60">
                   <button
@@ -641,7 +650,7 @@ const ExpressionRow = memo(({
                         : 'text-text-secondary hover:text-text-primary'
                     }`}
                   >
-                    Grid Relative
+                    Grid relative
                   </button>
                   <button
                     onClick={() => setVectorLengthMode?.(mathExpr.id, 'absolute')}
@@ -651,7 +660,7 @@ const ExpressionRow = memo(({
                         : 'text-text-secondary hover:text-text-primary'
                     }`}
                   >
-                    Absolute Units
+                    Absolute units
                   </button>
                 </div>
               </div>
@@ -665,7 +674,7 @@ const ExpressionRow = memo(({
                   className="mt-1 w-full py-2 px-3 bg-surface-hover hover:bg-primary/15 hover:text-primary border border-border hover:border-primary/30 rounded-xl font-medium transition-colors flex items-center justify-center gap-1.5 text-text-secondary"
                 >
                   <Settings size={13} />
-                  Open All Vector Preferences →
+                  Open all vector preferences →
                 </button>
               )}
             </div>
@@ -685,15 +694,16 @@ const ExpressionRow = memo(({
       )}
 
       {mathExpr && !mathExpr.error && renderError && (
-        <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-amber-400">
-          <AlertCircle size={14} className="shrink-0 text-amber-400" />
+        // A warning: a Citron tint under normal text (docs/brand.md), as Citron text is too faint on light themes.
+        <div className="row-note-enter mt-1.5 ml-10 flex w-fit max-w-[calc(100%-2.5rem)] items-center gap-1.5 rounded-md border border-citron/40 bg-citron/15 px-1.5 py-0.5 text-xs text-text-primary">
+          <AlertCircle size={14} className="shrink-0" />
           <span className="truncate" title={renderError}>{renderError}</span>
         </div>
       )}
 
       {mathExpr && mathExpr.error && (
-        <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-red-400 font-medium">
-          <AlertCircle size={14} className="shrink-0 text-red-400" />
+        <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-framboise font-medium">
+          <AlertCircle size={14} className="shrink-0 text-framboise" />
           <span className="truncate" title={mathExpr.error}>{mathExpr.error}</span>
         </div>
       )}
@@ -704,18 +714,18 @@ const ExpressionRow = memo(({
           <button
             onClick={() => onPlay?.(expr.id)}
             className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors shadow-sm ${isAnimating ? 'bg-primary/20 text-primary hover:bg-primary/30' : 'bg-surface border border-border hover:bg-surface-hover text-text-primary'}`}
-            title={isAnimating ? "Pause Animation" : "Play Transformation"}
+            title={isAnimating ? "Pause animation" : "Play transformation"}
           >
             {isAnimating ? <div className="w-2.5 h-2.5 bg-primary rounded-sm" /> : <div className="w-0 h-0 border-t-4 border-t-transparent border-l-6 border-l-current border-b-4 border-b-transparent ml-0.5" />}
           </button>
           <div className="text-xs font-medium text-text-secondary uppercase tracking-wider flex-1">
-            Linear Transformation {isAnimating && <span className="text-primary animate-pulse ml-2">Animating...</span>}
+            Linear transformation {isAnimating && <span className="text-primary animate-pulse ml-2">Animating…</span>}
           </div>
           {onOpenSettings && (
             <button
               onClick={() => onOpenSettings('animation')}
               className="text-text-secondary/70 hover:text-primary p-1 rounded-md hover:bg-surface-hover transition-colors"
-              title="Animation Settings"
+              title="Animation settings"
             >
               <Settings size={14} />
             </button>

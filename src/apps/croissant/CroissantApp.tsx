@@ -40,7 +40,7 @@ export default function CroissantApp() {
     updateTextCell,
     updatePlainCell,
     deleteExpression,
-    deleteEmptyCellAndFocusNeighbour,
+    deleteEmptyCellAndFocusNeighbor,
     clearFocusRequest,
     toggleVisibility,
     setColor,
@@ -61,10 +61,10 @@ export default function CroissantApp() {
     deleteExpression(id);
   }, [markLeaving, deleteExpression]);
   const handleBackspaceEmpty = useCallback((id: string): boolean => {
-    const deleted = deleteEmptyCellAndFocusNeighbour(id);
+    const deleted = deleteEmptyCellAndFocusNeighbor(id);
     if (deleted) markLeaving(id);
     return deleted;
-  }, [markLeaving, deleteEmptyCellAndFocusNeighbour]);
+  }, [markLeaving, deleteEmptyCellAndFocusNeighbor]);
 
   const [samplesOpen, setSamplesOpen] = useState(false);
   const closeSamples = useCallback(() => setSamplesOpen(false), []);
@@ -336,7 +336,7 @@ export default function CroissantApp() {
         />
         {/* Brand Header */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-surface/90">
-          <Link to="/" className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity">
+          <Link to="/" title="Back to Petit Four" className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity">
             <CroissantLogo
               size={44}
               showText
@@ -363,7 +363,7 @@ export default function CroissantApp() {
               <span className="grid">
                 <span className={`col-start-1 row-start-1 ${mainView === 'sandbox' ? 'invisible' : ''}`}>Algebra CAS</span>
                 <span className={`col-start-1 row-start-1 ${mainView === 'sandbox' ? '' : 'invisible'}`} aria-hidden={mainView !== 'sandbox'}>
-                  Grapher View
+                  Grapher view
                 </span>
               </span>
             </button>
@@ -492,7 +492,7 @@ export default function CroissantApp() {
               className={`p-2 rounded-lg transition-colors cursor-pointer ${
                 isSettingsOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
               }`}
-              title="Visual Options & Settings"
+              title="Visual options & settings"
             >
               <Settings size={20} />
             </button>
@@ -508,7 +508,7 @@ export default function CroissantApp() {
               className={`p-2 rounded-lg transition-colors cursor-pointer ${
                 isKeyboardOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-primary hover:bg-primary/10'
               }`}
-              title="Virtual Math Keyboard"
+              title="Virtual math keyboard"
             >
               <Keyboard size={20} />
             </button>
@@ -638,10 +638,10 @@ export default function CroissantApp() {
             keyboardTabPresence.leaving ? 'pop pop-from-bottom pop-closed' : 'pop pop-from-bottom pop-delay'
           }`}
           style={{ bottom: keyboardHeight }}
-          title="Close Virtual Math Keyboard (Esc)"
+          title="Close virtual math keyboard (Esc)"
         >
           <X size={15} className="text-primary shrink-0" />
-          <span>Close Keyboard</span>
+          <span>Close keyboard</span>
           <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 ml-1">
             Esc
           </span>

@@ -30,7 +30,7 @@ describe('resolveVisibleColor', () => {
     }
   });
 
-  it('preserves colours outside the palette across all themes', () => {
+  it('preserves colors outside the palette across all themes', () => {
     expect(resolveVisibleColor('#c74440', 'dark')).toBe('#c74440');
     expect(resolveVisibleColor('#2d70b3', 'oled')).toBe('#2d70b3');
     expect(resolveVisibleColor('#388c46', 'light')).toBe('#388c46');

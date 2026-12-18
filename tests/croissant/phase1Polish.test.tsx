@@ -65,7 +65,7 @@ describe('dropped row settles from where it was released', () => {
   });
 });
 
-// The tiled crescent: five flat bands, each stroked in its own fill colour
+// The tiled crescent: five flat bands, each stroked in its own fill color
 // (which rounds the corners) and no separate outline.
 describe('Croissant logo', () => {
   function renderLogos(count: number) {
@@ -78,7 +78,7 @@ describe('Croissant logo', () => {
     });
   }
 
-  it('draws five bands with no outline in another colour', () => {
+  it('draws five bands with no outline in another color', () => {
     renderLogos(1);
     const paths = [...host!.querySelectorAll('svg path')];
     expect(paths).toHaveLength(5);

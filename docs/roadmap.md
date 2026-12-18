@@ -41,7 +41,7 @@ Most of the interactive items wait on the first one.
   draggable points that drive values.
 - **Playground.** Small guided demos (Taylor and Fourier series, Riemann
   sums, Newton's method, linear maps) built on the canvas.
-- **Further out.** Complex plane and domain colouring, 3D surfaces, the
+- **Further out.** Complex plane and domain coloring, 3D surfaces, the
   Geometry and Sets tabs, a physics layout for the AST Explorer.
 
 ## Constraints

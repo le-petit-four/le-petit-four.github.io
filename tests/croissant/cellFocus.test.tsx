@@ -27,7 +27,7 @@ afterEach(() => {
 
 // A3: a Markdown cell used to re-focus itself and flip back to raw mode on
 // every render because `isFocused` was a standing prop. Focus is now a
-// one-shot request honoured only on mount.
+// one-shot request honored only on mount.
 describe('A3: Markdown cell focus is one-shot', () => {
   function renderText(r: Root, value: string, mode: 'raw' | 'preview', onChange: (v: string, m?: 'raw' | 'preview') => void, autoFocus = false) {
     act(() => {

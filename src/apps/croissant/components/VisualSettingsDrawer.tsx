@@ -48,7 +48,7 @@ export default function VisualSettingsDrawer({
               <Sparkles size={20} />
             </div>
             <div>
-              <h2 className="font-serif font-semibold text-lg leading-tight text-text-primary">Visual Preferences</h2>
+              <h2 className="font-serif font-semibold text-lg leading-tight text-text-primary">Visual preferences</h2>
               <p className="text-xs text-text-secondary">Customize rendering, theme & graph options</p>
             </div>
           </div>
@@ -62,6 +62,7 @@ export default function VisualSettingsDrawer({
               <span className="hidden sm:inline">Reset</span>
             </button>
             <button
+              aria-label="Close visual preferences"
               onClick={onClose}
               className="p-2 text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors"
             >
@@ -94,7 +95,7 @@ export default function VisualSettingsDrawer({
               activeTab === 'grid' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:bg-surface-hover'
             }`}
           >
-            <Grid size={14} /> Grid & Axes
+            <Grid size={14} /> Grid & axes
           </button>
           <button
             onClick={() => setActiveTab('vectors')}
@@ -102,7 +103,7 @@ export default function VisualSettingsDrawer({
               activeTab === 'vectors' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:bg-surface-hover'
             }`}
           >
-            <Compass size={14} /> Vector Fields
+            <Compass size={14} /> Vector fields
           </button>
           <button
             onClick={() => setActiveTab('performance')}
@@ -120,7 +121,7 @@ export default function VisualSettingsDrawer({
           {activeTab === 'appearance' && (
             <div className="space-y-6">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Color Theme</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Color theme</label>
                 <div className="grid grid-cols-3 gap-3">
                   {[
                     { id: 'light', name: 'Shop window', bg: '#fbf5ea', border: '#eedfcb', preview: '#ffffff' },
@@ -152,10 +153,13 @@ export default function VisualSettingsDrawer({
 
               <div className="pt-4 border-t border-border flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-medium text-text-primary">High Contrast Mode</h4>
+                  <h4 className="text-sm font-medium text-text-primary">High contrast mode</h4>
                   <p className="text-xs text-text-secondary">Emphasize graph grid lines and elements</p>
                 </div>
                 <button
+                  role="switch"
+                  aria-label="High contrast mode"
+                  aria-checked={!!settings.highContrast}
                   onClick={() => updateSetting('highContrast', !settings.highContrast)}
                   className={`w-12 h-6 rounded-full p-1 transition-colors ${
                     settings.highContrast ? 'bg-primary' : 'bg-surface-hover'
@@ -176,7 +180,7 @@ export default function VisualSettingsDrawer({
             <div className="space-y-6">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-text-primary">Transformation Duration</label>
+                  <label className="text-sm font-medium text-text-primary">Transformation duration</label>
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                     {(settings.matrixAnimationDuration / 1000).toFixed(1)}s
                   </span>
@@ -198,11 +202,11 @@ export default function VisualSettingsDrawer({
               </div>
 
               <div className="pt-4 border-t border-border">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Animation Easing Curve</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Animation easing curve</label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { id: 'cubic', label: 'Cubic Smooth' },
-                    { id: 'linear', label: 'Linear Constant' },
+                    { id: 'cubic', label: 'Cubic smooth' },
+                    { id: 'linear', label: 'Linear constant' },
                     { id: 'smoothstep', label: 'Smoothstep' },
                   ].map((e) => (
                     <button
@@ -221,7 +225,7 @@ export default function VisualSettingsDrawer({
               </div>
 
               <div className="pt-4 border-t border-border">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Transformed Grid Subdivisions</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Transformed grid subdivisions</label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { id: 'sparse', label: 'Sparse (2x)' },
@@ -245,7 +249,7 @@ export default function VisualSettingsDrawer({
 
               <div className="pt-4 border-t border-border">
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-text-primary">Transformed Grid Opacity</label>
+                  <label className="text-sm font-medium text-text-primary">Transformed grid opacity</label>
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                     {Math.round(settings.matrixGridOpacity * 100)}%
                   </span>
@@ -263,10 +267,13 @@ export default function VisualSettingsDrawer({
 
               <div className="pt-4 border-t border-border flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-medium text-text-primary">Highlight Basis Vectors (î & ĵ)</h4>
+                  <h4 className="text-sm font-medium text-text-primary">Highlight basis vectors (î & ĵ)</h4>
                   <p className="text-xs text-text-secondary">Draw transformed unit vectors (1,0) and (0,1)</p>
                 </div>
                 <button
+                  role="switch"
+                  aria-label="Highlight basis vectors"
+                  aria-checked={!!settings.matrixShowBasisVectors}
                   onClick={() => updateSetting('matrixShowBasisVectors', !settings.matrixShowBasisVectors)}
                   className={`w-12 h-6 rounded-full p-1 transition-colors ${
                     settings.matrixShowBasisVectors ? 'bg-primary' : 'bg-surface-hover'
@@ -286,11 +293,11 @@ export default function VisualSettingsDrawer({
           {activeTab === 'grid' && (
             <div className="space-y-6">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Aspect Ratio Mode</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Aspect ratio mode</label>
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    { id: 'square', label: '1:1 Square Lock', desc: 'Equal X & Y unit length ratio' },
-                    { id: 'free', label: 'Free Stretch', desc: 'Fits canvas aspect ratio' },
+                    { id: 'square', label: '1:1 square lock', desc: 'Equal X & Y unit length ratio' },
+                    { id: 'free', label: 'Free stretch', desc: 'Fits canvas aspect ratio' },
                   ].map((mode) => (
                     <button
                       key={mode.id}
@@ -309,12 +316,12 @@ export default function VisualSettingsDrawer({
               </div>
 
               <div className="pt-4 border-t border-border">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Grid Lines Visibility</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Grid lines visibility</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'both', label: 'Major & Minor', desc: 'Show primary and 1/4x minor grid lines' },
-                    { id: 'major', label: 'Major Only', desc: 'Show primary grid lines only' },
-                    { id: 'minor', label: 'Minor Only', desc: 'Show 1/4x minor grid lines only' },
+                    { id: 'both', label: 'Major & minor', desc: 'Show primary and 1/4x minor grid lines' },
+                    { id: 'major', label: 'Major only', desc: 'Show primary grid lines only' },
+                    { id: 'minor', label: 'Minor only', desc: 'Show 1/4x minor grid lines only' },
                     { id: 'none', label: 'Hidden', desc: 'Hide all grid lines' },
                   ].map((gm) => (
                     <button
@@ -334,7 +341,7 @@ export default function VisualSettingsDrawer({
               </div>
 
               <div className="pt-4 border-t border-border">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Grid Line Density</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Grid line density</label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { id: 'subdued', label: 'Subdued' },
@@ -358,7 +365,7 @@ export default function VisualSettingsDrawer({
 
               <div className="pt-4 border-t border-border">
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-text-primary">Grid Line Opacity</label>
+                  <label className="text-sm font-medium text-text-primary">Grid line opacity</label>
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                     {Math.round(settings.gridOpacity * 100)}%
                   </span>
@@ -375,7 +382,7 @@ export default function VisualSettingsDrawer({
               </div>
 
               <div className="pt-4 border-t border-border">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Axis Labels Mode</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Axis labels mode</label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { id: 'default', label: 'Default' },
@@ -400,11 +407,14 @@ export default function VisualSettingsDrawer({
               <div className="pt-4 border-t border-border">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <label className="text-sm font-semibold text-text-primary block">Scientific Notation</label>
+                    <label className="text-sm font-semibold text-text-primary block">Scientific notation</label>
                     <span className="text-[11px] text-text-secondary">Auto-switch large and tiny values to 1eN</span>
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-label="Scientific notation"
+                    aria-checked={!!settings.enableScientificNotation}
                     onClick={() => updateSetting('enableScientificNotation', !settings.enableScientificNotation)}
                     className={`w-11 h-6 rounded-full transition-colors relative p-0.5 ${
                       settings.enableScientificNotation ? 'bg-primary' : 'bg-surface-hover border border-border'
@@ -421,7 +431,7 @@ export default function VisualSettingsDrawer({
                 {settings.enableScientificNotation && (
                   <div className="mt-3 space-y-3">
                     <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                      Scientific Notation Threshold
+                      Scientific notation threshold
                     </label>
                     <div className="grid grid-cols-4 gap-2">
                       {[
@@ -447,7 +457,7 @@ export default function VisualSettingsDrawer({
 
                     {/* Format Preview Box */}
                     <div className="p-3 bg-background/60 border border-border rounded-xl space-y-1.5 text-xs font-mono">
-                      <div className="text-[10px] uppercase font-sans font-semibold text-text-secondary mb-1">Number Format Preview</div>
+                      <div className="text-[10px] uppercase font-sans font-semibold text-text-secondary mb-1">Number format preview</div>
                       <div className="flex justify-between text-text-primary">
                         <span className="text-text-secondary font-sans">1,250:</span>
                         <span className="font-bold text-primary">
@@ -488,21 +498,21 @@ export default function VisualSettingsDrawer({
               {/* Category 1: Per-Cell Vector Options Info */}
               <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl space-y-2 text-xs">
                 <div className="flex items-center justify-between font-bold text-primary">
-                  <span>Per-Cell Vector Controls</span>
-                  <span className="text-[9px] font-mono uppercase bg-primary/20 text-primary px-1.5 py-0.5 rounded">Row Popover</span>
+                  <span>Per-cell vector controls</span>
+                  <span className="text-[9px] font-mono uppercase bg-primary/20 text-primary px-1.5 py-0.5 rounded">Row popover</span>
                 </div>
                 <p className="text-text-secondary text-[11px] leading-relaxed">
-                  Vector display modes (<strong>Single</strong> vs <strong>Field</strong>) and individual arrow <strong>Length Scale</strong> can be customized per expression row using the arrow popover next to each vector cell.
+                  Vector display modes (<strong>Single</strong> vs <strong>Field</strong>) and individual arrow <strong>Length scale</strong> can be customized per expression row using the arrow popover next to each vector cell.
                 </p>
               </div>
 
               {/* Category 2: Global Constant Vector Default */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-2">Default Constant Vector Display</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-2">Default constant vector display</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'origin', label: 'Single Vector (Origin)', desc: 'Singular position vector from (0,0) at true math length' },
-                    { id: 'field', label: 'Grid Vector Field', desc: 'Repeated vector field sampling on grid' },
+                    { id: 'origin', label: 'Single vector (origin)', desc: 'Singular position vector from (0,0) at true mathematical length' },
+                    { id: 'field', label: 'Grid vector field', desc: 'Repeated vector field sampling on grid' },
                   ].map((cv) => (
                     <button
                       key={cv.id}
@@ -522,11 +532,11 @@ export default function VisualSettingsDrawer({
 
               {/* Category 3: Global Vector Field Settings */}
               <div className="pt-4 border-t border-border space-y-6">
-                <div className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Global Field Defaults</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Global field defaults</div>
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="text-sm font-medium text-text-primary">Global Default Length Scale</label>
+                    <label className="text-sm font-medium text-text-primary">Global default length scale</label>
                     <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                       {settings.vectorLengthScale.toFixed(2)}x
                     </span>
@@ -544,7 +554,7 @@ export default function VisualSettingsDrawer({
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="text-sm font-medium text-text-primary">Sampling Grid Spacing</label>
+                    <label className="text-sm font-medium text-text-primary">Sampling grid spacing</label>
                     <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                       {settings.vectorGridStep.toFixed(2)}x
                     </span>
@@ -559,7 +569,7 @@ export default function VisualSettingsDrawer({
                     className="w-full accent-primary cursor-pointer"
                   />
                   <div className="flex justify-between text-[10px] text-text-secondary mt-1">
-                    <span>Ultra Dense (0.2x)</span>
+                    <span>Ultra dense (0.2x)</span>
                     <span>Standard (1.0x)</span>
                     <span>Sparse (1.5x)</span>
                   </div>
@@ -567,10 +577,13 @@ export default function VisualSettingsDrawer({
 
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-medium text-text-primary">Normalize Vectors</h4>
+                    <h4 className="text-sm font-medium text-text-primary">Normalize vectors</h4>
                     <p className="text-xs text-text-secondary">Force all vector arrows to a uniform length</p>
                   </div>
                   <button
+                    role="switch"
+                    aria-label="Normalize vectors"
+                    aria-checked={!!settings.vectorNormalize}
                     onClick={() => updateSetting('vectorNormalize', !settings.vectorNormalize)}
                     className={`w-12 h-6 rounded-full p-1 transition-colors ${
                       settings.vectorNormalize ? 'bg-primary' : 'bg-surface-hover'
@@ -585,11 +598,11 @@ export default function VisualSettingsDrawer({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector Length Mode</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector length mode</label>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { id: 'grid-relative', label: 'Grid Relative (Adaptive)', desc: 'Scales with zoom so constant fields remain visible' },
-                      { id: 'absolute', label: 'Math Absolute', desc: 'Strict coordinate space length displacement' },
+                      { id: 'grid-relative', label: 'Grid relative (adaptive)', desc: 'Scales with zoom so constant fields remain visible' },
+                      { id: 'absolute', label: 'Math absolute', desc: 'Strict coordinate space length displacement' },
                     ].map((lm) => (
                       <button
                         key={lm.id}
@@ -608,11 +621,11 @@ export default function VisualSettingsDrawer({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector Color Mapping</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">Vector color mapping</label>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { id: 'monochrome', label: 'Expression Color' },
-                      { id: 'magnitude', label: 'Magnitude Heatmap' },
+                      { id: 'monochrome', label: 'Expression color' },
+                      { id: 'magnitude', label: 'Magnitude heatmap' },
                     ].map((cm) => (
                       <button
                         key={cm.id}
@@ -631,10 +644,13 @@ export default function VisualSettingsDrawer({
 
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-medium text-text-primary">Vector Tip Coordinates</h4>
+                    <h4 className="text-sm font-medium text-text-primary">Vector tip coordinates</h4>
                     <p className="text-xs text-text-secondary">Show coordinate label (x,y) at singular vector tips</p>
                   </div>
                   <button
+                    role="switch"
+                    aria-label="Vector tip coordinates"
+                    aria-checked={!!settings.showVectorLabels}
                     onClick={() => updateSetting('showVectorLabels', !settings.showVectorLabels)}
                     className={`w-12 h-6 rounded-full p-1 transition-colors ${
                       settings.showVectorLabels ? 'bg-primary' : 'bg-surface-hover'
@@ -655,7 +671,7 @@ export default function VisualSettingsDrawer({
           {activeTab === 'performance' && (
             <div className="space-y-6">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">WebGL Canvas Resolution Scale</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3">WebGL canvas resolution scale</label>
                 <div className="grid grid-cols-4 gap-2">
                   {[
                     { id: 0.75, label: '0.75x' },
@@ -680,10 +696,13 @@ export default function VisualSettingsDrawer({
 
               <div className="pt-4 border-t border-border flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-medium text-text-primary">WebGL Anti-Aliasing (AA)</h4>
+                  <h4 className="text-sm font-medium text-text-primary">WebGL anti-aliasing (AA)</h4>
                   <p className="text-xs text-text-secondary">Enable smooth anti-aliased geometry rendering</p>
                 </div>
                 <button
+                  role="switch"
+                  aria-label="WebGL anti-aliasing"
+                  aria-checked={!!settings.antiAliasing}
                   onClick={() => updateSetting('antiAliasing', !settings.antiAliasing)}
                   className={`w-12 h-6 rounded-full p-1 transition-colors ${
                     settings.antiAliasing ? 'bg-primary' : 'bg-surface-hover'

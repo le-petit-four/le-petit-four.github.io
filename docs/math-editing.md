@@ -108,7 +108,7 @@ the current design must handle.
 | 2026-11-30 | (none: D4 itself) | Backspace after the `)` of `sin(x)` stepped inside and deleted nothing, so it read as skipping the bracket, typed or ghost. | D7: the bracket opens; a ghost one is passed through. |
 | 2026-11-29 | Smart mode off, `fillCompletedCommand` | `sqrt` became `\text{sqrt}`; `\sqrt` completed to an empty, selected root. | Smart mode stays off; P2 replaces `fillCompletedCommand`. |
 
-### MathLive's own behaviour (measured, MathLive 0.110, smart mode off)
+### MathLive's own behavior (measured, MathLive 0.110, smart mode off)
 
 Backspace from the right, `@n` is the caret offset after each press:
 
@@ -235,7 +235,7 @@ All agreed 2026-11-29, with the recommended options.
   MathLive's own ghost (`\right?`, the state its smart fences use), so
   typing the bracket closes it at the caret; a half pair (`\right.`) is
   never made. A ghost is read from the rendered field, since MathLive
-  serialises it as the real bracket: the pair whose right edge is a
+  serializes it as the real bracket: the pair whose right edge is a
   `.ML__smart-fence__close` element's right edge (`readAtoms` in
   `MathInput.tsx`). `closeGhostFences` (`engine/latexUtils.ts`) closes
   `\right?` before an edit is evaluated or committed.

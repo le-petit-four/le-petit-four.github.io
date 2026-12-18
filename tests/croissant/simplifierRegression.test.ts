@@ -70,7 +70,7 @@ describe('A2: implicit residuals are exact and reach the shader', () => {
   });
 });
 
-describe('A2: fragment shader draws implicit curves by gradient-normalised distance', () => {
+describe('A2: fragment shader draws implicit curves by gradient-normalized distance', () => {
   it('wraps each residual in a function and divides |F| by its gradient length', async () => {
     const { generateFragmentShader, IMPLICIT_GLSL_VAR } = await import('../../src/apps/croissant/engine/glsl-compiler');
     const res = parseExpression(null, 'x^2+y^2=9');

@@ -21,7 +21,7 @@
   --color-accent: #5e9c3a;
   --color-crust: #d99a4e;
 
-  /* Macaron fillings: content colours in light mode. */
+  /* Macaron fillings: content colors in light mode. */
   --color-framboise: #d6336c;
   --color-pistache: #5e9c3a;
   --color-lavande: #7c5cc4;
@@ -32,7 +32,7 @@
 
 @layer base {
   /* Pastry art uses the brand shell tones rather than an opacity of the
-     filling. Keep these separate from the shared graph/content colours. */
+     filling. Keep these separate from the shared graph/content colors. */
   :root {
     --macaron-shell-framboise: #f4b6c2;
     --macaron-shell-pistache: #cfe3b0;
@@ -85,6 +85,12 @@
 
   body {
     @apply bg-background text-text-primary font-sans antialiased m-0 p-0 overflow-hidden h-screen w-screen;
+  }
+
+  /* One keyboard focus ring for every page. :where() keeps it weaker than any
+     class, so a control with its own focus style still wins. */
+  :where(a, button, input, select, textarea, summary, [role="button"]):focus-visible {
+    outline: 2px solid var(--color-primary);
   }
 
   math-field {
@@ -296,7 +302,7 @@
      pop-zoom (95% scale), pop-from-top, pop-from-bottom, pop-from-left,
      pop-from-right (a whole panel width), pop-slow (240 ms entrance),
      pop-delay (the entrance waits 140 ms)
-   Colours are in the transition list, so hover colours still fade. */
+   Colors are in the transition list, so hover colors still fade. */
 .pop {
   --pop-x: 0px;
   --pop-y: 0px;

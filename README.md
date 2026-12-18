@@ -19,7 +19,7 @@ here.
 
 ## Croissant
 
-Type maths as you would write it, and see it drawn.
+Type math as you would write it, and see it drawn.
 
 - **Math input** with [MathLive](https://cortexjs.io/mathlive/): fractions,
   roots, matrices and Greek letters, typed as LaTeX or with the keyboard.
@@ -28,7 +28,7 @@ Type maths as you would write it, and see it drawn.
   subdivision, asymptote breaks and hole markers; implicit curves are drawn by
   a WebGL fragment shader, so panning and zooming stay smooth.
 - **Linear algebra:** constant 2D vectors, vector fields `[P(x, y), Q(x, y)]`
-  with per-row controls (single or field, arrow length, normalise, heatmap),
+  with per-row controls (single or field, arrow length, normalize, heatmap),
   and 2×2 matrices shown as a transformed grid.
 - **Notes between rows:** Markdown text cells with inline `$math$` and a live
   preview, and plain-text cells.
@@ -106,10 +106,10 @@ Every push to `main` runs the same checks in GitHub Actions
 - **[TODO.md](./TODO.md):** known bugs and maintenance items.
 - **[docs/roadmap.md](./docs/roadmap.md):** where the site is heading, as
   topics, and why earlier choices were made.
-- **[docs/brand.md](./docs/brand.md):** names, colours, type, motion and
+- **[docs/brand.md](./docs/brand.md):** names, colors, type, motion and
   logos.
 - **[docs/macaron.md](./docs/macaron.md):** Macaron's design tenets, current
-  behaviour and earlier choices.
+  behavior and earlier choices.
 - **[docs/math-editing.md](./docs/math-editing.md):** how typing and deleting
   behave in a math cell, and why.
 

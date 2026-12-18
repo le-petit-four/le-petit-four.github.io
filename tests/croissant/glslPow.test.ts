@@ -30,7 +30,7 @@ describe('B4: powers of negative bases in GLSL', () => {
     expect(src.indexOf('float mpow')).toBeLessThan(src.indexOf('float F0'));
   });
 
-  it('normalises the gradient before length() so the undefined sentinel cannot overflow to infinity', () => {
+  it('normalizes the gradient before length() so the undefined sentinel cannot overflow to infinity', () => {
     const src = generateFragmentShader([{ id: 'a', glsl: 'mpow(p.x, 1.5) - p.y', color: [1, 1, 1] }]);
     expect(src).toContain('gradLen = gradMax > 0.0 ? gradMax * length(grad / gradMax) : 0.0;');
     expect(src).not.toMatch(/gradLen = length\(/);

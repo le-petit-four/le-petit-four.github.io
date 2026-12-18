@@ -37,7 +37,7 @@ when it is done.
   tray so planned doesn't read as empty. The optional top view is a first
   management-view trial; refine viewpoint transition and category clarity.
 - [ ] **Macaron interaction refinements.** Tune initial tray capacity and the chevron-only resize tab
-  travel/velocity at real sizes. Explore Showcase date organisation and
+  travel/velocity at real sizes. Explore Showcase date organization and
   filtering (scheduled work vs deadlines), calendar week/agenda zoom, duration/
   workload planning, category renaming/merging and explicit archived corrections.
   Check the completion reward for unplaced tasks which leave the Showcase
@@ -46,6 +46,13 @@ when it is done.
   obligations? Is the box the right form on a phone? Which suggestions in
   Recommended next get skipped? Deleting a task asks first but cannot be undone.
 
+- [ ] **Croissant shows raw Cortex error codes.** Typing `x+` reports
+  "unexpected-operator" under the row and in the Algebra CAS view. Map
+  Cortex's codes to plain sentences, like the existing "Missing required
+  argument".
+- [ ] **Croissant's settings Reset has no undo.** *Reset* in the visual
+  preferences drawer replaces every setting, theme included, on one click.
+  Offer an undo in place, or ask first as the Samples panel does.
 - [ ] **More samples.** The Samples menu (`src/apps/croissant/hooks/samples.ts`) has
   Croissant, curves and asymptotes, implicit curves, a vector field and a
   matrix transform. Candidates: polar-looking curves drawn implicitly, a
@@ -167,7 +174,7 @@ already raised are listed as ideas; better ones are welcome.
   `c.forbiddenValue` against `mathX` without checking `c.forbiddenVar === 'x'`.
   Thread `domainConstraints` and `holeStyle` through `plotExplicitX`, check
   `forbiddenVar` in both explicit plotters, and add regression coverage.
-- [ ] **AST Explorer skips dark-theme colour resolution and re-parses on render.**
+- [ ] **AST Explorer skips dark-theme color resolution and re-parses on render.**
   `ASTExplorerPanel.tsx` (`src/apps/croissant/components/ASTExplorerPanel.tsx`)
   passes raw `expr.color` to its filter-tab dots and `VisualAST` instead of
   `resolveVisibleColor(expr.color, theme)`, so dark and OLED themes show
@@ -255,7 +262,7 @@ already raised are listed as ideas; better ones are welcome.
 - [ ] **Mobile layout.** `CroissantApp.tsx` has no breakpoints: the resizable
   sidebar and graph sit side by side at any width. Plan: below `md`, stack
   graph over cells (or a Cells/Graph toggle), full-width keyboard, larger
-  touch targets for the colour dot and drag handle, and pinch-zoom/pan on the
+  touch targets for the color dot and drag handle, and pinch-zoom/pan on the
   canvas.
 - [ ] **Croissant sample and the new mark.** The Croissant mark is now the
   tiled crescent (`src/shared/logos/CroissantLogo.tsx`), but the "Croissant"
@@ -289,12 +296,12 @@ sitting on the keyboard's edge.
   fades (`createFadeScheduler`) and row exits (`animateCellOut`) now have
   timer backstops; anything new that waits for a frame or a `finish` event
   to reach its end state needs one too.
-- [ ] **The keyboard close tab is white on MathLive's grey keyboard.** It now
+- [ ] **The keyboard close tab is white on MathLive's gray keyboard.** It now
   sits exactly on the keyboard's top edge with a matching shadow, but the
-  colours still differ. Theming the keyboard with the app's tokens
+  colors still differ. Theming the keyboard with the app's tokens
   (`--keyboard-*` variables in `src/index.css`) would make it one piece.
 - [ ] **Breaking a curve mid-edit: fade or not?** Typing `y=x` then `y=x+`
-  makes the cell invalid. The colour dot fades to its dashed "no curve" look,
+  makes the cell invalid. The color dot fades to its dashed "no curve" look,
   and the curve now fades out over 150 ms too (`curveFades.ts`). Before the
   fade timer fix the curve appeared not to fade at all, and that looked fine:
   if an instant change reads better while typing, tell apart "invalid while
@@ -307,7 +314,7 @@ sitting on the keyboard's edge.
   place (focus the row that moves up without scrolling), or animate the rows
   up more slowly in that one case.
 - [ ] **The vector side tag's motion is inconsistent.** It is remounted when
-  it switches between the chevron and the labelled form, so moving the
+  it switches between the chevron and the labeled form, so moving the
   pointer quickly in and out of a row replays the 150 ms slide each time,
   and collapsing back to the bare `>` still slides rightward, as if it were
   opening. Wanted (2026-11-29): one element where the `>` itself moves right
@@ -335,7 +342,7 @@ sitting on the keyboard's edge.
   `pointermove` listeners attached inside `handlePointerDownResize` and
   `handlePointerDownAstResize`; switching both splitters to `setPointerCapture`
   on the handle element avoids global `window` listeners altogether.
-  Separately, `does not keep its neighbour from taking a focus request` in
+  Separately, `does not keep its neighbor from taking a focus request` in
   `tests/croissant/leavingCells.test.tsx` logs two React `act(...)` warnings
   to `stderr` during `npm test`.
 - [ ] **Vendor chunks are still over 500 kB.** The sandbox is now split
@@ -360,7 +367,7 @@ sitting on the keyboard's edge.
   value, as for `sin(x)/x` at 0 (`plotExplicitY` in
   `src/apps/croissant/engine/plotters.ts` evaluates the limit beside it and
   draws an open circle). This is not systematic: `y = x/x` should be the
-  line `y = 1` with a hole at 0, and similar cancelling factors elsewhere
+  line `y = 1` with a hole at 0, and similar canceling factors elsewhere
   should be too (today Cortex's canonical form folds `x/x` to `1` before
   the algebra layer sees it, so the cell draws `y = 1` with no hole). Step functions need their own handling: `floor`, `ceil`,
   the fractional part, `round`, `sign` and future piecewise or stepwise
@@ -379,7 +386,7 @@ sitting on the keyboard's edge.
   Between the poles the true values shrink towards zero (about `1/|x|!`) while
   the spikes at each negative integer narrow, so the sampled curve falls below
   what the plotter and float precision can resolve. Desmos shows the same
-  behaviour. Accepted for now; a fix would need pole-aware sampling in
+  behavior. Accepted for now; a fix would need pole-aware sampling in
   `src/apps/croissant/engine/plotters.ts` and, for implicit curves, more than float32 in the
   shader gamma (`GLSL_GAMMA_SOURCE` in `src/apps/croissant/engine/glsl-compiler.ts`).
 

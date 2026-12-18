@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { CSS, type Transform } from '@dnd-kit/utilities';
 
-/** Transitions the row runs itself: hover/focus colours and the lift on drag. */
+/** Transitions the row runs itself: hover/focus colors and the lift on drag. */
 const OWN_TRANSITIONS = 'background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, scale 150ms ease';
 
 /**

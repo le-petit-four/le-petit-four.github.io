@@ -28,13 +28,13 @@ export default function NodePill({
       case 'Operator':
         return 'bg-primary/15 text-primary border-primary/30';
       case 'Assignment':
-        return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        return 'bg-citron/15 text-text-primary border-citron/40';
       case 'Equation':
-        return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        return 'bg-citron/15 text-text-primary border-citron/40';
       case 'Function':
         return 'bg-lavande/15 text-lavande border-lavande/30';
       case 'Matrix':
-        return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        return 'bg-framboise/15 text-framboise border-framboise/30';
       default:
         return 'bg-surface-hover text-text-primary border-border';
     }
@@ -56,12 +56,12 @@ export default function NodePill({
           </div>
         );
       case 'Equation':
-        return <span className="font-mono text-xs font-bold text-amber-400">==</span>;
+        return <span className="font-mono text-xs font-bold">==</span>;
       case 'Function':
         return <span className="font-mono text-xs font-semibold text-lavande">{node.fn}()</span>;
       case 'Matrix':
         return (
-          <span className="font-mono text-xs font-semibold text-rose-300">
+          <span className="font-mono text-xs font-semibold text-framboise">
             Vector [{node.elements.length}x{node.elements[0]?.length || 1}]
           </span>
         );
@@ -92,7 +92,7 @@ export default function NodePill({
             }}
             className={`px-2 py-1.5 border-l flex items-center justify-center transition-colors cursor-pointer rounded-r-full ${
               collapsed
-                ? 'bg-amber-500/25 border-amber-500/40 text-amber-300 hover:bg-amber-500/35'
+                ? 'bg-citron/25 border-citron/40 text-text-primary hover:bg-citron/35'
                 : 'border-border/40 text-text-secondary hover:text-text-primary hover:bg-surface-hover/60'
             }`}
             title={collapsed ? 'Expand subtree' : 'Collapse subtree'}

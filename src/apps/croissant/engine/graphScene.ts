@@ -135,7 +135,7 @@ export function buildGraphScene(expressions: CellItem[], theme: string | undefin
       }
     } else {
       try {
-        // Compile the simplified residual F (positive factors cancelled), not the raw equation.
+        // Compile the simplified residual F (positive factors canceled), not the raw equation.
         const glsl = compileToGLSL(parsed.implicitNode ?? parsed.node, IMPLICIT_GLSL_VAR);
         scene.glslCompiled.push({ id: e.id, glsl, color: hexToRgb(itemColor) });
       } catch (err) {

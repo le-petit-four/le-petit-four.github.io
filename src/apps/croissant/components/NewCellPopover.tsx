@@ -292,7 +292,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
               ? 'bg-primary text-on-primary border-primary shadow-md'
               : 'bg-surface hover:bg-primary/10 text-primary border-primary/40 hover:border-primary'
           }`}
-          title="Browse Mathematical & Text Templates"
+          title="Browse mathematical & text templates"
         >
           <Sparkles size={14} className="shrink-0" />
           <span>Templates</span>
@@ -321,7 +321,7 @@ export default function NewCellPopover({ onAddMathCell, onAddTextCell, onAddPlai
           <div className="flex items-center justify-between border-b border-border pb-2">
             <div className="flex items-center gap-1.5 font-serif font-semibold text-sm text-text-primary min-w-0">
               <Sparkles size={14} className="text-primary shrink-0" />
-              <span className="truncate">Insert Structure Template</span>
+              <span className="truncate">Insert structure template</span>
             </div>
             <button
               type="button"

@@ -15,7 +15,7 @@ function recordingContext() {
 }
 
 describe('C: domain-hole markers use the theme background', () => {
-  it('fills holes with the given background colour and scales them by pixel ratio', () => {
+  it('fills holes with the given background color and scales them by pixel ratio', () => {
     const { ctx, fills, arcs } = recordingContext();
     const f = compile('(x^2 - 1) / (x - 1)');
     const width = 800, height = 600, minX = -5, maxX = 5;

@@ -39,7 +39,7 @@ export function applyTheme(theme: Theme, highContrast = false): void {
  * wrap the setter in flushSync), as one cross-fade of the whole page.
  *
  * Without this, `body`, each element's own `transition-colors` and the graph
- * canvas changed colour on different clocks. A view transition snapshots the
+ * canvas changed color on different clocks. A view transition snapshots the
  * page before and after and fades between the two; element transitions are
  * switched off meanwhile (`.theme-switching` in index.css) so the new
  * snapshot is already settled. Without the View Transitions API, or with
@@ -52,7 +52,7 @@ export function changeThemeSmoothly(update: () => void): void {
   const settle = () => {
     if (settled) return;
     settled = true;
-    // Two frames: let the new colours be painted before transitions return.
+    // Two frames: let the new colors be painted before transitions return.
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
   };
   // In case the transition never finishes (a background tab does not render).

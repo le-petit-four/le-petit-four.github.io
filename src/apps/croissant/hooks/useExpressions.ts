@@ -65,7 +65,7 @@ export type CellItem = MathCellItem | TextCellItem | PlainCellItem;
 // Backward compatibility alias for existing components
 export type ExpressionItem = CellItem;
 
-/** Cell colours, in the order new cells take them: the macaron fillings. */
+/** Cell colors, in the order new cells take them: the macaron fillings. */
 export const GRAPH_COLORS: string[] = MACARONS.map((m) => m.filling);
 
 let cellIdCounter = 0;
@@ -182,12 +182,12 @@ export function useExpressions(initialExpressions?: CellItem[]) {
   const focusTokenRef = useRef(0);
 
   /**
-   * Backspace in an empty cell: deletes it and asks its neighbour to take
+   * Backspace in an empty cell: deletes it and asks its neighbor to take
    * focus (see planEmptyCellBackspace). Returns false, and changes nothing,
-   * when there is no neighbour (the only cell) or the id is unknown, so the
+   * when there is no neighbor (the only cell) or the id is unknown, so the
    * caller can leave the key event alone.
    */
-  const deleteEmptyCellAndFocusNeighbour = useCallback((id: string): boolean => {
+  const deleteEmptyCellAndFocusNeighbor = useCallback((id: string): boolean => {
     const plan = planEmptyCellBackspace(expressionsRef.current.map(e => e.id), id);
     if (!plan) return false;
     const token = ++focusTokenRef.current;
@@ -303,7 +303,7 @@ export function useExpressions(initialExpressions?: CellItem[]) {
     updateTextCell,
     updatePlainCell,
     deleteExpression,
-    deleteEmptyCellAndFocusNeighbour,
+    deleteEmptyCellAndFocusNeighbor,
     clearFocusRequest,
     toggleVisibility,
     setColor,

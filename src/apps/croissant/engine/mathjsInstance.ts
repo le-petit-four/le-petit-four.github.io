@@ -5,7 +5,7 @@ import { create, all } from 'mathjs';
  * 'mathjs', so expressions can call the functions registered below.
  *
  * sinc(x) = sin(x) / x, continuous at 0 (no hole, unlike a literal quotient).
- * Unnormalised, as Cortex's `Sinc` and the shader's `m_sinc`.
+ * Unnormalized, as Cortex's `Sinc` and the shader's `m_sinc`.
  */
 export const math = create(all);
 

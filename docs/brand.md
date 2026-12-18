@@ -1,6 +1,6 @@
 # Brand and visual style
 
-Decisions about names, colours, type, motion and drawing style. How
+Decisions about names, colors, type, motion and drawing style. How
 Macaron uses them is in [Macaron](macaron.md).
 
 ## Names
@@ -26,20 +26,20 @@ Possible copy for Macaron, all real French idioms. Keep action labels plain:
 
 **Light mode (default): "Shop window".** Flat pastel drawings with no
 outlines, a serif italic wordmark, vanilla paper background, white tiles with
-a thin warm border. Friendly and bakery-like; the maths shows in the apps
+a thin warm border. Friendly and bakery-like; the math shows in the apps
 themselves.
 
 **Dark mode: "Night bakery".** The same drawings as line art in pastel strokes
 on chocolate brown.
 
-Optional nod to the maths: in Croissant, show a pastry's construction (for
+Optional nod to the math: in Croissant, show a pastry's construction (for
 example the curve the croissant's bands are laid along) on hover or on its
 own page, drawn with thin dashed lines.
 
-## Colour
+## Color
 
 Two layers: a frame palette for the site chrome and the macaron palette for
-content colours (curves in Croissant, optional labelled categories in Macaron).
+content colors (curves in Croissant, optional labeled categories in Macaron).
 
 ### Frame
 
@@ -55,13 +55,13 @@ content colours (curves in Croissant, optional labelled categories in Macaron).
 
 ### Macaron
 
-Each flavour has a pale **shell**, a strong **filling** and a brighter
-**night** tone. Light mode draws content in the filling colour. Dark mode
+Each flavor has a pale **shell**, a strong **filling** and a brighter
+**night** tone. Light mode draws content in the filling color. Dark mode
 draws it in the night tone: the shells were tried first, but on chocolate
 they are so pale that curves look white and cannot be told apart. Shells stay
 for tints and drawings (logos, badges).
 
-| Flavour | Shell | Filling | Night |
+| Flavor | Shell | Filling | Night |
 |---|---|---|---|
 | Framboise | `#F4B6C2` | `#D6336C` | `#F27A9C` |
 | Pistache | `#CFE3B0` | `#5E9C3A` | `#A6D47E` |
@@ -82,11 +82,28 @@ the weakest pair for contrast.
 - UI text: the existing sans-serif.
 - Numbers and code inside Croissant: a monospace font.
 
+## Interface text and controls
+
+Shared by every app:
+
+- **Sentence case** for labels, buttons and headings ("Vector field options").
+  Names keep their capitals ("AST Explorer", "Algebra CAS").
+- **American spelling** in interface text, docs and comments ("color",
+  "center", "math"). Code names that are saved in documents keep their
+  spelling: Macaron's `flavour` field and the names built on it.
+- **Punctuation:** `…` and curly apostrophes (`’`).
+- **Plain action words:** Macaron's buttons and messages say "task"; "macaron"
+  is the drawing.
+- **Header:** mark plus upright semibold Fraunces name, together linking home.
+- **Warnings** are a Citron tint under normal text (Citron text is too faint on
+  light themes); **errors** are Framboise.
+- **Keyboard focus** is a 2 px primary outline, set once in `src/index.css`.
+
 ## Motion
 
 Motion explains where things came from and went; it is never decoration.
 
-- **Short.** 150 ms for hover and colour changes, 200 to 240 ms for things
+- **Short.** 150 ms for hover and color changes, 200 to 240 ms for things
   that appear, move or leave. Nothing over 300 ms except the theme
   cross-fade, the matrix animation the user starts and the assembly of a
   finished macaron (2.4 s, the length of the hold that completes it).
@@ -95,7 +112,7 @@ Motion explains where things came from and went; it is never decoration.
   (gentle start, long soft landing), exit `cubic-bezier(0.4, 0, 1, 1)`
   (gentle start, accelerating away), layout `cubic-bezier(0.4, 0, 0.2, 1)`
   (gentle at both ends). Because none starts at full speed, a motion that
-  is reversed mid-way turns round smoothly. Plain `ease` for colour fades.
+  is reversed mid-way turns round smoothly. Plain `ease` for color fades.
 - **Interruptible.** Anything that opens and closes uses CSS transitions,
   not keyframes, so a second click reverses it from where it is instead of
   jumping to an end and starting over.
@@ -125,12 +142,12 @@ Motion explains where things came from and went; it is never decoration.
   or moves in a view switch. The AST's split layout counts as the graph.
 - **Rows do not transform.** A row is the containing block for fixed
   elements inside it (the vector tag and popover), so its animations use
-  opacity, colour and height, never `transform` or `scale`.
+  opacity, color and height, never `transform` or `scale`.
 - **The end state never waits on a frame.** Anything that finishes on an
   animation frame or a `finish` event also gets a timer, so a paused or
   throttled page still lands in the right state.
 - **Small things do not zoom.** A tag or badge a few pixels across that
-  changes size switches at once and transitions only its colours; scaling
+  changes size switches at once and transitions only its colors; scaling
   something that small reads as a jolt, not a movement.
 
 ## Marks
@@ -143,7 +160,7 @@ flat fills with no outlines.
   top dripping over a deeper body (Framboise, Pistache, Lavande, and a
   Framboise-filling cake with a night-tone glaze), with a piped dot on the
   last. Also the favicon. The GitHub organization avatar is the same mark on
-  vanilla, centred with wide margins so a circular crop keeps it whole:
+  vanilla, centered with wide margins so a circular crop keeps it whole:
   [`docs/brand/le-petit-four-avatar.svg`](brand/le-petit-four-avatar.svg), with
   a 500×500 PNG beside it for upload (GitHub does not accept SVG avatars).
 - **PeterHunt (the toque):** the avatar of the `peter-hunt` GitHub account, a

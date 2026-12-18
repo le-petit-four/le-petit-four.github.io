@@ -133,7 +133,7 @@ export function plotExplicitY(
   maxX: number,
   mapY: (y: number) => number,
   domainConstraints?: { forbiddenVar?: string; forbiddenValue?: number }[],
-  /** holeFill: the canvas background colour, so domain holes read as open circles in every theme. */
+  /** holeFill: the canvas background color, so domain holes read as open circles in every theme. */
   holeStyle: { holeFill?: string; pixelRatio?: number } = {}
 ) {
   const holeFill = holeStyle.holeFill ?? '#fbf5ea';

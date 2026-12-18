@@ -13,7 +13,7 @@ export type SampleCellSpec =
       latex: string;
       /** Hidden cells are listed but not drawn until toggled on. */
       visible?: boolean;
-      /** Index into the macaron colours; defaults to the cell's position. */
+      /** Index into the macaron colors; defaults to the cell's position. */
       color?: number;
       vectorRenderMode?: 'single' | 'field';
     }
@@ -29,8 +29,8 @@ export interface Sample {
 
 // The croissant is a lune (the app's first logo): inside the circle C1 = 0 and
 // outside C2 = 0, with
-//   C1 = x^2 + y^2 - 36              (centre (0, 0), radius 6)
-//   C2 = (x - 3)^2 + (y - 2)^2 - 25  (centre (3, 2), radius 5).
+//   C1 = x^2 + y^2 - 36              (center (0, 0), radius 6)
+//   C2 = (x - 3)^2 + (y - 2)^2 - 25  (center (3, 2), radius 5).
 // The lune is max(C1, -C2) < 0, and max(a, b) = (a + b + |a - b|) / 2, so
 // (after halving) its outline is H = 0 with
 //   H = 3x + 2y - 12 + |x^2 + y^2 - 3x - 2y - 24|.
@@ -103,7 +103,7 @@ export const SAMPLES: Sample[] = [
       { type: 'math', latex: '\\begin{bmatrix}-y\\\\-x\\end{bmatrix}', vectorRenderMode: 'field', visible: false },
       {
         type: 'text',
-        content: 'A vector in $x$ and $y$ is drawn as a field of arrows. Hide the rotation and show the saddle to compare; the cell settings change arrow length and colouring.',
+        content: 'A vector in $x$ and $y$ is drawn as a field of arrows. Hide the rotation and show the saddle to compare; the cell settings change arrow length and coloring.',
       },
     ],
   },

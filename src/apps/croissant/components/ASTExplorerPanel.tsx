@@ -368,12 +368,12 @@ export default function ASTExplorerPanel({
               }`}
             >
               <Filter size={12} />
-              All Expressions ({expressions.length})
+              All expressions ({expressions.length})
             </button>
 
             {expressions.map((expr, index) => {
               const isMath = expr.type === 'math';
-              const label = isMath ? (expr.mathjsString || expr.latex || `Expr ${index + 1}`) : (expr.content?.slice(0, 20) || 'Text Note');
+              const label = isMath ? (expr.mathjsString || expr.latex || `Expr ${index + 1}`) : (expr.content?.slice(0, 20) || 'Text note');
               const isSelected = selectedExprId === expr.id;
               const dotColor = isMath ? expr.color : 'var(--color-primary)';
 
@@ -401,21 +401,21 @@ export default function ASTExplorerPanel({
 
         {/* Right: Viewport Mode Switcher & Close */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Full Screen vs Split View Mode Switcher */}
+          {/* Full Screen vs Split view Mode Switcher */}
           <button
             onClick={onToggleLayoutMode}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-background/80 hover:bg-surface-hover border border-border/60 text-text-primary transition-colors cursor-pointer"
-            title={layoutMode === 'full' ? 'Switch to Split View' : 'Switch to Full Screen View'}
+            title={layoutMode === 'full' ? 'Switch to split view' : 'Switch to full screen view'}
           >
             {layoutMode === 'full' ? (
               <>
                 <Minimize2 size={14} className="text-primary" />
-                <span>Split View</span>
+                <span>Split view</span>
               </>
             ) : (
               <>
                 <Maximize2 size={14} className="text-primary" />
-                <span>Full View</span>
+                <span>Full view</span>
               </>
             )}
           </button>
@@ -520,24 +520,24 @@ export default function ASTExplorerPanel({
         <button
           onClick={handleZoomOut}
           className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
-          title="Zoom Out (-)"
-          aria-label="Zoom Out"
+          title="Zoom out (-)"
+          aria-label="Zoom out"
         >
           <ZoomOut size={15} />
         </button>
         <button
           onClick={handleResetZoom}
           className="px-2 py-1 font-mono text-xs text-text-secondary hover:text-primary font-medium transition-colors cursor-pointer rounded-md hover:bg-primary/10"
-          title="Reset Zoom (100%)"
-          aria-label="Reset Zoom to 100%"
+          title="Reset zoom (100%)"
+          aria-label="Reset zoom to 100%"
         >
           {Math.round(zoom * 100)}%
         </button>
         <button
           onClick={handleZoomIn}
           className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
-          title="Zoom In (+)"
-          aria-label="Zoom In"
+          title="Zoom in (+)"
+          aria-label="Zoom in"
         >
           <ZoomIn size={15} />
         </button>
@@ -545,7 +545,7 @@ export default function ASTExplorerPanel({
         <button
           onClick={handleHomeView}
           className="p-1.5 text-primary hover:bg-primary/20 rounded-lg transition-colors cursor-pointer flex items-center gap-1 font-semibold text-xs"
-          title="Home / Center View on AST trees"
+          title="Home / center view on AST trees"
           aria-label="Center view on expression trees"
         >
           <Compass size={15} />

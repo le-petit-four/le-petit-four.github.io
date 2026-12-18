@@ -1,5 +1,5 @@
 /**
- * The macaron palette (docs/brand.md). Each flavour has a strong filling,
+ * The macaron palette (docs/brand.md). Each flavor has a strong filling,
  * used for curves on the light "Shop window" theme; a pale shell, used for
  * tints and drawings; and a brighter "night" tone, used for curves on the
  * dark "Night bakery" and "Midnight" themes (shells are too pale to tell
@@ -21,7 +21,7 @@ export function isDarkTheme(theme?: string): boolean {
 }
 
 /**
- * Resolves a cell colour for the active theme. On dark themes a macaron
+ * Resolves a cell color for the active theme. On dark themes a macaron
  * filling becomes its night tone, and black becomes white; anything else is drawn
  * as given. With no theme the light theme is assumed.
  */
