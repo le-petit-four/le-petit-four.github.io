@@ -39,24 +39,36 @@ views are:
 
 | View | What it holds |
 |---|---|
-| Today · *Mon Coffret* | The Showcase list of unplaced open tasks, the focus box, *Petites bouchées* (small bites) and the Recommended next or details panel. |
-| All tasks · *La Vitrine* (Showcase) | Every task, with search, project and status filters, upcoming deadlines and category flavours. |
+| Daily box · *Mon Coffret* | The Showcase (*La Vitrine*) list of unplaced open tasks, the focus box of the chosen date, small bites (*Petites bouchées*) and the Recommended next or details panel. |
+| Tasks & categories | Every task, with search, project and status filters, upcoming deadlines and category flavors. |
 | Calendar | A month grid of planned work, deadlines and accomplishments per date. |
 | Collection | One box per date: today's live box and the closed days. |
 | Ideas · *Le Carnet d'idées* | A writing notebook. |
+
+A title is in plain English, with the French name after it as a subtitle.
 
 **The focus box.** A new day has three places. A tab of two chevrons on the
 box's lower edge adds or removes a row of three, by click or by drag (with a
 flick), between 3 and 30 places. Only an empty last row can be removed.
 An empty place opens a task picker. Tasks are placed, moved between places
 and returned by drag or by the card's menu; the Showcase is the drop target
-for returning. Small bites hold peripheral tasks without a limit, and
+for returning. With a mouse or pen a task drags from anywhere on its card; on
+touch only from the pastry, so a swipe over a card still scrolls
+(`components/cardDrag.ts`). A task already in the box swaps with the place it
+is dropped on. Any other task can be dropped anywhere on the box: it takes the
+place under the pointer if that is free, otherwise the first free one, which
+is highlighted during the drag (`landingPlace` in `model/day.ts`). If the box
+is full, a row of three opens after the task has rested over it for 200 ms. A
+drop keeps the row, and a drop elsewhere or Escape closes it. *Choose for
+today* and *Add to today* add a row in the same way. Small bites hold peripheral tasks without a limit, and
 **Already done** records unplanned work there even when the box is full.
-Completed tasks stay in their place. A *Top view* toggle shows the box from
+Completed tasks stay in the box as the day's record: the card carries a *Done*
+label and an undo button where open cards have delete, and dragging one
+over the Showcase says to undo it first. A *Top view* toggle shows the box from
 above as square cells.
 
 **The pastry.** Each task is a macaron drawn in `components/BoxMacaron.tsx`
-in one of three states, distinct in shape as well as colour:
+in one of three states, distinct in shape as well as color:
 
 - *Planned:* a solid lower shell and foot, with the missing upper shell,
   foot and filling as a dashed ghost outline.
@@ -67,58 +79,95 @@ in one of three states, distinct in shape as well as colour:
 - *Completed:* the upper shell descends and presses the mound into the
   filling band.
 
-**Completing.** Holding the pastry for 2.4 s completes the task on release
-(`components/useHoldGesture.ts`). The assembly preview starts after 250 ms;
-moving 7 px turns the hold into a drag, and Escape, the pointer leaving,
-the window losing focus or a cancelled pointer abandons it without
-committing. On the keyboard the
+A step has its own pastry: smaller and smooth, without ruffled feet. It always
+has the color of its main task (`taskFlavour` in `model/day.ts`), so its
+editor has no flavor to pick. Its card also names the task it is a step of.
+It goes through the same three states. While a task is dragged only its
+pastry follows the pointer, at the size it was drawn. The card it left stays
+as it is with the pastry's place empty, and the dropped pastry lands on that
+place in its new card (`landOnPastry` in `components/cardDrag.ts`). The
+Showcase shows a dashed border and a hint above its list, which stays
+readable.
+
+Task names are shown with a capital first letter however they were typed
+(`components/taskTitle.ts`); the saved title is not changed.
+
+**Completing.** Holding the pastry for 2.4 s completes the task the moment the
+assembly is full, without waiting for the release
+(`components/useHoldGesture.ts`). The assembly preview starts after 250 ms.
+Before that, moving 7 px starts a drag; after it the press is a hold, and only
+28 px from where it started turns it into a drag, so a drifting hand does not
+lose the hold. The drag sensor reads the same distance (`dragActivation`).
+Releasing early, Escape, the window losing focus or a canceled pointer
+abandons the hold, and a press that completed a task cannot also drag it. On the keyboard the
 pastry completes at once. *Complete* in the card's menu plays the same
 2.4 s assembly; with reduced motion the states change without it. A tap on
 a pastry in the box makes it the recommendation. Tasks in the Showcase list
 can be completed the same way without being placed. A notice offers Undo;
-undo is also in the card's menu while the day is open. Undoing removes the
-completion record and reopens the task, and undoing a step's completion
+undo is also on the card while the day is open. Undoing removes the
+completion record and reopens the task (in its new day's box if its *Work on*
+date was moved while it was done), and undoing a step's completion
 restores its parent's earlier state.
 
 **Recommended next.** Below the box: the first unfinished task in focus
 order, then the small bites. *Something else* cycles through the rest. It
 shows the task's notes, estimate, difficulty, due date and steps.
 
-**Details panel.** Selecting a card (or *Edit*) opens *Macaron details* in
+**Details panel.** Selecting a card (or *Edit*) opens *Task details* in
 place of Recommended next: below the box on Today, and in the other views
 beside the view on wide screens. Selecting another card switches it; selecting the same
 card, *Close* or Escape returns to the recommendation. Outside clicks do
 not close it. An unsaved draft is kept per task for as long as the page is
 open; *Save* writes only the fields that changed and *Cancel* discards the
-draft. Fields: title, starting hint, notes, project, category, flavour,
+draft. A task with a draft that differs from it says *Unsaved edits* on its
+card and in the footer, and reloading, closing the tab or following the
+Petit Four link asks first. The browser's Back button does not ask. Fields: title, starting hint, notes, project, category, flavor,
 difficulty, due date, *Work on* date and estimated minutes.
 
 **Steps.** At the top of the details panel and under Recommended next. A
-step is a task linked to its parent, with the parent's category and flavour.
+step is a task linked to its parent, with the parent's category, and always its flavor.
 Steps can be added, renamed, reordered and removed (unfinished ones only,
 after a confirmation) on any unfinished task, even on a closed or future
 day; completing them needs the open current day. Completing a step marks
-the parent started and leaves it open.
+the parent started and leaves it open. In this list one click on a step's
+pastry completes or reopens it, with no pop-up over the steps below.
 
-**Deleting.** *Delete macaron* (card menu, trash button or details panel)
+**Feedback.** A pop-up appears only for a result that is out of sight (such as
+planning from Tasks & categories), an offered action (Undo, capture) or the reason
+nothing happened. Every other result shows where it happens and is only
+announced to screen readers (`Notice` in `MacaronApp.tsx`).
+
+**Deleting.** *Delete task* (the trash button on every listed open task and
+focus card, or the details panel)
 opens its own confirmation and never touches another task's draft. A
 completed task cannot be deleted. Deleting a parent keeps its steps as
-separate tasks.
+separate tasks in the color they had.
 
-**Days.** Previous and next buttons, a date picker and *Return to today*
-switch the one box between dates. A past date shows its recorded box, read
-only. A future date can be planned (place, small bite, move, return,
+**Days.** The tab is *Daily box*, as it shows any date. Previous and next
+buttons on either side of the date picker, and *Return to today*, switch the
+one box between dates. A past date shows its recorded box. Its
+plan is fixed, but its record can be corrected (`amend` in `model/day.ts`):
+mark a planned task done or not done, or add something that was missed, open
+task or new. Its Showcase lists the open tasks not already in that box; one
+dragged into an empty place (or *Done this day* in its menu) is recorded
+there, and one dropped on a full box or on small bites is recorded as
+unplanned (`recordPlace`). Done tasks are not listed. Each change asks first,
+naming the date, and a task done since shows its date instead. A future date can be planned (place, small bite, move, return,
 resize) but not completed; planning a task for another day takes it out of
 today's box. In the Calendar an open task can be dragged onto today or a
-later date to plan it there as a small bite; its deadline does not change.
+later date to plan it in that date's focus box, adding a row if it is full,
+or as a small bite once the box is at its largest (`scheduleAction`); its
+deadline does not change.
 *Close day* files today's box in the collection; *Reopen today* takes it
 back out and drops placements that are no longer valid.
 
-**Flavours.** Six flavours (`FLAVOURS` in `model/day.ts`). A new task gets a
-random flavour different from the last one created. Categories are optional
-and map to a flavour shared by every task in them, managed under All tasks
-or set from the details panel; a category's flavour takes precedence over
-the task's own.
+**Flavors.** Six flavors (`FLAVOURS` in `model/day.ts`). A new task gets a
+random flavor different from the last one created. Categories are optional
+and map to a flavor shared by every task in them, managed under Tasks & categories
+or set from the details panel; a category's flavor takes precedence over
+the task's own. Names that differ only in case are the same category
+(`findCategory`): adding one that exists is refused with a hint, and a color
+picked for a task never recolors an existing category it then joins.
 
 **Ideas notebook.** Notes with a title, optional topic and body, saved as
 they are typed, searchable by all three. *Make task* creates one linked task
@@ -137,9 +186,9 @@ footer shows whether the latest change is saved.
 - **Identity, placement and record are separate.** A task has an id. A day
   refers to task ids in its places (`slots`) and small bites (`other`); a
   task has at most one placement in a day. A completion records the task
-  id, its title, flavour and category at the time, and where it was (focus
+  id, its title, flavor and category at the time, and where it was (focus
   place, small bite or unplanned). Editing a task updates the current open
-  day's completion records; closed days do not change.
+  day's completion records; closed days change only by an explicit correction.
 - **Dates** are the device's local date (`localDate`). The page checks every
   30 s, on window focus and before every change. When the date changes the
   old day is closed (if it was not) and the new one starts from that date's
@@ -148,7 +197,7 @@ footer shows whether the latest change is saved.
   the new day or moves earlier accomplishments into it. If the date moves
   back to a date with an archived box, that box is resumed.
 - **Snapshots.** Closing a day stores a snapshot of its placed tasks (with
-  their flavour) beside its completions, and replaces any archived box with
+  their flavor) beside its completions, and replaces any archived box with
   the same date. The Collection shows today's live day in preference to an
   archived box of the same date (`collectionDays`), so progress appears
   there without closing. Reopening removes the archived box.
@@ -159,11 +208,14 @@ footer shows whether the latest change is saved.
   before use. A stored document that fails is left untouched and the page
   offers to retry loading. Version 1 documents and backups are migrated on
   load and on restore.
-- **Conflicts.** Writes are queued in order. Each write first checks that the
-  stored document is the one this page last loaded or saved; if another tab
-  has changed it, the write is refused, the page keeps its changes in memory
-  and asks the user to export them before reloading. Other failures keep the
-  page's work and offer *Retry save*.
+- **Several tabs.** On focus, and before starting a new day, a tab with
+  nothing unsaved takes the version another tab stored. Writes are queued in
+  order, and each first checks that the stored document is the one this page
+  last loaded or saved. If it is not, the write is refused. When the only
+  unsaved change is the move to a new day, the page takes the stored version;
+  otherwise it keeps its changes in memory and offers *Export this page* and
+  *Load other version*. Other failures keep the page's work and offer *Retry
+  save*. An emptied store is never taken over the page's own copy.
 - **Backups** are the whole document as JSON (`macaron-<date>.json`).
   Restoring validates the file, asks before replacing everything, migrates it
   and moves it to today's date.
@@ -178,31 +230,33 @@ longer holds, or a new design makes the question different, reopen it.
 
 | Choice | Instead of | Reason at the time |
 |---|---|---|
-| Pastry states as assembly with a ghost outline (option C): solid lower shell, piped mound when started, top shell pressing the filling on completion | (A) pure assembly from parts | Less recognisable. |
+| Pastry states as assembly with a ghost outline (option C): solid lower shell, piped mound when started, top shell pressing the filling on completion | (A) pure assembly from parts | Less recognizable. |
 | | (B) the outline filling in solid | Kept as the fallback if C looks too empty at real size. |
 | | Rotated pastries and checkmarks | Rejected; no reason recorded. |
 | Planned looks inviting, not faded or disabled | A faint placeholder | A planned task is an intention, not an empty place. |
-| Hold the pastry 2.4 s to complete, release commits; the whole pastry is the target | A direct click toggle; small grip dots and completion links | Early use found completion and undo controls too small and drag handles fiddly. The hold was judged the safer of the two; selection, completion, drag and scrolling had to stay apart. |
+| Hold the pastry 2.4 s to complete, release commits; the whole pastry is the target | A direct click toggle; small grip dots and completion links | Early use found completion and undo controls too small and drag handles fiddly. The hold was judged the safer of the two; selection, completion, drag and scrolling had to stay apart. Changed on 2026-12-15: it commits when the assembly is full, as waiting for the release made a finished macaron look unfinished. |
 | Details panel below the box, replacing Recommended next, closed only deliberately | A new grid column; an anchored drawer or bottom sheet | Early use found the editor moving unrelated content. No reason recorded for preferring the inline panel to the drawer. |
 | Drafts kept per task while the page is open | Losing the draft on switching cards | No reason recorded. |
 | Short-lived notice with Undo | A persistent recent-action panel | The panel had to be dismissed. |
 | "Recommended next" | "Active focus" | It is a suggestion, not a claim about what the user is doing. |
 | *Started* as persistent progress | An activity timer | No reason recorded. |
 | Steps listed inline under the parent, which keeps its place | *Make smaller*, which put the step in the parent's place; a progress diagram or checkbox-heavy list | Do not displace the parent from its place or force a new form. |
-| Resize with a small chevron tab on the box's edge, like Croissant's keyboard tab; never on its own when the box fills | A separate large control | No reason recorded. |
-| One dated box with previous and next in the existing header | Three days side by side; a second header | No reason recorded. |
+| Resize with a small chevron tab on the box's edge, like Croissant's keyboard tab; never on its own when the box fills | A separate large control | No reason recorded. Changed on 2026-12-15: placing a task in a full box adds a row, because refusing the drop made people stop and resize first. |
+| Steps as small smooth macarons in the main task's color | The same macaron as a main task; a dot and checkmark; neutral almond shells | The same macaron looked like an unrelated task. Almond set steps apart but lost the link to their task. |
+| One dated box with previous and next in the existing header | Three days side by side; a second header | No reason recorded. Changed on 2026-12-19: the arrows sit on either side of the date picker, like the month arrows, and the tab became *Daily box* because "Today" did not fit past and planned days. |
+| A past day's Showcase records a dropped task as done that day, after asking | Planning a past box like today; listing done tasks to move their record | The owner wanted past days usable with all their tasks while the plan stays fixed; a done task's date is changed with *Mark not done* on its day. |
+| Calendar drops plan into the focus box | A small bite | Changed on 2026-12-19 at the owner's request: dragging a task to a date means choosing it as a focus. |
 | Small bites as an area attached to the box, using the same macarons | A second task design | No reason recorded. |
 | Showcase as the drop target for returning | A shelf or other removal metaphor | Provisional; the destination was left to be explored. |
 | Calendar drops plan work without changing deadlines | Moving the due date | Tenet: intentions and deadlines are separate. |
-| Random flavour per task, a category's flavour taking precedence | One default flavour | No reason recorded. |
+| Random flavor per task, a category's flavor taking precedence | One default flavor | No reason recorded. |
 | Writing-first Ideas notebook with explicit *Make task* | A knowledge base with backlinks, graph, canvas or a connections sidebar | Early use asked for a more substantial notebook; a writing space was approved first. Ideas are not unfinished tasks. Expanding it needs the owner's agreement. |
 | Refuse a write when another tab changed the document | Merging | No reason recorded. |
-| British English in Macaron's copy (flavour, colour) | Croissant's existing copy | Croissant left unchanged for now; no reason recorded. |
 
 ## Visual direction
 
 Follow [the brand](brand.md) and its [motion rules](brand.md#motion). The pastry
 uses the 80×56 motif of `src/shared/logos/MacaronIcon.tsx` and
-[the original mark](brand/marks.md); macarons carry most of the colour.
+[the original mark](brand/marks.md); macarons carry most of the color.
 Shared motion helpers are in `src/shared/motion/`. Detailed pastry geometry
 and timing are not frozen.

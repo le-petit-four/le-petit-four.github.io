@@ -12,17 +12,17 @@ function NoteEditor({ idea, onSave, onPromote, onRemove }: { idea: Idea; onSave:
   </div>;
 }
 export function IdeasNotebook({ ideas, onAdd, onEdit, onPromote, onRemove }: {
-  ideas: Idea[]; onAdd:()=>string; onEdit:(id:string,title:string,body:string,topic:string)=>void; onPromote:(id:string)=>void; onRemove:(id:string)=>void;
+  ideas: Idea[]; onAdd:()=>string; onEdit:(id:string,title:string,body:string,topic:string)=>void; onPromote:(id:string)=>void; onRemove:(note:Idea)=>void;
 }) {
   const [selected,setSelected]=useState<string|null>(null);
   const [search,setSearch]=useState('');
   const note=ideas.find(i=>i.id===selected)??ideas[0];
   return <section className="grid items-start gap-4 md:grid-cols-[minmax(180px,0.65fr)_minmax(0,1.65fr)]">
-    <aside className="rounded-xl border border-border bg-surface p-4"><h2 className="font-serif text-xl">Le Carnet d’idées</h2>
+    <aside className="rounded-xl border border-border bg-surface p-4"><h2 className="font-serif text-xl">Notes</h2>
       <button className={`${primary} mt-3 flex w-full items-center justify-center gap-2`} onClick={()=>setSelected(onAdd())}><Plus size={18}/> New note</button>
       <input aria-label="Search ideas" placeholder="Search notes" className={`${input} mt-3 w-full text-sm`} value={search} onChange={e=>setSearch(e.target.value)}/>
       <div className="mt-3 space-y-1">{ideas.filter(i=>[i.title,i.body,i.topic].some(x=>x?.toLowerCase().includes(search.toLowerCase()))).map(i=><button key={i.id} onClick={()=>setSelected(i.id)} className={`block w-full rounded-lg p-3 text-left ${note?.id===i.id?'bg-primary/10 text-primary':'hover:bg-surface-hover'}`}><span className="block truncate text-sm font-medium">{i.title || 'Untitled idea'}</span>{i.topic&&<span className="block truncate text-xs text-text-secondary">{i.topic}</span>}</button>)}</div>
     </aside>
-    {note ? <NoteEditor key={note.id} idea={note} onSave={(t,b,g)=>onEdit(note.id,t,b,g)} onPromote={()=>onPromote(note.id)} onRemove={()=>{if(window.confirm('Remove this note? Its linked task will remain.')) onRemove(note.id);}}/> : <div className="grid min-h-80 place-items-center rounded-xl border border-dashed border-border bg-surface p-6 text-center"><div><BookOpen className="mx-auto mb-3 text-primary" size={30}/><h2 className="font-serif text-2xl">Room to think</h2><p className="mt-2 text-sm text-text-secondary">Create a note when an idea comes to mind.</p></div></div>}
+    {note ? <NoteEditor key={note.id} idea={note} onSave={(t,b,g)=>onEdit(note.id,t,b,g)} onPromote={()=>onPromote(note.id)} onRemove={()=>onRemove(note)}/> : <div className="grid min-h-80 place-items-center rounded-xl border border-dashed border-border bg-surface p-6 text-center"><div><BookOpen className="mx-auto mb-3 text-primary" size={30}/><h2 className="font-serif text-2xl">Room to think</h2><p className="mt-2 text-sm text-text-secondary">Create a note when an idea comes to mind.</p></div></div>}
   </section>;
 }

@@ -10,7 +10,27 @@ when it is done.
 
 ## Next
 
+- [ ] **Macaron navigation after a failed save.** Fail a capture write, then
+  follow the Petit Four link with no editor drafts. `leave` in `MacaronApp.tsx`
+  lets the only unsaved copy go. Guard in-app navigation on save errors and
+  conflicts too, including Back, and keep retry and export reachable.
+- [ ] **Macaron closed box consistency.** Complete a task, close today and
+  rename it in Tasks. Today shows the new name while Collection keeps the
+  recorded one. Use the snapshot for closed today in `MacaronApp.tsx`.
+  Also test clearing Work on while closed and reopening. `resumeDay` in
+  `model/day.ts` treats an explicitly cleared date like a missing legacy date.
+- [ ] **Macaron empty place picker.** On a fresh day, Choose a task directs
+  people to capture behind the overlay. Let them create and place the typed
+  title in one action. Keep Tab within the picker and restore focus on close.
+- [ ] **Macaron rescheduling.** Place a task tomorrow and look for it in
+  today's Showcase and picker. Neither shows its existing plan. Show the
+  Work on date and make moving it to a different date explicit.
+
 - [ ] **Macaron portable backups and recovery (before broad early releases).**
+  Reject cyclic task parent links before restore (`mainTask` stops at a
+  cycle, but such a document is still damaged)
+  and validate the migrated document before replacing local work. A v1 file
+  with `plans: {}` currently passes validation but produces invalid v2 data.
   JSON text export/restore already exists and is now visible in the local-only
   warning. Exercise round trips across browser profiles, site origins and
   document versions; validate malformed/unsupported files and provide a
@@ -42,6 +62,19 @@ when it is done.
   workload planning, category renaming/merging and explicit archived corrections.
   Check the completion reward for unplaced tasks which leave the Showcase
   immediately on completion. Keep the notebook lightweight until its next design review.
+- [ ] **An easy way to set a macaron to "ongoing" (noted 2026-12-15).** A
+  task should be able to have its filling piped without the upper cookie
+  pressing it down yet, including a task with no completed step. *Mark
+  started* in the "More options" menu looks like it already sets this state
+  (`started`; read in the code, not checked in the app), so it may be too
+  hard to find. Open: whether to surface it better, rename it, or both.
+- [ ] **Livelier macaron motion (later).** Consider a fake-3D macaron that
+  turns a little while it is dragged, instead of the flat pastry that follows
+  the pointer now.
+- [ ] **A reward for completing a task (later).** Plan a small visual
+  celebration when a macaron is finished: confetti, or something that suits
+  macarons better. Both need a reduced-motion version and a look at the
+  "never decoration" rule in [the brand's motion section](docs/brand.md#motion).
 - [ ] **Macaron questions to answer from use.** Do empty places feel like
   obligations? Is the box the right form on a phone? Which suggestions in
   Recommended next get skipped? Deleting a task asks first but cannot be undone.
@@ -50,6 +83,12 @@ when it is done.
   "unexpected-operator" under the row and in the Algebra CAS view. Map
   Cortex's codes to plain sentences, like the existing "Missing required
   argument".
+- [ ] **Macaron page tests time out under load (noted 2026-12-19).** Three
+  tests in `tests/macaron/page.test.tsx` (the details-panel draft test, the
+  collection and calendar test, and "clears a detail the user empties")
+  failed once in a full `npm test` run, taking 7 to 16 s, and passed on
+  rerun and on their own. Shorten them or raise their timeout before CI
+  starts failing at random.
 - [ ] **Croissant's settings Reset has no undo.** *Reset* in the visual
   preferences drawer replaces every setting, theme included, on one click.
   Offer an undo in place, or ask first as the Samples panel does.

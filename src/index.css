@@ -30,6 +30,23 @@
   --color-chocolat: #6b3e26;
 }
 
+/* A dragged macaron leaves its card: only the pastry goes, the card stays as it is. */
+[data-lifted] [data-drag-handle] svg,
+[data-landing] [data-drag-handle] svg {
+  opacity: 0;
+}
+/* The faint tile belongs to the card, not to the pastry lifted off it. */
+[data-drag-preview] [data-pastry-part="tile"] {
+  display: none;
+}
+[data-drag-handle="movable"]:enabled {
+  cursor: grab;
+}
+[data-dragging],
+[data-dragging] * {
+  cursor: grabbing !important;
+}
+
 @layer base {
   /* Pastry art uses the brand shell tones rather than an opacity of the
      filling. Keep these separate from the shared graph/content colors. */

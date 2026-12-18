@@ -1,21 +1,13 @@
 import { useState } from 'react';
-import { type Flavour, type Task } from '../model/day';
+import { findCategory, type Flavour, type Task } from '../model/day';
 import { DatePicker } from './DatePicker';
 import { FlavourPicker } from './FlavourPicker';
 import { input, button, primary } from './controls';
-import { draftFlavour, type EditorDraft, type Fields } from './editorDraft';
+import { draftFlavour, pickedFlavour, taskFields, type EditorDraft, type Fields } from './editorDraft';
 
 export type TaskDetails = Partial<Pick<Task, 'notes' | 'dueDate' | 'plannedDate' | 'project' | 'firstStep' | 'category'>> & {
   title: string; difficulty?: Task['difficulty'] | ''; estimateMinutes?: number | null; flavour?: Flavour;
 };
-
-function taskFields(task: Task): Fields {
-  return {
-    title: task.title, notes: task.notes ?? '', dueDate: task.dueDate ?? '', plannedDate: task.plannedDate ?? '',
-    project: task.project ?? '', category: task.category ?? '', firstStep: task.firstStep ?? '',
-    difficulty: task.difficulty ?? '', estimate: task.estimateMinutes?.toString() ?? '',
-  };
-}
 
 export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onSave, onCancel }: {
   task: Task; categories: Record<string, Flavour>; savedFlavour: Flavour; draft?: EditorDraft;
@@ -26,14 +18,11 @@ export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onS
   const fields: Fields = { ...current, ...changes };
   const { title, notes, dueDate, plannedDate, project, category, firstStep, difficulty, estimate } = fields;
   const flavour = draftFlavour(task, changes, categories, savedFlavour);
+  const knownCategory = findCategory(categories, category);
   function change(patch: EditorDraft) {
     const next = { ...changes, ...patch };
     setChanges(next);
     onDraft(next);
-  }
-  function changeCategory(value: string) {
-    const known = Object.hasOwn(categories, value.trim());
-    change({ category: value, ...(known ? { flavour: categories[value.trim()], flavourTouched: false } : {}) });
   }
   const adjust = (delta: number) => {
     const next = Math.max(0, (Number(estimate) || 0) + delta);
@@ -51,14 +40,14 @@ export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onS
     if (changed('firstStep')) details.firstStep = firstStep;
     if (changed('difficulty')) details.difficulty = difficulty;
     if (changed('estimate')) details.estimateMinutes = estimate && Number(estimate) > 0 ? Number(estimate) : null;
-    // An unrelated title/date edit must not overwrite a shared colour changed elsewhere.
+    // An unrelated title/date edit must not overwrite a shared color changed elsewhere.
     const categoryName = category.trim();
     const categoryChanged = categoryName !== (task.category ?? '');
-    const persistFlavour = changes.flavourTouched || categoryChanged && (!categoryName || !Object.hasOwn(categories, categoryName));
+    const persistFlavour = pickedFlavour(task, changes, categories) || categoryChanged && knownCategory === undefined;
     if (persistFlavour) details.flavour = flavour;
     onSave(details);
   }
-  return <form aria-label="Edit macaron metadata" className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
+  return <form aria-label="Edit task details" className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
     <label className="block text-xs font-medium">Title
       <input className={input + ' mt-1 w-full text-sm'} value={title} maxLength={500}
         onChange={e => change({ title: e.target.value })} required/>
@@ -78,16 +67,17 @@ export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onS
       </label>
       <label className="min-w-0 text-xs font-medium">Category
         <input list="macaron-categories" className={input + ' mt-1 w-full text-sm'} value={category}
-          onChange={e => changeCategory(e.target.value)} placeholder="Optional"/>
+          onChange={e => change({ category: e.target.value })} placeholder="Optional"/>
         <datalist id="macaron-categories">{Object.keys(categories).map(c => <option key={c} value={c}/>)}</datalist>
       </label>
       <div className="col-span-2 min-w-0 text-xs font-medium">
-        Flavour <span className="text-text-secondary font-normal">
-          {category.trim() ? '(shared category colour)' : '(individual colour)'}
+        Flavor <span className="text-text-secondary font-normal">
+          {task.parentId ? '· follows its main task' : knownCategory !== undefined ? `· shared by every task in “${knownCategory}”`
+            : category.trim() ? `· for the new category “${category.trim()}”` : '· this task only'}
         </span>
-        <div className="mt-1">
-          <FlavourPicker value={flavour} onChange={value => change({ flavour: value, flavourTouched: true })}/>
-        </div>
+        {!task.parentId && <div className="mt-1">
+          <FlavourPicker value={flavour} onChange={value => change({ flavour: value, flavourCategory: knownCategory })}/>
+        </div>}
       </div>
       <div className="col-span-2 text-xs font-medium">Difficulty
         <div role="group" aria-label="Difficulty" className="mt-1 flex flex-wrap gap-1">

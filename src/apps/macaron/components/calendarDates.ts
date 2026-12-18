@@ -4,6 +4,10 @@ import { localDate } from '../model/day';
 export const formatDate = (date: string) => new Date(`${date}T12:00:00`)
   .toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
+/** The same date in a few characters, for a card or list row. */
+export const shortDate = (date: string) => new Date(`${date}T12:00:00`)
+  .toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
 export function monthDates(month: Date) {
   const y = month.getFullYear(), m = month.getMonth();
   const start = (new Date(y,m,1).getDay() + 6) % 7;

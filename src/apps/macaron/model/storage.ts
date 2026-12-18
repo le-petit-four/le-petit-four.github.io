@@ -71,6 +71,14 @@ export async function loadDocument(): Promise<StoredDocument | null> {
   });
 }
 
+/** The stored document is no longer the one this page last loaded or saved. */
+export class ConflictError extends Error {
+  constructor() {
+    super('Macaron changed in another tab. Your changes are still on this page; export them before loading the other version.');
+    this.name = 'ConflictError';
+  }
+}
+
 export async function saveDocument(doc: MacaronDocument, expected: StoredDocument | null): Promise<void> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
@@ -87,7 +95,7 @@ export async function saveDocument(doc: MacaronDocument, expected: StoredDocumen
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onabort = tx.onerror = () => {
       db.close();
-      reject(conflict ? new Error('Macaron changed in another tab. Your changes are still on this page; export them before reloading.') : tx.error ?? new Error('Could not save changes.'));
+      reject(conflict ? new ConflictError() : tx.error ?? new Error('Could not save changes.'));
     };
   });
 }

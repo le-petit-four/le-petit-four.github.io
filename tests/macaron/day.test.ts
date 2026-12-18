@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectionDays, chooseNewFlavour, emptyDocument, localDate, rollDay, taskFlavour, updateDocument } from '../../src/apps/macaron/model/day';
+import { collectionDays, chooseNewFlavour, emptyDocument, getDay, localDate, rollDay, taskFlavour, updateDocument } from '../../src/apps/macaron/model/day';
 
 describe('Macaron daily workflow', () => {
   it('reopens today without duplicating its snapshot and retains task details', () => {
@@ -139,7 +139,7 @@ describe('Flexible daily planning', () => {
 });
 
 describe('Assembly and dated trays', () => {
-  it('keeps a parent in its place when a step starts it, and snapshots category colour', () => {
+  it('keeps a parent in its place when a step starts it, and snapshots category color', () => {
     let doc = emptyDocument('2026-12-14');
     doc = updateDocument(doc,{type:'add',id:'parent',title:'Research'});
     doc = updateDocument(doc,{type:'edit',id:'parent',title:'Research',category:'Research',flavour:'lavande'});
@@ -188,7 +188,7 @@ it('returns and reschedules unfinished tasks without changing deadlines', () => 
   expect(doc.tasks[0].plannedDate).toBeUndefined();
 });
 
-it('manages shared category flavours independently of individual task edits', () => {
+it('manages shared category flavors independently of individual task edits', () => {
   let doc=emptyDocument('2026-12-14');
   doc=updateDocument(doc,{type:'categoryFlavour',category:' Study ',flavour:'citron'});
   expect(doc.categories).toEqual({Study:'citron'});
@@ -200,7 +200,7 @@ it('manages shared category flavours independently of individual task edits', ()
   expect(doc.day.completions[0].flavour).toBe('citron');
 });
 
-it('gives uncategorised macarons durable individual flavours without repeating the previous creation', ()=>{
+it('gives uncategorized macarons durable individual flavors without repeating the previous creation', ()=>{
   let doc=emptyDocument('2026-12-14');
   const chosen=chooseNewFlavour(doc,.6);
   doc=updateDocument(doc,{type:'add',id:'a',title:'A',flavour:chosen});
@@ -221,7 +221,7 @@ it('gives uncategorised macarons durable individual flavours without repeating t
   expect(doc.day.completions[0].flavour).toBe('pistache');
 });
 
-it('updates the explicitly edited current completion colour without recolouring a closed collection',()=>{
+it('updates the explicitly edited current completion color without recoloring a closed collection',()=>{
   let doc=emptyDocument('2026-12-14');
   doc=updateDocument(doc,{type:'add',id:'a',title:'A',flavour:'chocolat'});
   doc=updateDocument(doc,{type:'plan',id:'a',slot:0});
@@ -341,4 +341,30 @@ describe('Review regressions', () => {
     expect(before.day.completions[0].startedParent).toBeUndefined();
     expect(parent(updateDocument(before, { type: 'undo', completionId: 'c1' }))).toBe(true);
   });
+});
+
+it('leaves a task in one box when it was moved to another day while done, then undone', () => {
+  const places = (area: 'plan' | 'other') => {
+    let doc = updateDocument(emptyDocument('2026-12-15'), { type: 'add', id: 'a', title: 'A' });
+    doc = updateDocument(doc, area === 'plan' ? { type: 'plan', id: 'a', slot: 0 } : { type: 'other', id: 'a' });
+    doc = updateDocument(doc, { type: 'complete', id: 'a', completionId: 'c' });
+    doc = updateDocument(doc, { type: 'edit', id: 'a', title: 'A', plannedDate: '2026-12-18' });
+    expect([...doc.day.slots, ...doc.day.other]).toContain('a');
+    doc = updateDocument(doc, { type: 'undo', completionId: 'c' });
+    expect([...doc.day.slots, ...doc.day.other]).not.toContain('a');
+    expect(getDay(doc, '2026-12-18').other).toEqual(['a']);
+  };
+  places('plan');
+  places('other');
+});
+
+it('keeps a past box’s plan when its record is taken back and the task is now planned elsewhere', () => {
+  let doc = updateDocument(emptyDocument('2026-12-15'), { type: 'add', id: 'a', title: 'A' });
+  doc = updateDocument(doc, { type: 'plan', id: 'a', slot: 0 });
+  doc = updateDocument(doc, { type: 'complete', id: 'a', completionId: 'c' });
+  doc = updateDocument(doc, { type: 'roll', date: '2026-12-16' });
+  doc = updateDocument(doc, { type: 'edit', id: 'a', title: 'A', plannedDate: '2026-12-18' });
+  doc = updateDocument(doc, { type: 'amend', date: '2026-12-15', action: { type: 'undo', completionId: 'c' } });
+  expect(getDay(doc, '2026-12-15').slots[0]).toBe('a');
+  expect(getDay(doc, '2026-12-18').other).toEqual(['a']);
 });

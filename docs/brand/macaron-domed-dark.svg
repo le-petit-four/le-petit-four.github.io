@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 56">
   <!-- Macaron mark, "Night bakery" line art in the Framboise night tone.
        Same drawing as src/shared/logos/MacaronIcon.tsx. -->
-  <!-- Drawn on its chocolate page colour so the file previews anywhere. -->
+  <!-- Drawn on its chocolate page color so the file previews anywhere. -->
   <rect width="80" height="56" rx="8" fill="#1e1714"/>
   <g fill="none" stroke="#f27a9c" stroke-linejoin="round">
     <path d="M6 17 C6 0 74 0 74 17 Z" stroke-width="2.5"/>

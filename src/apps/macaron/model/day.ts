@@ -117,9 +117,48 @@ export function rollDay(doc: MacaronDocument, date: string): MacaronDocument {
   return { ...closed, day: { ...day, closed: false, completions: [] }, plans };
 }
 
-export function taskFlavour(doc: MacaronDocument, task: Task): Flavour {
+/** The stored name of a category that reads the same as `name`, ignoring case
+ * and outer spaces, so "work" never becomes a second "Work". */
+export function findCategory(categories: Record<string, Flavour> | undefined, name: string): string | undefined {
+  const wanted = name.trim();
+  if (!wanted || !categories) return undefined;
+  if (Object.hasOwn(categories, wanted)) return wanted;
+  return Object.keys(categories).find(c => c.toLowerCase() === wanted.toLowerCase());
+}
+
+/** The task a step belongs to, however deep, or the task itself. Stops at a
+ * cycle of parent links, which only a damaged backup can hold. */
+export function mainTask(tasks: Task[], task: Task): Task {
+  const seen = new Set([task.id]);
+  for (;;) {
+    const parent = task.parentId ? tasks.find(t => t.id === task.parentId) : undefined;
+    if (!parent || seen.has(parent.id)) return task;
+    seen.add(parent.id);
+    task = parent;
+  }
+}
+
+/** A step always has the color of its main task. */
+export function taskFlavour(doc: MacaronDocument, anyTask: Task): Flavour {
+  const task = mainTask(doc.tasks, anyTask);
   const flavour = task.category && doc.categories && Object.hasOwn(doc.categories, task.category) ? doc.categories[task.category] : undefined;
   return flavour && FLAVOURS.includes(flavour) ? flavour : task.flavour ?? 'framboise';
+}
+
+/** The color the task shows today: a main task finished today keeps the one it
+ * was recorded with, and its steps match it. */
+function shownFlavour(doc: MacaronDocument, task: Task): Flavour {
+  const main = mainTask(doc.tasks, task);
+  return doc.day.completions.find(c => c.taskId === main.id)?.flavour ?? taskFlavour(doc, main);
+}
+
+/** Steps recorded today follow a color change of their main task until the day is closed. */
+function matchSteps(doc: MacaronDocument): MacaronDocument {
+  if (doc.day.closed) return doc;
+  return { ...doc, day: { ...doc.day, completions: doc.day.completions.map(c => {
+    const step = doc.tasks.find(t => t.id === c.taskId && t.parentId);
+    return step ? { ...c, flavour: shownFlavour(doc, step) } : c;
+  }) } };
 }
 
 /** Sample at the dispatch boundary; the reducer stays deterministic. */
@@ -148,12 +187,74 @@ export function getDay(doc: MacaronDocument, date: string): Day {
   return { ...plan, slots, other: eligible.filter(id => !slots.includes(id)) };
 }
 
+export const MAX_PLACES = 30;
+
+/** The size of a box with one more row of three. */
+export function grownSize(size: number): number {
+  return Math.min(MAX_PLACES, size + 3);
+}
+
+/**
+ * Where a task dropped on the box ends up. `place` is the place under the
+ * pointer, or null between places. A task already in the box only swaps. Any
+ * other task takes that place if it is free, then the first free one, then
+ * the first place of a new row (`slots.length`, which `plan` adds).
+ */
+export function landingPlace(day: Day, task: Task, place: number | null): number | undefined {
+  if (day.closed) return undefined;
+  const { slots } = day;
+  if (slots.includes(task.id)) return place !== null && place < slots.length && slots[place] !== task.id ? place : undefined;
+  if (task.done) return undefined;
+  if (place !== null && (place < slots.length ? slots[place] === null : place < grownSize(slots.length))) return place;
+  const free = slots.indexOf(null);
+  if (free >= 0) return free;
+  return slots.length < MAX_PLACES ? slots.length : undefined;
+}
+
+/**
+ * The focus place a task recorded on a past day takes: the place it was
+ * dropped on if that is empty, else the first empty one. A past box does not
+ * grow, so a full one gives none and the task is recorded as unplanned.
+ */
+export function recordPlace(day: Day, place: number | null): number | undefined {
+  if (place !== null && day.slots[place] === null) return place;
+  const free = day.slots.indexOf(null);
+  return free >= 0 ? free : undefined;
+}
+
+/**
+ * Plans an open task for a date, as a drop on the Calendar does: in that
+ * date's focus box (adding a row if it is full), or as a small bite once the
+ * box is at its largest. Nothing for a past or closed date, or a task already
+ * in its focus box.
+ */
+export function scheduleAction(doc: MacaronDocument, taskId: string, date: string): Action | undefined {
+  const task = doc.tasks.find(t => t.id === taskId && !t.done);
+  if (!task || date < doc.day.date) return undefined;
+  const day = getDay(doc, date);
+  if (day.closed || day.slots.includes(task.id)) return undefined;
+  const slot = landingPlace(day, task, null);
+  return { type: 'forDay', date, action: slot === undefined ? { type: 'other', id: task.id } : { type: 'plan', id: task.id, slot } };
+}
+
+/** Whether this task is a step of another one, which has its own pastry. */
+export function isStep(doc: MacaronDocument, taskId: string): boolean {
+  return doc.tasks.some(t => t.id === taskId && !!t.parentId);
+}
+
 export type PlanningAction =
+  /** A slot just past the last one adds a row of three to the box first. */
   | { type: 'plan'; id: string; slot: number }
   | { type: 'return'; id: string }
   | { type: 'other'; id: string }
   | { type: 'capacity'; size: number }
   | { type: 'move'; from: number; to: number };
+
+/** A correction to a past day's record. */
+export type RecordAction =
+  | { type: 'complete'; id: string; completionId: string }
+  | { type: 'already'; id: string; completionId: string; title: string; flavour?: Flavour }
+  | { type: 'undo'; completionId: string };
 
 export type Action =
   | { type: 'roll'; date: string }
@@ -170,11 +271,38 @@ export type Action =
   | { type: 'idea'; id: string; title: string }
   | { type: 'promoteIdea'; id: string; taskId: string; flavour?: Flavour }
   | { type: 'removeIdea'; id: string }
-  | { type: 'complete'; id: string; completionId: string }
-  | { type: 'already'; id: string; completionId: string; title: string; flavour?: Flavour }
-  | { type: 'undo'; completionId: string }
+  | RecordAction
+  /** `place` puts an added accomplishment in an empty focus place of that day. */
+  | { type: 'amend'; date: string; place?: number; action: RecordAction }
   | { type: 'reopen' }
   | { type: 'close' };
+
+/** Corrects a past day's record. The box stays closed and its plan stays as it was. */
+function amendDay(doc: MacaronDocument, date: string, action: RecordAction, place?: number): MacaronDocument {
+  if (date >= doc.day.date) return doc;
+  const past = getDay(doc, date);
+  const taskId = action.type === 'undo' ? past.completions.find(c => c.id === action.completionId)?.taskId : action.id;
+  if (!taskId) return doc;
+  const planned = past.snapshot?.find(t => t.id === taskId);
+  // A task planned that day may have been deleted since: its record brings it back.
+  const tasks = action.type === 'complete' && planned && !doc.tasks.some(t => t.id === taskId)
+    ? [...doc.tasks, { ...planned, parentId: undefined, done: false }] : doc.tasks;
+  const placed = place !== undefined && past.slots[place] === null && !past.slots.includes(taskId) && !past.other.includes(taskId);
+  const open: Day = { ...past, closed: false, slots: placed ? past.slots.map((id, i) => i === place ? taskId : id) : past.slots };
+  const updated = updateDocument({ ...doc, tasks, day: open }, action);
+  if (updated.day === open) return doc;
+  // Taking back an accomplishment that was not planned that day empties its place.
+  const dropped = action.type === 'undo' && !planned;
+  const keep = (id: string | null) => !(dropped && id === taskId);
+  const amended: Day = { ...updated.day, closed: true,
+    slots: open.slots.map(id => keep(id) ? id : null), other: open.other.filter(keep),
+    ...(past.snapshot ? { snapshot: past.snapshot.map(t => t.id === taskId ? { ...t, done: action.type !== 'undo' } : t) } : {}) };
+  const empty = !amended.completions.length && !amended.other.length && amended.slots.every(id => id === null);
+  // Done earlier, so it no longer waits in today's box.
+  const day = action.type === 'complete' && !doc.day.closed
+    ? { ...doc.day, slots: doc.day.slots.map(id => id === taskId ? null : id), other: doc.day.other.filter(id => id !== taskId) } : doc.day;
+  return { ...updated, day, collection: [...doc.collection.filter(box => box.date !== date), ...(empty ? [] : [amended])] };
+}
 
 export function updateDocument(doc: MacaronDocument, action: Action): MacaronDocument {
   const { day, tasks } = doc;
@@ -192,10 +320,11 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
       const currentDay = day.closed ? day : { ...day, slots: day.slots.map(k => validToday(k) ? k : null), other: day.other.filter(validToday) };
       return { ...doc, tasks: updated.tasks, day: currentDay, plans: [...(doc.plans ?? []).filter(p => p.date !== action.date), updated.day] };
     }
+    case 'amend': return amendDay(doc, action.date, action.action, action.place);
     case 'categoryFlavour': {
-      const category = action.category.trim();
+      const category = findCategory(doc.categories, action.category) ?? action.category.trim();
       if (!category || !FLAVOURS.includes(action.flavour)) return doc;
-      return { ...doc, categories: { ...doc.categories, [category]: action.flavour } };
+      return matchSteps({ ...doc, categories: { ...doc.categories, [category]: action.flavour } });
     }
     case 'start': {
       if (day.closed || !tasks.some(t => t.id === action.id && !t.done)) return doc;
@@ -223,7 +352,7 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
       return { ...doc, ideas: doc.ideas.map(i => i.id === action.id ? { ...i, title: action.title, body: action.body, topic: action.topic } : i) };
     }
     case 'capacity': {
-      if (day.closed || !Number.isInteger(action.size) || action.size < 3 || action.size > 30 || day.slots.length === action.size) return doc;
+      if (day.closed || !Number.isInteger(action.size) || action.size < 3 || action.size > MAX_PLACES || day.slots.length === action.size) return doc;
       const overflow = day.slots.slice(action.size);
       // Don't move a recorded accomplishment out of its original focus place.
       if (overflow.some(id => tasks.some(t => t.id === id && t.done))) return doc;
@@ -268,7 +397,7 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
         ...(action.dueDate !== undefined ? { dueDate: action.dueDate } : {}),
         ...(action.estimateMinutes !== undefined ? { estimateMinutes: action.estimateMinutes ?? undefined } : {}),
         ...(action.project !== undefined ? { project: action.project.trim() } : {}),
-        ...(action.category !== undefined ? { category: action.category.trim() } : {}),
+        ...(action.category !== undefined ? { category: findCategory(doc.categories, action.category) ?? action.category.trim() } : {}),
         ...(action.flavour !== undefined ? { flavour: action.flavour } : {}),
         ...(action.difficulty !== undefined ? { difficulty: action.difficulty || undefined } : {}),
         ...(action.firstStep !== undefined ? { firstStep: action.firstStep.trim() } : {}),
@@ -288,7 +417,8 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
           }
         }
       }
-      return { ...doc, day: nextDay, categories, tasks: tasks.map(t => t.id === task.id ? task : t) };
+      const edited = { ...doc, day: nextDay, categories, tasks: tasks.map(t => t.id === task.id ? task : t) };
+      return updateCompletionFlavour ? matchSteps(edited) : edited;
     }
     case 'delete': {
       if (tasks.find(task => task.id === action.id)?.done) return doc;
@@ -296,15 +426,16 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
         ...doc,
         ideas: doc.ideas.map(i => i.taskId === action.id ? { ...i, taskId: undefined } : i),
         tasks: tasks.filter(task => task.id !== action.id).map(task =>
-          task.parentId === action.id ? { ...task, parentId: undefined } : task),
+          task.parentId === action.id ? { ...task, parentId: undefined, flavour: taskFlavour(doc, task) } : task),
         day: day.closed ? day : { ...day, slots: day.slots.map(id => id === action.id ? null : id), other: day.other.filter(id => id !== action.id) },
       };
     }
     case 'plan': {
+      const size = action.slot < day.slots.length ? day.slots.length : grownSize(day.slots.length);
       if (day.closed || !Number.isInteger(action.slot) || action.slot < 0 ||
-        action.slot >= day.slots.length || day.slots[action.slot] !== null ||
+        action.slot >= size || (day.slots[action.slot] ?? null) !== null ||
         day.slots.includes(action.id) || !tasks.some(t => t.id === action.id && !t.done)) return doc;
-      return { ...doc, tasks: tasks.map(t => t.id === action.id ? { ...t, plannedDate: day.date } : t), day: { ...day, slots: day.slots.map((id, i) => i === action.slot ? action.id : id), other: day.other.filter(id => id !== action.id) } };
+      return { ...doc, tasks: tasks.map(t => t.id === action.id ? { ...t, plannedDate: day.date } : t), day: { ...day, slots: Array.from({ length: size }, (_, i) => i === action.slot ? action.id : day.slots[i] ?? null), other: day.other.filter(id => id !== action.id) } };
     }
     case 'return':
       if (day.closed || tasks.find(task => task.id === action.id)?.done) return doc;
@@ -325,7 +456,7 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
           ? [...tasks, { ...task, done: true }]
           : tasks.map(t => t.id === task.id ? { ...t, done: true } : t.id === ('parentId' in task ? task.parentId : undefined) && !t.done ? { ...t, started: true } : t),
         day: { ...day, completions: [...day.completions, {
-          id: action.completionId, taskId: task.id, title: task.title, flavour: taskFlavour(doc, task), category: 'category' in task ? task.category : undefined, planned: day.slots.includes(task.id) || day.other.includes(task.id),
+          id: action.completionId, taskId: task.id, title: task.title, flavour: shownFlavour(doc, task), category: 'category' in task ? task.category : undefined, planned: day.slots.includes(task.id) || day.other.includes(task.id),
           area: day.slots.includes(task.id) ? 'focus' : day.other.includes(task.id) ? 'other' : 'unplanned',
           ...(day.slots.includes(task.id) ? { place: day.slots.indexOf(task.id) } : {}),
           ...(startsParent ? { startedParent: true } : {}),
@@ -346,11 +477,14 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
         if (heir) completions = completions.map(c => c === heir ? { ...c, startedParent: true } : c);
         else if (!tasks.some(t => isDoneSibling(t.id))) resetParent = parentId;
       }
-      return {
+      // Its "Work on" date may have moved to another day while it was done: that day's box has it now.
+      const plannedDate = tasks.find(t => t.id === completion.taskId)?.plannedDate;
+      const moved = (taskId: string | null) => taskId === completion.taskId && !!plannedDate && plannedDate !== day.date;
+      return matchSteps({
         ...doc,
         tasks: tasks.map(t => t.id === completion.taskId ? { ...t, done: false } : t.id === resetParent ? { ...t, started: false } : t),
-        day: { ...day, completions },
-      };
+        day: { ...day, completions, slots: day.slots.map(k => moved(k) ? null : k), other: day.other.filter(k => !moved(k)) },
+      });
     }
   }
 }

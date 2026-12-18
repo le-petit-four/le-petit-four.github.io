@@ -25,7 +25,7 @@ export function StorageNotice({ importError, onExport, onImport }: {
       <div id="macaron-storage-details" className="min-w-0 text-xs text-text-secondary">
         <strong className="text-text-primary">Early preview · Local storage only.</strong>{' '}
         <span className={expanded ? '' : 'hidden sm:inline'}>
-          Your macarons are saved in this browser profile for this website (IndexedDB), not in an account.
+          Your tasks are saved in this browser profile for this website (IndexedDB), not in an account.
           They do not sync across devices, browsers or site addresses.
           Clearing site data or using private browsing can erase them.
           Export a backup before switching devices, clearing data or trying new versions.

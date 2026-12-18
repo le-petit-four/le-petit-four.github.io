@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { usePresence } from '../../../shared/motion/usePresence';
@@ -19,6 +19,8 @@ export function TaskMenu({ title, children }: { title: string; children: ReactNo
       setPosition({top: Math.max(4, Math.min(window.innerHeight-height-4,anchor.bottom+4)),left:Math.max(4,Math.min(window.innerWidth-width-4,anchor.right-width))});
     }
     positionMenu();
+    // The menu is at the end of the page, out of reach of Tab: bring focus to it.
+    popup.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
     window.addEventListener('scroll',positionMenu,true);window.addEventListener('resize',positionMenu);
     return()=>{window.removeEventListener('scroll',positionMenu,true);window.removeEventListener('resize',positionMenu);};
   },[open]);
@@ -37,7 +39,28 @@ export function TaskMenu({ title, children }: { title: string; children: ReactNo
     document.addEventListener('keydown', escape, true);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape, true); };
   }, [open]);
-  return <div className="relative shrink-0" ref={root}><button ref={trigger} type="button" aria-label={`More options for ${title}`} aria-expanded={open} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setOpen(v => !v)}><MoreHorizontal size={20}/></button>
-    {presence.mounted && createPortal(<div ref={popup} inert={presence.leaving} style={position} className={`pop pop-from-top fixed z-50 grid min-w-44 max-w-60 gap-1 rounded-xl border border-border bg-surface p-2 text-left text-sm shadow-lg ${presence.leaving ? 'pop-closed' : ''}`} onClick={() => setOpen(false)}>{children}</div>,document.body)}
+  /** Arrow keys and Tab move through the items; Tab past either end goes back to the card. */
+  function moveFocus(e: ReactKeyboardEvent<HTMLDivElement>) {
+    // Keys pressed here also bubble through React to the panel around the menu's button.
+    e.stopPropagation();
+    const items = [...popup.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const last = items.length - 1;
+    if (e.key === 'Tab') {
+      if (e.shiftKey ? at > 0 : at < last) return;
+      // Forward, the browser then tabs on from the menu's button; backward, it stays there.
+      if (e.shiftKey) e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+      return;
+    }
+    const to = e.key === 'ArrowDown' ? (at < last ? at + 1 : 0) : e.key === 'ArrowUp' ? (at > 0 ? at - 1 : last)
+      : e.key === 'Home' ? 0 : e.key === 'End' ? last : undefined;
+    if (to === undefined) return;
+    e.preventDefault();
+    items[to]?.focus();
+  }
+  return <div className="relative shrink-0" data-no-drag ref={root}><button ref={trigger} type="button" aria-label={`More options for ${title}`} aria-expanded={open} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setOpen(v => !v)}><MoreHorizontal size={20}/></button>
+    {presence.mounted && createPortal(<div ref={popup} role="group" aria-label={`Options for ${title}`} onKeyDown={moveFocus} onClickCapture={() => trigger.current?.focus({ preventScroll: true })} inert={presence.leaving} style={position} className={`pop pop-from-top fixed z-50 grid min-w-44 max-w-60 gap-1 rounded-xl border border-border bg-surface p-2 text-left text-sm shadow-lg ${presence.leaving ? 'pop-closed' : ''}`} onClick={() => setOpen(false)}>{children}</div>,document.body)}
   </div>;
 }
