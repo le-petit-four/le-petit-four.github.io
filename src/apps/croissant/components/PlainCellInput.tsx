@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useImperativeHandle, type Ref } from 'react';
 import type { CellInputHandle } from './cellInputHandle';
+import { isImeKey } from '../../../shared/ime';
 
 interface PlainCellInputProps {
   value: string;
@@ -50,6 +51,8 @@ export default function PlainCellInput({ value, onChange, onEnter, onBackspaceEm
   }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // An input method owns Enter, Escape and the arrows while it is composing.
+    if (isImeKey(e)) return;
     // Enter (no Shift) = create new cell below and move focus
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -59,7 +62,7 @@ export default function PlainCellInput({ value, onChange, onEnter, onBackspaceEm
     // Backspace in an empty cell deletes it (not on auto-repeat, so holding
     // Backspace to clear a cell does not go on to delete the cells above).
     if (
-      e.key === 'Backspace' && !e.repeat && !e.nativeEvent.isComposing &&
+      e.key === 'Backspace' && !e.repeat &&
       !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey &&
       e.currentTarget.value === '' && onBackspaceEmpty?.()
     ) {

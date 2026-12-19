@@ -8,6 +8,7 @@ import {
   withoutCell,
   type FocusRequest,
 } from './emptyCellBackspace';
+import type { EngineMessage } from '../engine/engineMessage';
 import type { SampleCellSpec } from './samples';
 
 export type CellType = 'math' | 'text' | 'plain';
@@ -30,7 +31,7 @@ export interface MathCellItem extends BaseCellItem {
   plotType?: 'explicit-y' | 'explicit-x' | 'implicit';
   color: string;
   isNew?: boolean;
-  error?: string;
+  error?: EngineMessage;
   isMatrix?: boolean;
   isVector?: boolean;
   isConstantVector?: boolean;
@@ -40,7 +41,7 @@ export interface MathCellItem extends BaseCellItem {
   vectorLengthMode?: 'grid-relative' | 'absolute';
   vectorNormalize?: boolean;
   /** Set when the cell is valid but shown only (not evaluated or drawn). */
-  displayOnly?: string;
+  displayOnly?: EngineMessage;
   /** Full parse result for the current latex, reused by the graph canvas. */
   parsed?: ParseResult;
 }

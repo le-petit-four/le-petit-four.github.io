@@ -3,12 +3,16 @@ import { button } from './controls';
 import { formatDate } from './calendarDates';
 import { collectionDays, isStep, type MacaronDocument } from '../model/day';
 import { taskTitle } from './taskTitle';
+import { useLocale } from '../../../shared/i18n/LocaleContext';
+import { useMessages } from '../messages';
 
 export function Collection({ doc, selectedDate, onSelect, onOpenDay }: {doc:MacaronDocument;onOpenDay:(date:string)=>void;selectedDate:string|null;onSelect:(date:string|null)=>void}) {
+  const m = useMessages();
+  const locale = useLocale();
   const boxes=collectionDays(doc);
   const selected=boxes.find(box=>box.date===selectedDate);
-  return <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5" aria-label="Collection of accomplishments">
-    <p className="mb-4 text-sm text-text-secondary">Today’s box updates as you work. Open a past box to correct its record.</p>
+  return <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5" aria-label={m.collection.label}>
+    <p className="mb-4 text-sm text-text-secondary">{m.collection.note}</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {boxes.map(box=>{
         const live=box.date===doc.day.date&&!box.closed;
@@ -21,16 +25,16 @@ export function Collection({ doc, selectedDate, onSelect, onOpenDay }: {doc:Maca
             })}
             {box.completions.filter(c=>!box.slots.includes(c.taskId)).map(c=><BoxMacaron key={c.id} step={isStep(doc,c.taskId)} done small overhead flavour={c.flavour}/>)}
           </div>
-          <span className="block font-serif text-lg">{formatDate(box.date)}</span>
-          <span className="text-sm text-text-secondary">{box.completions.length} accomplished</span>
-          {live&&<span className="ml-2 rounded-full bg-pistache/10 px-2 py-1 text-xs text-pistache">Live today</span>}
+          <span className="block font-serif text-lg">{formatDate(box.date, locale)}</span>
+          <span className="text-sm text-text-secondary">{m.collection.count(box.completions.length)}</span>
+          {live&&<span className="ml-2 rounded-full bg-pistache/10 px-2 py-1 text-xs text-pistache">{m.collection.live}</span>}
         </button>;
       })}
     </div>
-    {selected&&<div className="mt-4 rounded-xl border border-border bg-background p-4" aria-label="Collected macarons">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-serif text-xl">{formatDate(selected.date)}</h2><button className={button} onClick={()=>onOpenDay(selected.date)}>Open box</button></div>
+    {selected&&<div className="mt-4 rounded-xl border border-border bg-background p-4" aria-label={m.collection.selected}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-serif text-xl">{formatDate(selected.date, locale)}</h2><button className={button} onClick={()=>onOpenDay(selected.date)}>{m.openBox}</button></div>
       <ul className="mt-2 space-y-1">{selected.completions.map(c=><li key={c.id} className="flex items-center gap-2 break-words"><BoxMacaron step={isStep(doc,c.taskId)} done small overhead flavour={c.flavour}/>{taskTitle(c.title)}</li>)}</ul>
-      {!selected.completions.length&&<p className="text-sm text-text-secondary">No accomplishments recorded.</p>}
+      {!selected.completions.length&&<p className="text-sm text-text-secondary">{m.collection.empty}</p>}
     </div>}
   </section>;
 }

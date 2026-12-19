@@ -4,6 +4,7 @@ import type { Flavour } from '../model/day';
 import { BoxMacaron } from './BoxMacaron';
 import { button, primary } from './controls';
 import { taskTitle } from './taskTitle';
+import { useMessages } from '../messages';
 
 /** A question the page asks before a change that is hard to take back. */
 export interface Question {
@@ -21,6 +22,7 @@ export interface Question {
 export function ConfirmDialog({ question, onCancel, onConfirm }: {
   question: Question; onCancel: () => void; onConfirm: () => void;
 }) {
+  const m = useMessages();
   const dialog=useRef<HTMLDialogElement>(null);
   const confirm=useRef<HTMLButtonElement>(null);
   useLayoutEffect(()=>{
@@ -30,7 +32,7 @@ export function ConfirmDialog({ question, onCancel, onConfirm }: {
     confirm.current?.focus({preventScroll:true});
     return()=>{if(element.open)element.close();};
   },[]);
-  const { title, description, confirmLabel, cancelLabel='Cancel', danger, subject } = question;
+  const { title, description, confirmLabel, cancelLabel=m.cancel, danger, subject } = question;
   return <dialog ref={dialog} aria-labelledby="confirm-title" aria-describedby="confirm-description"
     onCancel={e=>{e.preventDefault();onCancel();}}
     onKeyDown={e=>{

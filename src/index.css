@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  /* Controls use the system UI face; Fraunces (--font-serif) is for headings. */
+  /* Controls use the system UI face; Fraunces (--font-serif) is for headings.
+     Fraunces and JetBrains Mono are served by the site (main.tsx). */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* "Shop window", the default light theme. See docs/brand.md. */
   --color-background: #fbf5ea;
@@ -457,4 +458,27 @@
     transition-duration: 0s;
     transition-delay: 0s;
   }
+}
+
+/* Chinese. Fraunces has no Chinese glyphs, so headings take the system sans at
+   a heavier weight while Latin names stay in Fraunces. Dense characters want
+   more room between lines, and neither slant nor letter spacing. Outside any
+   layer, so these win over utility classes; `:lang()` reads the nearest
+   `lang`, so a name marked lang="fr" keeps its own style. */
+:root:lang(zh) {
+  --font-sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-serif: "Fraunces Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --text-xs--line-height: 1.5;
+  --text-sm--line-height: 1.6;
+  --text-base--line-height: 1.65;
+  text-autospace: normal;
+}
+.font-serif:lang(zh) {
+  font-weight: 600;
+}
+.italic:lang(zh) {
+  font-style: normal;
+}
+[class*="tracking-"]:lang(zh) {
+  letter-spacing: normal;
 }

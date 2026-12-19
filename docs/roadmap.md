@@ -14,6 +14,10 @@ choices are in [its own page](macaron.md). Bugs and limitations are in
   cannot be undone today.
 - **The same data on two devices.** Accounts and sync, as a later trial, after
   the local version has been used for a while.
+- **Languages.** English, Simplified Chinese and French as the first group.
+  The routes, the switcher, the landing page and Macaron are built but
+  unlisted. Next: listing the languages, then Croissant. A fluent reader
+  reviews each language.
 - **Macaron.** A daily planning box and dated record of effort. The first
   version is built; refine it through use. See [Macaron](macaron.md) for how
   it behaves and why.
@@ -49,7 +53,7 @@ Most of the interactive items wait on the first one.
 Facts that any design has to live with.
 
 - GitHub Pages is static. Anything shared between devices needs a hosted
-  service, and a path that is not in `ROUTES` returns HTTP 404, so anything
+  service, and a path that is not in `PAGES` returns HTTP 404, so anything
   addressed in the URL needs a query, a hash or a listed route.
 - Browser storage is fragile: Safari can clear script-written storage after
   about a week without a visit. Cookies are sent with every request and hold
@@ -73,5 +77,8 @@ longer holds, or a new design makes the question different, reopen it.
 | | The user's own storage (a GitHub Gist, a cloud drive) | The site holds no user data, but OAuth still needs a small proxy. |
 | | Local-first sync with a CRDT | More moving parts than single-user documents need. |
 | | Firebase | Listed beside Supabase; no reason recorded. Supabase was preferred for Postgres, row-level security and easy export. |
+| Language in the path, `/zh-cn/` and `/fr/`, English without a prefix (2026-12-19) | A cookie or `localStorage` alone | A link keeps its language, each language can be found by search, and there is no server to read a cookie. |
+| | A subdomain or site per language | It would split Macaron's saved data by address. |
+| Typed message files in the code (2026-12-19) | Lingui, i18next, Paraglide | No dependency, and a missing translation fails the typecheck. Reconsider with outside translators or more languages. |
 | ML demonstrations as their own app (2026-11-29) | Inside Croissant | Asked for that way; no reason recorded beyond keeping the grapher apart. |
 | The Marching Squares CPU plotter for implicit curves was removed | Keeping it beside the shader | No reason recorded. |

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Download, HardDrive, Upload } from 'lucide-react';
+import { useMessages } from '../messages';
 
 // The shared button style, a size smaller on phones.
 const backupButton = 'flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs font-medium'
@@ -12,38 +13,36 @@ const backupButton = 'flex items-center gap-1 rounded-lg border border-border bg
  * behind a toggle so the daily box stays near the top of the page.
  */
 export function StorageNotice({ importError, onExport, onImport }: {
-  importError: string;
+  importError: boolean;
   onExport: () => void;
   onImport: (file: File) => void;
 }) {
+  const m = useMessages();
   const [expanded, setExpanded] = useState(false);
   const backupInput = useRef<HTMLInputElement>(null);
-  return <section aria-label="Local storage and backups"
+  return <section aria-label={m.storage.label}
     className="flex flex-col gap-2 rounded-xl border border-crust/40 bg-crust/5 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
     <div className="flex min-w-0 items-start gap-2 sm:flex-[1_1_20rem]">
       <HardDrive size={17} className="mt-0.5 shrink-0 text-primary"/>
       <div id="macaron-storage-details" className="min-w-0 text-xs text-text-secondary">
-        <strong className="text-text-primary">Early preview · Local storage only.</strong>{' '}
+        <strong className="text-text-primary">{m.storage.title}</strong>{' '}
         <span className={expanded ? '' : 'hidden sm:inline'}>
-          Your tasks are saved in this browser profile for this website (IndexedDB), not in an account.
-          They do not sync across devices, browsers or site addresses.
-          Clearing site data or using private browsing can erase them.
-          Export a backup before switching devices, clearing data or trying new versions.
+          {m.storage.details}
         </span>
         <button type="button" aria-expanded={expanded} aria-controls="macaron-storage-details"
           className="rounded px-1 font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary sm:hidden"
           onClick={() => setExpanded(v => !v)}>
-          {expanded ? 'Show less' : 'Why it matters'}
+          {expanded ? m.storage.less : m.storage.more}
         </button>
       </div>
     </div>
     <div className="flex flex-wrap gap-1">
-      <button className={backupButton} onClick={onExport}><Download size={15}/>Export backup</button>
-      <button className={backupButton} onClick={() => backupInput.current?.click()}><Upload size={15}/>Restore backup</button>
-      <input ref={backupInput} aria-label="Restore Macaron backup file" type="file"
+      <button className={backupButton} onClick={onExport}><Download size={15}/>{m.storage.exportBackup}</button>
+      <button className={backupButton} onClick={() => backupInput.current?.click()}><Upload size={15}/>{m.storage.restoreBackup}</button>
+      <input ref={backupInput} aria-label={m.storage.file} type="file"
         accept="application/json,text/plain,.json,.txt" className="hidden"
         onChange={e => { const file = e.target.files?.[0]; if (file) onImport(file); e.target.value = ''; }}/>
     </div>
-    {importError && <p role="alert" className="w-full text-xs text-framboise">{importError}</p>}
+    {importError && <p role="alert" className="w-full text-xs text-framboise">{m.storage.importFailed}</p>}
   </section>;
 }

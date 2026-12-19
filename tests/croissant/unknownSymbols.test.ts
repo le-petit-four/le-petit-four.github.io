@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseExpression } from '../../src/apps/croissant/engine/evaluator';
+import { describeEngineMessage } from '../../src/apps/croissant/messages/engineMessages';
 import { compileToGLSL } from '../../src/apps/croissant/engine/glsl-compiler';
 
 describe('unknown constants are reported, not silently dropped', () => {
@@ -11,7 +12,7 @@ describe('unknown constants are reported, not silently dropped', () => {
     ['y=\\sin(x)+\\theta', /Unknown constant θ /],
     ['y=\\phi', /Unknown constant φ /], // not the golden ratio
   ])('%s', (latex, message) => {
-    expect(parseExpression(null, latex).error).toMatch(message);
+    expect(describeEngineMessage(parseExpression(null, latex).error!)).toMatch(message);
   });
 
   it.each([['y=\\pi x+e'], ['y=\\tau x'], ['y=\\sin(x)+\\operatorname{erf}(x)'], ['x^2+y^2=4']])(
@@ -40,7 +41,7 @@ describe('a function with no argument is an empty function, not a constant', () 
     ['y=\\sin^2', 'sin'],
     ['y=\\sin\\cos x', 'sin'],
   ])('%s', (latex, name) => {
-    expect(parseExpression(null, latex).error).toBe(`Empty function: ${name} needs an argument`);
+    expect(parseExpression(null, latex).error).toEqual({ code: 'empty-function', name });
   });
 
   it.each([['y=\\sin x'], ['y=\\sin(x)'], ['y=\\sin^2(x)'], ['y=\\ln x+\\cos(2x)']])(
@@ -53,5 +54,5 @@ describe('a function with no argument is an empty function, not a constant', () 
 
 it('a prefix function before its operand is a call, and alone is empty', () => {
   expect(parseExpression(null, 'y=\\operatorname{erf}x').error).toBeUndefined();
-  expect(parseExpression(null, 'y=\\operatorname{erf}').error).toBe('Empty function: erf needs an argument');
+  expect(parseExpression(null, 'y=\\operatorname{erf}').error).toEqual({ code: 'empty-function', name: 'erf' });
 });

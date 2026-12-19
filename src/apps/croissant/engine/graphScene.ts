@@ -3,6 +3,7 @@ import type { EvalFunction } from 'mathjs';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { parseExpression, type ParseResult } from './evaluator';
 import { compileToGLSL, IMPLICIT_GLSL_VAR, type CompiledExpression } from './glsl-compiler';
+import type { EngineMessage } from './engineMessage';
 import type { DomainConstraint } from './algebra';
 import { resolveVisibleColor } from './colorUtils';
 
@@ -36,7 +37,7 @@ export interface SceneExplicit {
 export interface GraphScene {
   glslCompiled: CompiledExpression[];
   /** Cells whose implicit equation could not be compiled to GLSL, with the reason. */
-  glslErrors: Record<string, string>;
+  glslErrors: Record<string, EngineMessage>;
   cpuVectors: SceneVector[];
   cpuMatrices: SceneMatrix[];
   cpuExplicit: SceneExplicit[];
@@ -139,7 +140,7 @@ export function buildGraphScene(expressions: CellItem[], theme: string | undefin
         const glsl = compileToGLSL(parsed.implicitNode ?? parsed.node, IMPLICIT_GLSL_VAR);
         scene.glslCompiled.push({ id: e.id, glsl, color: hexToRgb(itemColor) });
       } catch (err) {
-        scene.glslErrors[e.id] = `Cannot draw on the GPU: ${err instanceof Error ? err.message : String(err)}`;
+        scene.glslErrors[e.id] = { code: 'gpu', detail: err instanceof Error ? err.message : String(err) };
       }
     }
   }

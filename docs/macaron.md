@@ -46,6 +46,10 @@ views are:
 | Ideas · *Le Carnet d'idées* | A writing notebook. |
 
 A title is in plain English, with the French name after it as a subtitle.
+Chinese keeps the French subtitle; French uses the French name as the title.
+The language links are in the footer, and changing language keeps the open
+view, panel and drafts. The words chosen for each place are listed at the top
+of `messages/zhCn.ts` and `messages/fr.ts`.
 
 **The focus box.** A new day has three places. A tab of two chevrons on the
 box's lower edge adds or removes a row of three, by click or by drag (with a

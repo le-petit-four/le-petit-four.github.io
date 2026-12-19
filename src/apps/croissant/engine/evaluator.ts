@@ -1,7 +1,8 @@
 import { parse } from './mathjsInstance';
 import type { MathNode, SymbolNode as MathSymbolNode, ConstantNode as MathConstantNode, OperatorNode as MathOperatorNode, AssignmentNode as MathAssignmentNode, FunctionNode as MathFunctionNode, ArrayNode as MathArrayNode } from 'mathjs';
 import type { ExprNode } from './ast';
-import { mathJSONToMathJS, formatCortexError, isPlaceholderOrTransientToken, bareFunctionName, emptyFunctionMessage, isPrefixFunctionSymbol } from './mathjson';
+import { mathJSONToMathJS, cortexError, isPlaceholderOrTransientToken, bareFunctionName, isPrefixFunctionSymbol } from './mathjson';
+import { EngineError, type EngineMessage, type NotEvaluated } from './engineMessage';
 import { transformEquation, type DomainConstraint } from './algebra';
 import { ce } from './computeEngine';
 
@@ -139,15 +140,9 @@ export function findUnknownSymbols(node: MathNode): string[] {
   return unknown;
 }
 
-/** "Unknown constant a (...)" / "Unknown constants a, b (...)", Greek names as letters. */
-export function unknownSymbolsMessage(names: readonly string[]): string {
-  const shown = names.map((n) => GREEK_DISPLAY[n] ?? n).join(', ');
-  return `Unknown constant${names.length > 1 ? 's' : ''} ${shown} (x, y, π, e, τ only for now)`;
-}
-
 export interface ParseResult {
   node: ExprNode;
-  error?: string;
+  error?: EngineMessage;
   isMatrix?: boolean;
   isVector?: boolean;
   /** True if 2D vector expression is free of x, y variables and evaluates to a constant numerical vector */
@@ -162,7 +157,7 @@ export interface ParseResult {
    * (integrals, derivatives, limits, sums, determinants, 3D vectors, 3x3
    * matrices). Not an error.
    */
-  displayOnly?: string;
+  displayOnly?: EngineMessage;
   /** Simplified residual F(x, y) of an implicit equation F = 0, for the GLSL compiler. */
   implicitNode?: ExprNode;
   mathJSON?: any;
@@ -206,15 +201,15 @@ function isMissingArgument(arg: unknown): boolean {
   return Array.isArray(arg) && arg[0] === 'Error' && JSON.stringify(arg[1]) === JSON.stringify("'missing'");
 }
 
-function detectMathJSONError(json: any): string | null {
+function detectMathJSONError(json: any): EngineMessage | null {
   if (!json) return null;
 
   if (typeof json === 'string') {
     if (isPlaceholderOrTransientToken(json)) {
-      return 'Incomplete expression or missing argument';
+      return { code: 'incomplete' };
     }
     const fn = bareFunctionName(json);
-    return fn ? emptyFunctionMessage(fn) : null;
+    return fn ? { code: 'empty-function', name: fn } : null;
   }
 
   if (Array.isArray(json)) {
@@ -222,17 +217,17 @@ function detectMathJSONError(json: any): string | null {
     const op = json[0];
 
     if (isPlaceholderOrTransientToken(op)) {
-      return 'Incomplete expression or missing argument';
+      return { code: 'incomplete' };
     }
 
     if (op === 'Error' || op === 'ErrorCode') {
-      return formatCortexError(json);
+      return cortexError(json);
     }
 
     // sin() and sin^2 with nothing after: the call exists but its argument
     // is Cortex's 'missing' error or a placeholder token.
     const fn = bareFunctionName(op);
-    if (fn && json.length === 2 && isMissingArgument(json[1])) return emptyFunctionMessage(fn);
+    if (fn && json.length === 2 && isMissingArgument(json[1])) return { code: 'empty-function', name: fn };
 
     // The head is a function name by position, not a bare one.
     for (let i = 1; i < json.length; i++) {
@@ -242,16 +237,16 @@ function detectMathJSONError(json: any): string | null {
       if (childErr) return childErr;
     }
   } else if (typeof json === 'object') {
-    if (json.error) return String(json.error);
+    if (json.error) return { code: 'syntax', cortex: String(json.error) };
     if (json.sym && isPlaceholderOrTransientToken(json.sym)) {
-      return 'Incomplete expression or missing argument';
+      return { code: 'incomplete' };
     }
   }
 
   return null;
 }
 
-const DISPLAY_ONLY_HEADS: Record<string, string> = {
+const DISPLAY_ONLY_HEADS: Record<string, NotEvaluated> = {
   Integrate: 'integrals',
   D: 'derivatives',
   Derivative: 'derivatives',
@@ -286,7 +281,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
     if (latex && latex.trim() !== '' && hasUnbalancedLatexBrackets(latex)) {
       return {
         node: { type: 'Constant', value: 0 },
-        error: 'Unbalanced or missing closing brackets'
+        error: { code: 'unbalanced-brackets' }
       };
     }
 
@@ -301,7 +296,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       return {
         node: { type: 'Constant', value: 0 },
         mathJSON,
-        displayOnly: `Display only: ${DISPLAY_ONLY_HEADS[displayOnlyHead]} are not evaluated yet`,
+        displayOnly: { code: 'not-evaluated', what: DISPLAY_ONLY_HEADS[displayOnlyHead] },
       };
     }
 
@@ -355,8 +350,8 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
           mathjsString,
           mathJSON,
           displayOnly: isVectorShape
-            ? `Display only: ${rows.length}D vectors are not drawn (2D only)`
-            : `Display only: ${rows.length}×${cols} matrices are not drawn (2×2 only)`,
+            ? { code: 'vector-size', size: rows.length }
+            : { code: 'matrix-size', rows: rows.length, cols },
         };
       }
     }
@@ -369,7 +364,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
         node: convertMathJsToExpr(rootNode),
         mathjsString,
         mathJSON,
-        error: unknownSymbolsMessage(unknownSymbols),
+        error: { code: 'unknown-symbols', names: unknownSymbols.map((n) => GREEK_DISPLAY[n] ?? n) },
       };
     }
 
@@ -433,7 +428,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       if (evalErr.message && !evalErr.message.includes('Undefined symbol')) {
         return {
            node: { type: 'Constant', value: 0 },
-           error: evalErr.message,
+           error: { code: 'other', detail: evalErr.message },
         };
       }
     }
@@ -458,7 +453,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
   } catch (error: any) {
     return {
       node: { type: 'Constant', value: 0 },
-      error: error.message || 'Unknown error'
+      error: error instanceof EngineError ? error.detail : { code: 'other', detail: error.message || '' }
     };
   }
 }

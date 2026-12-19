@@ -51,7 +51,8 @@ src/
   main.tsx, App.tsx    entry point and routes (each app is a lazy route)
   index.css            theme tokens and global styles, shared by every page
   site/                the Petit Four landing page
-  shared/              used by more than one part: logos/, motion/, theme.ts
+  shared/              used by more than one part: logos/, motion/, i18n/,
+                       theme.ts, ime.ts
   apps/croissant/      the grapher: CroissantApp.tsx (the page), engine/
                        (no React), components/, hooks/
   apps/macaron/        daily planning page, model, storage and components
@@ -59,8 +60,8 @@ tests/<app>/           tests for each app; tests/shared/ for src/shared/
 ```
 
 A new app gets `src/apps/<name>/` with its page component, a lazy route in
-`src/App.tsx`, an entry in `ROUTES` (`scripts/spa-routes.mjs`), a tile on the
-landing page and `tests/<name>/`.
+`src/App.tsx`, an entry in `PAGES` and `PAGE_META`
+(`src/shared/i18n/pageMeta.ts`), a tile on the landing page and `tests/<name>/`.
 
 `src/shared/theme.ts` applies the theme before the first render. The theme
 is saved inside Croissant's visual settings (the only place to change it);
@@ -129,9 +130,24 @@ Do not assume these exist, whatever the docs or roadmap say:
 - The Geometry and Sets tabs are placeholders.
 - No symbolic calculus. Integrals, sums, limits and derivatives are display
   only.
+- Croissant is not translated. The landing page and Macaron are in English,
+  Simplified Chinese (`/zh-cn/`) and French (`/fr/`); under those addresses
+  Croissant shows English text. Until `LANGUAGES_OPEN`
+  (`src/shared/i18n/locale.ts`) is true, only the dev server offers them.
 
 ## Conventions
 
+- **The engine returns codes, not sentences.** An error or note on a cell is
+  an `EngineMessage` (`engine/engineMessage.ts`); its wording is in
+  `messages/engineMessages.ts`.
+- **Interface text is never an identifier.** Views, filters and saved values
+  have ids with a label beside them, so labels can be translated. Use
+  `plural()` for counts, not `n === 1`, and pass the page's locale to `Intl`.
+- **Macaron's text is in `src/apps/macaron/messages/`**, in all three
+  languages; `en.ts` sets the shape. Write whole sentences with parameters,
+  never joined pieces, and no text in components or `model/`.
+- **Enter and Escape may belong to an input method.** In a text field's key
+  handler, return early on `isImeKey(e)` (`src/shared/ime.ts`).
 - **One compute engine.** Import `ce` from `src/apps/croissant/engine/computeEngine.ts`.
   Never call `new ComputeEngine()`; a test enforces this.
 - **Import MathLive through `src/apps/croissant/engine/mathliveSetup.ts`**, not `'mathlive'`
@@ -166,8 +182,12 @@ Do not assume these exist, whatever the docs or roadmap say:
   once already.
 - **Keep row callbacks stable.** `ExpressionRow` is memoized; pass callbacks
   that take the cell id rather than new inline closures per render.
-- **A new route** needs adding to `ROUTES` in `scripts/spa-routes.mjs` too,
-  or a direct visit to it returns HTTP 404.
+- **A new route** needs adding to `PAGES` and `PAGE_META` in
+  `src/shared/i18n/pageMeta.ts`, or a direct visit to it returns HTTP 404.
+  Titles come from there too; pages do not set `document.title`.
+- **Link inside the site with `localePath(locale, '/macaron')`**, or the link
+  drops the language. `useLocation()` inside a route has no language in it, so
+  a page keeps its state when the language changes.
 - **Macaron's saved document is people's only copy.** A changed or new field
   in `src/apps/macaron/model/day.ts` also needs `isDocument` (`storage.ts`),
   and a shape old documents do not have needs a version bump and migration.

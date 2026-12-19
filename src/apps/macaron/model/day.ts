@@ -269,7 +269,7 @@ export type Action =
   | { type: 'delete'; id: string }
   | PlanningAction
   | { type: 'idea'; id: string; title: string }
-  | { type: 'promoteIdea'; id: string; taskId: string; flavour?: Flavour }
+  | { type: 'promoteIdea'; id: string; taskId: string; flavour?: Flavour; /** The task's title when the note has none. */ untitled?: string }
   | { type: 'removeIdea'; id: string }
   | RecordAction
   /** `place` puts an added accomplishment in an empty focus place of that day. */
@@ -371,7 +371,7 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
       const idea = doc.ideas.find(i => i.id === action.id);
       if (!idea || idea.taskId || tasks.some(t => t.id === action.taskId)) return doc;
       const flavour = action.flavour ?? chooseNewFlavour(doc,0);
-      return { ...doc, lastFlavour: flavour, ideas: doc.ideas.map(i => i.id === idea.id ? { ...i, taskId: action.taskId } : i), tasks: [...tasks, { id: action.taskId, title: idea.title.trim() || 'Untitled idea', notes: idea.body, flavour, done: false }] };
+      return { ...doc, lastFlavour: flavour, ideas: doc.ideas.map(i => i.id === idea.id ? { ...i, taskId: action.taskId } : i), tasks: [...tasks, { id: action.taskId, title: idea.title.trim() || action.untitled || 'Untitled idea', notes: idea.body, flavour, done: false }] };
     }
     case 'removeIdea': return { ...doc, ideas: doc.ideas.filter(i => i.id !== action.id) };
     case 'move': {

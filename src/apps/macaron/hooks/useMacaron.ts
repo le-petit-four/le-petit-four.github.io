@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { chooseNewFlavour, emptyDocument, localDate, migrateDocument, rollDay, updateDocument } from '../model/day';
 import type { Action, MacaronDocument, StoredDocument } from '../model/day';
-import { ConflictError, loadDocument, saveDocument } from '../model/storage';
+import { ConflictError, loadDocument, saveDocument, StorageError, type StorageProblem } from '../model/storage';
 
 export function useMacaron() {
   const [doc, setDoc] = useState<MacaronDocument | null>(null);
-  const [error, setError] = useState<{ text: string; conflict: boolean } | null>(null);
+  const [error, setError] = useState<StorageProblem | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const writes = useRef<Promise<void>>(Promise.resolve());
@@ -23,7 +23,7 @@ export function useMacaron() {
     loadDocument().then(saved => {
       if (active) adopt(saved);
     }).catch(reason => {
-      if (active) setError({ text: reason instanceof Error ? reason.message : 'Could not load storage.', conflict: false });
+      if (active) setError(reason instanceof StorageError ? reason.problem : 'load');
     });
     return () => { active = false; };
   }, [loadAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,7 +64,7 @@ export function useMacaron() {
       // Every open tab starts the new day. With nothing of the user's to lose, take the other tab's.
       if (conflict && !edited.current && await loadSaved()) return;
       if (current !== revision.current) return;
-      setError({ text: conflict ? reason.message : 'Changes could not be saved on this device. Keep this page open and retry.', conflict });
+      setError(conflict ? 'conflict' : 'save');
       setSaving(false);
     });
   }
@@ -127,7 +127,7 @@ export function useMacaron() {
   }
 
   return {
-    doc, error: error?.text ?? null, conflict: !!error?.conflict, saving, dispatch,
+    doc, error, conflict: error === 'conflict', saving, dispatch,
     replace: (next: StoredDocument) => {
       edited.current = true;
       persist(rollDay(migrateDocument(next), localDate()));

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { compile } from 'mathjs';
 import { parseExpression } from '../../src/apps/croissant/engine/evaluator';
+import { describeEngineMessage } from '../../src/apps/croissant/messages/engineMessages';
 import { compileToGLSL } from '../../src/apps/croissant/engine/glsl-compiler';
 import { TEMPLATE_OPTIONS } from '../../src/apps/croissant/components/templateOptions';
 
@@ -10,7 +11,7 @@ describe('C: every math template inserts without an error', () => {
       const res = parseExpression(null, tpl.latex!);
       expect(res.error).toBeUndefined();
       if (tpl.displayOnly) {
-        expect(res.displayOnly).toMatch(/^Display only: /);
+        expect(describeEngineMessage(res.displayOnly!)).toMatch(/^Display only: /);
       } else {
         expect(res.displayOnly).toBeUndefined();
         expect(res.mathjsString).toBeTruthy();

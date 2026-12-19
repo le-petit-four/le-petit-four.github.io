@@ -6,6 +6,8 @@ import { BoxMacaron } from './BoxMacaron';
 import { shortDate } from './calendarDates';
 import { smallButton } from './controls';
 import { taskTitle } from './taskTitle';
+import { useLocale } from '../../../shared/i18n/LocaleContext';
+import { useMessages } from '../messages';
 
 interface PastProps {
   day: Day;
@@ -17,11 +19,13 @@ interface PastProps {
 }
 
 function Mark({ task, doneOn, onMark }: { task: Task } & Pick<PastProps, 'doneOn' | 'onMark'>) {
+  const m = useMessages();
+  const locale = useLocale();
   const later = task.done ? undefined : doneOn(task.id);
-  if (later) return <span className="px-2 py-1 text-xs text-text-secondary">Done {shortDate(later)}</span>;
+  if (later) return <span className="px-2 py-1 text-xs text-text-secondary">{m.doneOn(shortDate(later, locale))}</span>;
   return <button type="button" className={smallButton + ' shrink-0'} onClick={() => onMark(task, !task.done)}
-    aria-label={(task.done ? 'Mark not done: ' : 'Mark done: ') + taskTitle(task.title)}>
-    {task.done ? 'Mark not done' : 'Mark done'}
+    aria-label={(task.done ? m.task.markNotDone : m.task.markDone)(taskTitle(task.title))}>
+    {task.done ? m.markNotDone : m.markDone}
   </button>;
 }
 
@@ -49,6 +53,7 @@ export function PastBox({ day, tasks, overhead, landing, flavourFor, doneOn, onM
   landing?: number;
   onAdd: (place: number) => void;
 }) {
+  const m = useMessages();
   const drop = useDroppable({ id: 'focus-box' });
   return <div ref={drop.setNodeRef} className={'rounded-2xl border border-crust/40 bg-crust/10 p-2 shadow-inner sm:p-3 ' + (overhead ? 'mx-auto max-w-[560px]' : '')}>
     <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-background p-2 sm:grid-cols-3">
@@ -59,9 +64,9 @@ export function PastBox({ day, tasks, overhead, landing, flavourFor, doneOn, onM
             <div className={overhead ? 'w-[68%]' : 'w-28 max-w-full'}><BoxMacaron step={!!task.parentId} done={task.done} started={task.started} flavour={flavourFor(task)} overhead={overhead}/></div>
             <span className="mt-1 line-clamp-2 break-words text-sm font-medium">{taskTitle(task.title)}</span>
             <Mark task={task} doneOn={doneOn} onMark={onMark}/>
-          </> : <button type="button" onClick={() => onAdd(index)} aria-label={`Add something done to place ${index + 1}`}
+          </> : <button type="button" onClick={() => onAdd(index)} aria-label={m.box.fillPlace(index + 1)}
             className="flex w-full flex-1 flex-col items-center justify-center gap-2 rounded-xl text-sm text-text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
-            <span className="grid size-16 place-items-center rounded-full border border-dashed border-current"><Plus size={22}/></span>Add something done
+            <span className="grid size-16 place-items-center rounded-full border border-dashed border-current"><Plus size={22}/></span>{m.addSomethingDone}
           </button>}
         </PastPlace>;
       })}

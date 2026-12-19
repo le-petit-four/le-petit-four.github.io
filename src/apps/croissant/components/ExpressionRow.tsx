@@ -13,11 +13,13 @@ import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { GRAPH_COLORS } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
 import { MACARONS, resolveVisibleColor } from '../engine/colorUtils';
+import type { EngineMessage } from '../engine/engineMessage';
+import { describeEngineMessage } from '../messages/engineMessages';
 
 interface ExpressionRowProps {
   expr: CellItem;
   /** Error from the graph canvas (e.g. the GPU shader for this curve failed). */
-  renderError?: string;
+  renderError?: EngineMessage;
   updateExpression: (id: string, latex: string, mathJSON: any) => void;
   updateTextCell?: (id: string, content: string, mode?: 'raw' | 'preview') => void;
   updatePlainCell?: (id: string, content: string) => void;
@@ -689,7 +691,7 @@ const ExpressionRow = memo(({
       {mathExpr && !mathExpr.error && mathExpr.displayOnly && (
         <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-text-secondary">
           <Info size={14} className="shrink-0" />
-          <span className="truncate" title={mathExpr.displayOnly}>{mathExpr.displayOnly}</span>
+          <span className="truncate" title={describeEngineMessage(mathExpr.displayOnly)}>{describeEngineMessage(mathExpr.displayOnly)}</span>
         </div>
       )}
 
@@ -697,14 +699,14 @@ const ExpressionRow = memo(({
         // A warning: a Citron tint under normal text (docs/brand.md), as Citron text is too faint on light themes.
         <div className="row-note-enter mt-1.5 ml-10 flex w-fit max-w-[calc(100%-2.5rem)] items-center gap-1.5 rounded-md border border-citron/40 bg-citron/15 px-1.5 py-0.5 text-xs text-text-primary">
           <AlertCircle size={14} className="shrink-0" />
-          <span className="truncate" title={renderError}>{renderError}</span>
+          <span className="truncate" title={describeEngineMessage(renderError)}>{describeEngineMessage(renderError)}</span>
         </div>
       )}
 
       {mathExpr && mathExpr.error && (
         <div className="row-note-enter flex items-center gap-1.5 mt-1.5 pl-10 text-xs text-framboise font-medium">
           <AlertCircle size={14} className="shrink-0 text-framboise" />
-          <span className="truncate" title={mathExpr.error}>{mathExpr.error}</span>
+          <span className="truncate" title={describeEngineMessage(mathExpr.error)}>{describeEngineMessage(mathExpr.error)}</span>
         </div>
       )}
 

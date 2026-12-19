@@ -1,25 +1,14 @@
-export function formatCortexError(json: any): string {
-  let errorMsg = 'Unknown error';
-  if (typeof json[1] === 'string') {
-    errorMsg = json[1];
-  } else if (Array.isArray(json[1])) {
-    if (json[1][0] === 'ErrorCode' && json[1][1]) {
-      errorMsg = json[1][1];
-    } else {
-      errorMsg = json[1][0] || 'Unknown error';
-    }
-  }
+import { EngineError, type EngineMessage } from './engineMessage';
 
-  // Cortex errors often contain literal single quotes, e.g. "'unexpected-delimiter'"
-  // We also map common machine codes to friendly messages.
-  const rawMsg = errorMsg.replace(/'/g, '');
-  switch (rawMsg) {
-    case 'unexpected-delimiter': return 'Unexpected delimiter';
-    case 'missing': return 'Missing required argument';
-    case 'incompatible-type': return 'Incompatible type or missing structure';
-    case 'expected-closing-delimiter': return 'Expected closing delimiter';
-    default: return rawMsg;
-  }
+/** The message for a Cortex error node, `["Error", ...]`. */
+export function cortexError(json: any): EngineMessage {
+  const inner = json[1];
+  const code = typeof inner === 'string' ? inner
+    : Array.isArray(inner) ? (inner[0] === 'ErrorCode' && inner[1]) || inner[0]
+    : undefined;
+  if (!code) return { code: 'other', detail: '' };
+  // Cortex quotes its codes: "'unexpected-delimiter'".
+  return { code: 'syntax', cortex: String(code).replace(/'/g, '') };
 }
 
 /**
@@ -42,11 +31,6 @@ const FUNCTION_NAMES: Record<string, string> = {
 /** The typed name when `token` is a function name used without an argument. */
 export function bareFunctionName(token: unknown): string | null {
   return typeof token === 'string' && Object.hasOwn(FUNCTION_NAMES, token) ? FUNCTION_NAMES[token] : null;
-}
-
-/** "Empty function: sin needs an argument". */
-export function emptyFunctionMessage(name: string): string {
-  return `Empty function: ${name} needs an argument`;
 }
 
 export function isPlaceholderOrTransientToken(token: any): boolean {
@@ -122,7 +106,7 @@ export function mathJSONToMathJS(json: any): string {
 
   if (typeof json === 'string') {
     if (isPlaceholderOrTransientToken(json)) {
-      throw new Error('Parse error: Incomplete expression or missing argument');
+      throw new EngineError({ code: 'incomplete' });
     }
     // Map CE constants to MathJS constants
     if (json === 'Pi') return 'pi';
@@ -137,7 +121,7 @@ export function mathJSONToMathJS(json: any): string {
     if (json.num) return json.num;
     if (json.sym) {
       if (isPlaceholderOrTransientToken(json.sym)) {
-        throw new Error('Parse error: Incomplete expression or missing argument');
+        throw new EngineError({ code: 'incomplete' });
       }
       if (json.sym === 'Pi') return 'pi';
       if (json.sym === 'ExponentialE') return 'e';
@@ -153,13 +137,12 @@ export function mathJSONToMathJS(json: any): string {
   const op = json[0];
 
   if (typeof op === 'string' && isPlaceholderOrTransientToken(op)) {
-    throw new Error('Parse error: Incomplete expression or missing argument');
+    throw new EngineError({ code: 'incomplete' });
   }
 
   // If the array represents an error
   if (op === 'Error' || op === 'ErrorCode') {
-    const friendlyMsg = formatCortexError(json);
-    throw new Error(`Parse error: ${friendlyMsg}`);
+    throw new EngineError(cortexError(json));
   }
 
   // Intercept dynamically parsed operator names (like log_2 which Cortex might parse as a direct function invocation)
@@ -170,18 +153,18 @@ export function mathJSONToMathJS(json: any): string {
       if (json.length > 1) {
         return `log(${mathJSONToMathJS(json[1])}, ${base})`;
       } else {
-        throw new Error('Parse error: Missing required argument for logarithm');
+        throw new EngineError({ code: 'empty-function', name: 'log' });
       }
     }
     if (/^ln(_.*)?$/.test(op)) {
       if (json.length > 1) {
         return `log(${mathJSONToMathJS(json[1])})`;
       } else {
-        throw new Error('Parse error: Missing required argument for natural logarithm');
+        throw new EngineError({ code: 'empty-function', name: 'ln' });
       }
     }
     if (/^lim(_.*)?$/.test(op)) {
-      throw new Error('Limits not computationally supported yet');
+      throw new EngineError({ code: 'not-evaluated', what: 'limits' });
     }
   }
 
@@ -218,17 +201,17 @@ export function mathJSONToMathJS(json: any): string {
             transformedArgs.push(`log(${args[i+1]}, ${base})`);
             i++; // Consume the next argument for the logarithm
           } else {
-            throw new Error('Parse error: Missing required argument for logarithm');
+            throw new EngineError({ code: 'empty-function', name: 'log' });
           }
         } else if (/^ln(_.*)?$/.test(argStr)) {
           if (i + 1 < args.length) {
             transformedArgs.push(`log(${args[i+1]})`);
             i++;
           } else {
-            throw new Error('Parse error: Missing required argument for natural logarithm');
+            throw new EngineError({ code: 'empty-function', name: 'ln' });
           }
         } else if (/^lim(_.*)?$/.test(argStr)) {
-          throw new Error('Limits not computationally supported yet');
+          throw new EngineError({ code: 'not-evaluated', what: 'limits' });
         } else if (PREFIX_FUNCTION_SYMBOLS[argStr] && i + 1 < args.length) {
           transformedArgs.push(PREFIX_FUNCTION_SYMBOLS[argStr](args[i + 1]));
           i++;
@@ -316,15 +299,15 @@ export function mathJSONToMathJS(json: any): string {
 
     // Calculus / Structure (graceful fallbacks if not supported directly by grapher)
     case 'Integrate':
-      throw new Error('Integration not computationally supported yet');
+      throw new EngineError({ code: 'not-evaluated', what: 'integrals' });
     case 'Derivative':
-      throw new Error('Derivatives not computationally supported yet');
+      throw new EngineError({ code: 'not-evaluated', what: 'derivatives' });
     case 'Sum':
-      throw new Error('Summation not computationally supported yet');
+      throw new EngineError({ code: 'not-evaluated', what: 'sums' });
     case 'Product':
-      throw new Error('Products not computationally supported yet');
+      throw new EngineError({ code: 'not-evaluated', what: 'products' });
     case 'Limit':
-      throw new Error('Limits not computationally supported yet');
+      throw new EngineError({ code: 'not-evaluated', what: 'limits' });
 
 
     // Matrices and Vectors
@@ -401,9 +384,9 @@ export function mathJSONToMathJS(json: any): string {
       return `(2 ^ (${args[0]} / 2) * (pi / 2) ^ ((cos(pi * ${args[0]}) - 1) / 4) * gamma(${args[0]} / 2 + 1))`;
 
     case 'NotEqual':
-      throw new Error('Inequalities (≠) are not drawn');
+      throw new EngineError({ code: 'inequality' });
 
     default:
-      throw new Error(`Unsupported MathJSON operator: ${op}`);
+      throw new EngineError({ code: 'unsupported', name: String(op) });
   }
 }

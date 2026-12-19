@@ -79,10 +79,6 @@ when it is done.
   obligations? Is the box the right form on a phone? Which suggestions in
   Recommended next get skipped? Deleting a task asks first but cannot be undone.
 
-- [ ] **Croissant shows raw Cortex error codes.** Typing `x+` reports
-  "unexpected-operator" under the row and in the Algebra CAS view. Map
-  Cortex's codes to plain sentences, like the existing "Missing required
-  argument".
 - [ ] **Macaron page tests time out under load (noted 2026-12-19).** Three
   tests in `tests/macaron/page.test.tsx` (the details-panel draft test, the
   collection and calendar test, and "clears a detail the user empties")

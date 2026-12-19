@@ -3,6 +3,8 @@ import { Bug, X, ZoomIn, ZoomOut, Maximize2, Minimize2, Sparkles, Filter, Compas
 import VisualAST from './VisualAST';
 import { parseExpression } from '../engine/evaluator';
 import type { ExpressionItem, MathCellItem } from '../hooks/useExpressions';
+import { describeEngineMessage } from '../messages/engineMessages';
+import { isImeKey } from '../../../shared/ime';
 
 interface ASTExplorerPanelProps {
   expressions: ExpressionItem[];
@@ -43,7 +45,7 @@ export default function ASTExplorerPanel({
   // QoL Keyboard Shortcut: Dismiss AST Explorer Panel on Escape keypress
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isImeKey(e)) {
         onClose();
       }
     };
@@ -503,7 +505,7 @@ export default function ASTExplorerPanel({
                         />
                       ) : (
                         <div className="flex items-center justify-center p-6 text-text-secondary/60 text-xs italic bg-surface/60 border rounded-xl shadow-sm">
-                          {expr.error || 'Type a mathematical expression to view its tree structure.'}
+                          {expr.error ? describeEngineMessage(expr.error) : 'Type a mathematical expression to view its tree structure.'}
                         </div>
                       )}
                     </div>

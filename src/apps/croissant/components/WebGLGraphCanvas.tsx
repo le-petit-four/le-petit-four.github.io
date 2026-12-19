@@ -11,6 +11,7 @@ import { prefersReducedMotion } from '../../../shared/motion/reducedMotion';
 
 import { formatNumber } from '../engine/numberFormatter';
 import { computeBackingSize, DEFAULT_MAX_CANVAS_DIM } from '../engine/canvasSizing';
+import type { EngineMessage } from '../engine/engineMessage';
 
 const VS_SOURCE = `
   attribute vec2 a_position;
@@ -37,7 +38,7 @@ interface WebGLGraphCanvasProps {
   updateSetting?: <K extends keyof VisualSettings>(key: K, value: VisualSettings[K]) => void;
   onOpenSettings?: (tab?: 'appearance' | 'animation' | 'grid' | 'vectors' | 'performance') => void;
   /** Called with cell id -> message for implicit curves that cannot be drawn. */
-  onRenderErrors?: (errors: Record<string, string>) => void;
+  onRenderErrors?: (errors: Record<string, EngineMessage>) => void;
 }
 
 export default function WebGLGraphCanvas({
@@ -142,7 +143,7 @@ export default function WebGLGraphCanvas({
   glslCompiledRef.current = glslCompiled;
 
   // Cells whose GLSL compiled but failed in the driver (compile or link).
-  const [shaderFailures, setShaderFailures] = useState<Record<string, string>>({});
+  const [shaderFailures, setShaderFailures] = useState<Record<string, EngineMessage>>({});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -153,8 +154,8 @@ export default function WebGLGraphCanvas({
       gl = canvas.getContext('webgl', { antialias: settings?.antiAliasing ?? true });
       if (!gl) {
         // No WebGL: the overlay still draws; implicit curves cannot.
-        const failures: Record<string, string> = {};
-        for (const expr of glslCompiledRef.current) failures[expr.id] = 'Cannot draw: WebGL is unavailable in this browser';
+        const failures: Record<string, EngineMessage> = {};
+        for (const expr of glslCompiledRef.current) failures[expr.id] = { code: 'no-webgl' };
         setShaderFailures((prev) => (JSON.stringify(prev) === JSON.stringify(failures) ? prev : failures));
         updateView();
         return;
@@ -218,7 +219,7 @@ export default function WebGLGraphCanvas({
     };
 
     let { program } = buildProgram(fsSource);
-    const failures: Record<string, string> = {};
+    const failures: Record<string, EngineMessage> = {};
 
     if (!program) {
       // Find the offending curves one by one, then build without them so the
@@ -230,7 +231,7 @@ export default function WebGLGraphCanvas({
           glCtx.deleteProgram(probe.program);
           return true;
         }
-        failures[expr.id] = `Cannot draw on the GPU: ${probe.log.split('\n')[0].trim() || 'shader error'}`;
+        failures[expr.id] = { code: 'gpu', detail: probe.log.split('\n')[0].trim() };
         return false;
       });
       program = buildProgram(generateFragmentShader(healthy)).program;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyDocument, migrateDocument, updateDocument } from '../../src/apps/macaron/model/day';
-import { isDocument, loadDocument, saveDocument } from '../../src/apps/macaron/model/storage';
+import { ConflictError, isDocument, loadDocument, saveDocument } from '../../src/apps/macaron/model/storage';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -47,7 +47,7 @@ describe('Macaron storage', () => {
     const newer = updateDocument(original, { type: 'add', id: 'new', title: 'Newer task' });
     const stale = updateDocument(original, { type: 'add', id: 'old', title: 'Stale task' });
     const db = fakeIndexedDB(newer);
-    await expect(saveDocument(stale, original)).rejects.toThrow('another tab');
+    await expect(saveDocument(stale, original)).rejects.toThrow(ConflictError);
     expect(db.stored).toEqual(newer);
   });
 

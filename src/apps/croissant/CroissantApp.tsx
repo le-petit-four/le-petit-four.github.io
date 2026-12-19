@@ -20,6 +20,10 @@ import VisualSettingsDrawer from './components/VisualSettingsDrawer';
 import CroissantLogo from '../../shared/logos/CroissantLogo';
 import NewCellPopover from './components/NewCellPopover';
 import AlgebraSandbox from './components/AlgebraSandbox';
+import type { EngineMessage } from './engine/engineMessage';
+import { useLocale } from '../../shared/i18n/LocaleContext';
+import { localePath } from '../../shared/i18n/locale';
+import { isImeKey } from '../../shared/ime';
 
 /** Top padding of MathLive's keyboard frame (`.MLK__backdrop`), outside its reported height. */
 function keyboardFrameTopInset(): number {
@@ -143,8 +147,8 @@ export default function CroissantApp() {
   }, [markCellSeen]);
 
   // Per-cell errors reported by the canvas (implicit curves the GPU cannot draw).
-  const [renderErrors, setRenderErrors] = useState<Record<string, string>>({});
-  const handleRenderErrors = useCallback((errors: Record<string, string>) => {
+  const [renderErrors, setRenderErrors] = useState<Record<string, EngineMessage>>({});
+  const handleRenderErrors = useCallback((errors: Record<string, EngineMessage>) => {
     setRenderErrors((prev) => (JSON.stringify(prev) === JSON.stringify(errors) ? prev : errors));
   }, []);
 
@@ -163,12 +167,8 @@ export default function CroissantApp() {
     setIsSettingsOpen(true);
   }, []);
 
+  const locale = useLocale();
   const [animatingMatrixId, setAnimatingMatrixId] = useState<string | null>(null);
-
-  useEffect(() => {
-    document.title = 'Croissant · Petit Four';
-    return () => { document.title = 'Petit Four'; };
-  }, []);
 
   // Auto-reset matrix animation if active matrix is deleted, hidden, or invalid
   useEffect(() => {
@@ -204,7 +204,7 @@ export default function CroissantApp() {
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isImeKey(e)) {
         if (kv && kv.visible) {
           kv.hide();
         } else {
@@ -322,7 +322,8 @@ export default function CroissantApp() {
   };
 
   return (
-    <div className="flex h-screen w-full bg-background text-text-primary overflow-hidden">
+    // Not translated yet, so its text is English whatever language the address names.
+    <div lang="en-US" className="flex h-screen w-full bg-background text-text-primary overflow-hidden">
       {/* Sidebar */}
       <aside
         style={{ width: `${sidebarWidth}px` }}
@@ -336,7 +337,7 @@ export default function CroissantApp() {
         />
         {/* Brand Header */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-surface/90">
-          <Link to="/" title="Back to Petit Four" className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity">
+          <Link to={localePath(locale, '/')} title="Back to Petit Four" className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity">
             <CroissantLogo
               size={44}
               showText

@@ -6,6 +6,10 @@ import { TaskEditor, type TaskDetails } from './TaskEditor';
 import type { EditorDraft } from './editorDraft';
 import { button, panel, smallButton, TitleForm } from './controls';
 import { taskTitle } from './taskTitle';
+import { shortDateWithYear } from './calendarDates';
+import { isImeKey } from '../../../shared/ime';
+import { useMessages } from '../messages';
+import { useLocale } from '../../../shared/i18n/LocaleContext';
 
 export type Form = { kind: 'already' } | { kind: 'edit'; id: string };
 
@@ -44,15 +48,17 @@ export function DetailsPanel({
   onEditNext: (taskId: string) => void;
   onCycle: () => void;
 }) {
+  const m = useMessages();
+  const locale = useLocale();
   return <aside ref={panelRef}
-    onKeyDown={e => { if (form && e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
-    className={panel + ' min-w-0 border-crust/40'} aria-label={form ? 'Task details' : 'Recommended next'}>
+    onKeyDown={e => { if (form && e.key === 'Escape' && !isImeKey(e)) { e.stopPropagation(); onClose(); } }}
+    className={panel + ' min-w-0 border-crust/40'} aria-label={form ? m.details.heading : m.recommendedNext}>
     {form ? <>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 ref={headingRef} tabIndex={-1} className="font-serif text-xl">
-          {form.kind === 'already' ? 'Already done' : 'Task details'}
+          {form.kind === 'already' ? m.alreadyDone : m.details.heading}
         </h2>
-        <button aria-label="Close task details" className={smallButton} onClick={() => onClose()}><X size={20}/></button>
+        <button aria-label={m.details.close} className={smallButton} onClick={() => onClose()}><X size={20}/></button>
       </div>
       {task && form.kind === 'edit' && <>
         <div className="mb-3 flex items-center gap-2 rounded-xl bg-background p-2">
@@ -69,17 +75,17 @@ export function DetailsPanel({
         {!task.done && <button
           className="mt-4 flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-framboise hover:bg-framboise/10 focus-visible:outline-2 focus-visible:outline-primary"
           onClick={() => onDelete(task.id)}>
-          <Trash2 size={16}/>Delete task
+          <Trash2 size={16}/>{m.deleteTask}
         </button>}
         <p className="mt-2 text-xs text-text-secondary">
-          Close this panel or select another task to keep your draft. Cancel discards it; added steps are saved immediately.
+          {m.details.draftNote}
         </p>
       </>}
-      {form.kind === 'already' && <TitleForm label="Task title" onSave={onAlreadyDone} onCancel={() => onClose()}/>}
+      {form.kind === 'already' && <TitleForm label={m.details.title} onSave={onAlreadyDone} onCancel={() => onClose()}/>}
     </> : <>
       <div className="flex items-center gap-2 text-primary">
         <Sparkles size={16}/>
-        <h2 ref={recommendedHeadingRef} tabIndex={-1} className="font-serif text-xl">Recommended next</h2>
+        <h2 ref={recommendedHeadingRef} tabIndex={-1} className="font-serif text-xl">{m.recommendedNext}</h2>
       </div>
       {!closed && next ? <>
         <div className="mt-3 flex items-center gap-2">
@@ -88,16 +94,16 @@ export function DetailsPanel({
         </div>
         {next.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-text-secondary">{next.notes}</p>}
         <p className="mt-1 text-xs text-text-secondary">
-          {[next.estimateMinutes && next.estimateMinutes + ' min', next.difficulty, next.dueDate && 'Due ' + next.dueDate]
+          {[next.estimateMinutes && m.minutes(next.estimateMinutes), next.difficulty && m.difficulties[next.difficulty], next.dueDate && m.due(shortDateWithYear(next.dueDate, locale))]
             .filter(Boolean).join(' · ')}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button className={button} onClick={() => onEditNext(next.id)}>Edit details</button>
-          <button className={button} disabled={!canCycle} onClick={onCycle}>Something else</button>
+          <button className={button} onClick={() => onEditNext(next.id)}>{m.editDetails}</button>
+          <button className={button} disabled={!canCycle} onClick={onCycle}>{m.details.somethingElse}</button>
         </div>
         {steps(next)}
       </> : <p className="mt-2 text-sm text-text-secondary">
-        {closed ? 'Take a moment to appreciate your progress.' : 'Choose a task whenever you’re ready.'}
+        {closed ? m.details.closedNote : m.details.nothingNext}
       </p>}
     </>}
   </aside>;

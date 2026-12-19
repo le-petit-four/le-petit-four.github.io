@@ -80,7 +80,14 @@ the weakest pair for contrast.
 - Headings and wordmarks: **Fraunces** (serif; italic for the "Petit Four"
   wordmark).
 - UI text: the existing sans-serif.
-- Numbers and code inside Croissant: a monospace font.
+- Numbers and code inside Croissant: JetBrains Mono.
+- Both web fonts are served by the site (`src/main.tsx`), not by Google, so
+  a slow or blocked third party cannot hold up the page.
+
+- Chinese (`:lang(zh)` at the end of `src/index.css`): headings in the
+  system sans at weight 600, with no italics or letter spacing and more line
+  height. App names stay in Fraunces (mark them `lang="fr"`), with the Chinese
+  word beside them on the landing page: Croissant 可颂, Macaron 马卡龙.
 
 ## Interface text and controls
 

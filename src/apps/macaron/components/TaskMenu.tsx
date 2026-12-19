@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { usePresence } from '../../../shared/motion/usePresence';
+import { useMessages } from '../messages';
 
 export function TaskMenu({ title, children }: { title: string; children: ReactNode }) {
+  const m = useMessages();
   const [open, setOpen] = useState(false);
   const [position,setPosition] = useState({top:0,left:0});
   const presence = usePresence(open);
@@ -60,7 +62,7 @@ export function TaskMenu({ title, children }: { title: string; children: ReactNo
     e.preventDefault();
     items[to]?.focus();
   }
-  return <div className="relative shrink-0" data-no-drag ref={root}><button ref={trigger} type="button" aria-label={`More options for ${title}`} aria-expanded={open} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setOpen(v => !v)}><MoreHorizontal size={20}/></button>
-    {presence.mounted && createPortal(<div ref={popup} role="group" aria-label={`Options for ${title}`} onKeyDown={moveFocus} onClickCapture={() => trigger.current?.focus({ preventScroll: true })} inert={presence.leaving} style={position} className={`pop pop-from-top fixed z-50 grid min-w-44 max-w-60 gap-1 rounded-xl border border-border bg-surface p-2 text-left text-sm shadow-lg ${presence.leaving ? 'pop-closed' : ''}`} onClick={() => setOpen(false)}>{children}</div>,document.body)}
+  return <div className="relative shrink-0" data-no-drag ref={root}><button ref={trigger} type="button" aria-label={m.task.moreOptions(title)} aria-expanded={open} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setOpen(v => !v)}><MoreHorizontal size={20}/></button>
+    {presence.mounted && createPortal(<div ref={popup} role="group" aria-label={m.task.options(title)} onKeyDown={moveFocus} onClickCapture={() => trigger.current?.focus({ preventScroll: true })} inert={presence.leaving} style={position} className={`pop pop-from-top fixed z-50 grid min-w-44 max-w-60 gap-1 rounded-xl border border-border bg-surface p-2 text-left text-sm shadow-lg ${presence.leaving ? 'pop-closed' : ''}`} onClick={() => setOpen(false)}>{children}</div>,document.body)}
   </div>;
 }

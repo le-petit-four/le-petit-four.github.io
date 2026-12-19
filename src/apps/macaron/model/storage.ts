@@ -4,6 +4,18 @@ const DATABASE = 'petit-four';
 const STORE = 'documents';
 const KEY = 'macaron';
 
+/** What went wrong with the store. Its wording is in `messages/`. */
+export type StorageProblem = 'load' | 'blocked' | 'unreadable' | 'save' | 'conflict';
+
+export class StorageError extends Error {
+  readonly problem: StorageProblem;
+  constructor(problem: StorageProblem) {
+    super(problem);
+    this.name = 'StorageError';
+    this.problem = problem;
+  }
+}
+
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1);
@@ -15,8 +27,8 @@ function openDatabase(): Promise<IDBDatabase> {
       db.onversionchange = () => db.close();
       resolve(db);
     };
-    request.onerror = () => reject(request.error ?? new Error('Could not open storage.'));
-    request.onblocked = () => reject(new Error('Storage is blocked by another tab.'));
+    request.onerror = () => reject(request.error ?? new StorageError('load'));
+    request.onblocked = () => reject(new StorageError('blocked'));
   });
 }
 
@@ -62,19 +74,19 @@ export async function loadDocument(): Promise<StoredDocument | null> {
       const value: unknown = request.result;
       if (value === undefined) resolve(null);
       else if (isDocument(value)) resolve(value);
-      else reject(new Error('The saved document could not be read. It has been left untouched.'));
+      else reject(new StorageError('unreadable'));
     };
     tx.onabort = tx.onerror = () => {
       db.close();
-      reject(tx.error ?? new Error('Could not read storage.'));
+      reject(tx.error ?? new StorageError('load'));
     };
   });
 }
 
 /** The stored document is no longer the one this page last loaded or saved. */
-export class ConflictError extends Error {
+export class ConflictError extends StorageError {
   constructor() {
-    super('Macaron changed in another tab. Your changes are still on this page; export them before loading the other version.');
+    super('conflict');
     this.name = 'ConflictError';
   }
 }
@@ -95,7 +107,7 @@ export async function saveDocument(doc: MacaronDocument, expected: StoredDocumen
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onabort = tx.onerror = () => {
       db.close();
-      reject(conflict ? new ConflictError() : tx.error ?? new Error('Could not save changes.'));
+      reject(conflict ? new ConflictError() : tx.error ?? new StorageError('save'));
     };
   });
 }

@@ -18,6 +18,7 @@ import {
 } from '../engine/mathEditing';
 import { buildInlineShortcuts, SMART_MODE, SMART_SUPERSCRIPT } from '../engine/mathFieldOptions';
 import type { CellInputHandle } from './cellInputHandle';
+import { isImeKey } from '../../../shared/ime';
 
 interface MathInputProps {
   value: string;
@@ -512,7 +513,8 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
         placeCaretInNewBlock();
       }
       handledValue = mf.value;
-      if (e.key === 'Enter') {
+      // Mid-composition, Enter only commits the typed letters to this field.
+      if (e.key === 'Enter' && !isImeKey(e)) {
         flushPendingEdit();
         materializeCurrentValue();
         onEnterRef.current?.();
@@ -525,7 +527,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
     const handleShiftArrowCapture = (ev: Event) => {
       const e = ev as KeyboardEvent;
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !e.shiftKey) return;
-      if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (isImeKey(e) || e.altKey || e.ctrlKey || e.metaKey) return;
       const { ranges, direction } = mf.selection;
       if (ranges.length !== 1) return;
       const [start, end] = ranges[0];
@@ -548,7 +550,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
     const handleDeleteKeyCapture = (ev: Event) => {
       const e = ev as KeyboardEvent;
       if (e.key !== 'Backspace' && e.key !== 'Delete') return;
-      if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (isImeKey(e) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 
       // Empty field (no placeholders either): delete the cell. Ignored on
       // auto-repeat so holding Backspace to clear a cell stops at that cell.

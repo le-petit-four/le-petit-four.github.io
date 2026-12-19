@@ -22,7 +22,7 @@ describe('x!=y is a factorial, not "not equal"', () => {
   });
 
   it('still reports a real \\ne as not drawable, with a readable message', () => {
-    expect(parseExpression(null, 'x\\ne y').error).toBe('Inequalities (≠) are not drawn');
+    expect(parseExpression(null, 'x\\ne y').error).toEqual({ code: 'inequality' });
   });
 });
 

@@ -4,6 +4,7 @@ import MathInput from './MathInput';
 import VisualAST from './VisualAST';
 import { parseExpression } from '../engine/evaluator';
 import { transformEquation } from '../engine/algebra';
+import { describeEngineMessage } from '../messages/engineMessages';
 
 export default function AlgebraSandbox() {
   const [latex, setLatex] = useState<string>('y \\cdot e^x = e^x');
@@ -69,7 +70,7 @@ export default function AlgebraSandbox() {
       {parseRes.error && (
         <div className="flex items-start gap-2 p-4 rounded-xl bg-framboise/10 border border-framboise/30 text-framboise text-sm font-mono">
           <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <span>Parse error: {parseRes.error}</span>
+          <span>Parse error: {describeEngineMessage(parseRes.error)}</span>
         </div>
       )}
 

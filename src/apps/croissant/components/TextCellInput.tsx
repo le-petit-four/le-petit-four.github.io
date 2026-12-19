@@ -5,6 +5,7 @@ import type { CaretPlacement } from '../hooks/emptyCellBackspace';
 import '../engine/mathliveSetup';
 import { ce } from '../engine/computeEngine';
 import { applyPairKey, applyPairBackspace, type TextEdit } from '../engine/autoPair';
+import { isImeKey } from '../../../shared/ime';
 
 declare global {
   namespace JSX {
@@ -509,6 +510,8 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // An input method owns Enter, Escape and the arrows while it is composing.
+    if (isImeKey(e)) return;
     const textarea = textareaRef.current;
     if (!textarea) return;
 
@@ -549,7 +552,7 @@ export default function TextCellInput({ value, onChange, mode = 'raw', onEnter, 
     // Backspace in an empty note deletes the cell (not on auto-repeat, so
     // holding Backspace to clear a note does not delete the cells above).
     if (
-      key === 'Backspace' && !e.repeat && !e.nativeEvent.isComposing &&
+      key === 'Backspace' && !e.repeat &&
       !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey &&
       textarea.value === '' && onBackspaceEmpty?.()
     ) {

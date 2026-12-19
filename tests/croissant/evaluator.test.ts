@@ -86,33 +86,33 @@ describe('Expression AST evaluator', () => {
 
   it('returns error message when latex is non-empty but mathJSON is null', () => {
     const res = parseExpression(null, '[[1, 2, [3, 4]]');
-    expect(res.error).toBe('Unbalanced or missing closing brackets');
+    expect(res.error).toEqual({ code: 'unbalanced-brackets' });
   });
 
   it('detects incomplete expressions containing Nothing argument nodes', () => {
     const mathJSON = ["Equal", "y", ["Sin", "Nothing"]];
     const other = parseExpression(["Equal", "y", ["Add", "x", "Nothing"]], 'y = x+');
-    expect(other.error).toBe('Incomplete expression or missing argument');
+    expect(other.error).toEqual({ code: 'incomplete' });
     const res = parseExpression(mathJSON, 'y = \\sin(x)');
-    expect(res.error).toBe('Empty function: sin needs an argument');
+    expect(res.error).toEqual({ code: 'empty-function', name: 'sin' });
   });
 
   it('detects incomplete expressions containing transient editor tokens like topic_marker', () => {
     const mathJSON = ["Equal", "y", ["Power", ["Cos", "x"], "topic_marker"]];
     const res = parseExpression(mathJSON, 'y = \\cos^2 x');
-    expect(res.error).toBe('Incomplete expression or missing argument');
+    expect(res.error).toEqual({ code: 'incomplete' });
   });
 
   it('detects operator level topic_marker nodes', () => {
     const mathJSON = ["topic_marker", "x"];
     const res = parseExpression(mathJSON);
-    expect(res.error).toBe('Incomplete expression or missing argument');
+    expect(res.error).toEqual({ code: 'incomplete' });
   });
 
   it('detects unbalanced brackets in latex even if ComputeEngine auto-closed mathJSON', () => {
     const mathJSON = ["List", 1, 2];
     const res = parseExpression(mathJSON, '[1, 2');
-    expect(res.error).toBe('Unbalanced or missing closing brackets');
+    expect(res.error).toEqual({ code: 'unbalanced-brackets' });
   });
 
   it('returns no error when both mathJSON and latex are empty', () => {
