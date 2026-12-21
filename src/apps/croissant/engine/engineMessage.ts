@@ -11,6 +11,12 @@ export type EngineMessage =
   | { code: 'unknown-symbols'; names: string[] }
   | { code: 'inequality' }
   | { code: 'unsupported'; name: string }
+  /** A 2x2 matrix is drawn once, as a transformation, so it cannot read x or y. */
+  | { code: 'matrix-not-constant' }
+  /** A matrix entry is not a finite real number, such as `sqrt(-1)`. */
+  | { code: 'matrix-not-real' }
+  /** A scalar with no `=` is drawn as y = f(x), so it cannot read y. */
+  | { code: 'expression-uses-y' }
   /** An error code of the Cortex parser, such as `unexpected-operator`. */
   | { code: 'syntax'; cortex: string }
   /** A library's own words; they stay in English. */

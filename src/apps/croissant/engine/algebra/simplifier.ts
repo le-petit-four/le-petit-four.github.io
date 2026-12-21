@@ -3,6 +3,7 @@ import type { MathNode, OperatorNode } from 'mathjs';
 import type { AlgebraTransformationResult, FactorAnalysis } from './types';
 import { extractDomainConstraints } from './domain';
 import { convertMathJsToExpr } from '../evaluator';
+import { dependsOn } from '../symbols';
 
 /**
  * Unwraps MathJS ParenthesisNode wrappers recursively.
@@ -162,12 +163,15 @@ export function transformEquation(mathjsString: string, latex?: string): Algebra
     const left = unwrapParentheses((rootNode as any).args[0]);
     const right = unwrapParentheses((rootNode as any).args[1]);
 
+    // The explicit plotters evaluate the right side with only the independent
+    // variable in scope, so `y = xy` or `x = x + y` must stay implicit: their
+    // right side reads the dependent variable and every sample would throw.
     // @ts-expect-error mathjs types
-    if (left.isSymbolNode && left.name === 'y') {
+    if (left.isSymbolNode && left.name === 'y' && !dependsOn(right, 'y')) {
       plotType = 'explicit-y';
       evalString = right.toString();
     // @ts-expect-error mathjs types
-    } else if (left.isSymbolNode && left.name === 'x') {
+    } else if (left.isSymbolNode && left.name === 'x' && !dependsOn(right, 'x')) {
       plotType = 'explicit-x';
       evalString = right.toString();
     } else {

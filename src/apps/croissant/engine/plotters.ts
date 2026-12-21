@@ -153,7 +153,7 @@ export function plotExplicitY(
       }
     }
     try {
-      const val = compiled.evaluate({ x: mathX, e: Math.E, pi: Math.PI });
+      const val = compiled.evaluate({ x: mathX, e: Math.E, pi: Math.PI, tau: 2 * Math.PI });
       if (typeof val === 'number' && !isNaN(val) && isFinite(val)) return val;
     } catch {
       // ignore
@@ -290,7 +290,7 @@ export function plotExplicitX(ctx: CanvasRenderingContext2D, compiled: any, widt
 
   const evalMath = (mathY: number) => {
     try {
-      const val = compiled.evaluate({ y: mathY, e: Math.E, pi: Math.PI });
+      const val = compiled.evaluate({ y: mathY, e: Math.E, pi: Math.PI, tau: 2 * Math.PI });
       if (typeof val === 'number' && !isNaN(val) && isFinite(val)) return val;
     } catch {
       // ignore

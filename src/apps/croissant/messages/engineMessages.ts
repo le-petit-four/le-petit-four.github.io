@@ -27,6 +27,9 @@ export const engineMessagesEn: EngineMessages = {
     `${plural('en', names.length, { one: 'Unknown constant', other: 'Unknown constants' })} ${names.join(', ')} (x, y, π, e, τ only for now)`,
   inequality: () => 'Inequalities (≠) are not drawn',
   unsupported: ({ name }) => `${name} is not supported`,
+  'matrix-not-constant': () => 'A transformation matrix cannot use x or y',
+  'matrix-not-real': () => 'Every matrix entry must be a real number',
+  'expression-uses-y': () => 'An expression with y needs an equals sign, as in y^2 - 1 = 0',
   syntax: ({ cortex }) =>
     Object.hasOwn(syntaxErrors, cortex) ? syntaxErrors[cortex] : `This expression could not be read (${cortex})`,
   other: ({ detail }) => detail || 'Unknown error',

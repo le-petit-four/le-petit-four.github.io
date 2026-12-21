@@ -5,6 +5,7 @@ import { mathJSONToMathJS, cortexError, isPlaceholderOrTransientToken, bareFunct
 import { EngineError, type EngineMessage, type NotEvaluated } from './engineMessage';
 import { transformEquation, type DomainConstraint } from './algebra';
 import { ce } from './computeEngine';
+import { dependsOn } from './symbols';
 
 
 /**
@@ -276,6 +277,51 @@ function withoutLimits(json: any): any {
 
 
 
+/** Columns of a mathjs array literal: 1 for a vector `[a, b]` or `[[a], [b]]`. */
+function arrayColumns(node: MathArrayNode): number {
+  const first = node.items[0];
+  // @ts-expect-error mathjs types
+  return first && first.isArrayNode ? (first as MathArrayNode).items.length : 1;
+}
+
+/** Plain nested arrays from a mathjs result (a Matrix, an array or a scalar). */
+function toPlain(value: any): any {
+  const raw = value && typeof value.toArray === 'function' ? value.toArray() : value;
+  return raw && typeof raw.toArray === 'function' ? raw.toArray() : raw;
+}
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const CONSTANT_SCOPE = { e: Math.E, pi: Math.PI };
+
+/**
+ * Entries of a 2x2 matrix that reads neither x nor y, or null unless all
+ * four are finite real numbers (`sqrt(-1)` gives a complex number).
+ */
+function evaluateConstantMatrix(node: MathNode): number[][] | null {
+  try {
+    const val = toPlain(node.compile().evaluate({ ...CONSTANT_SCOPE }));
+    if (!Array.isArray(val) || val.length !== 2) return null;
+    if (!val.every((row) => Array.isArray(row) && row.length === 2 && row.every(isFiniteNumber))) return null;
+    return val as number[][];
+  } catch {
+    return null;
+  }
+}
+
+/** [vx, vy] of a 2D vector that reads neither x nor y, or null unless both are finite numbers. */
+function evaluateConstantVector(node: MathNode): [number, number] | null {
+  try {
+    const val = toPlain(node.compile().evaluate({ ...CONSTANT_SCOPE }));
+    if (!Array.isArray(val) || val.length !== 2) return null;
+    const vx = Array.isArray(val[0]) ? val[0][0] : val[0];
+    const vy = Array.isArray(val[1]) ? val[1][0] : val[1];
+    return isFiniteNumber(vx) && isFiniteNumber(vy) ? [vx, vy] : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseExpression(mathJSON: any, latex?: string): ParseResult {
   try {
     if (latex && latex.trim() !== '' && hasUnbalancedLatexBrackets(latex)) {
@@ -340,8 +386,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
     // @ts-expect-error mathjs types
     if (rootNode.isArrayNode) {
       const rows = (rootNode as MathArrayNode).items;
-      // @ts-expect-error mathjs types
-      const cols = rows.length > 0 && rows[0].isArrayNode ? (rows[0] as MathArrayNode).items.length : 1;
+      const cols = arrayColumns(rootNode as MathArrayNode);
       const isVectorShape = cols === 1;
       const drawable = isVectorShape ? rows.length === 2 : rows.length === 2 && cols === 2;
       if (!drawable) {
@@ -373,63 +418,61 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
     let isConstantVector = false;
     let constantVectorValue: [number, number] | undefined = undefined;
 
-    // Test evaluation to accurately detect 2x2 matrices vs 2D vectors vs scalar functions
+    // Classify by which symbols the cell reads, not by sampled values: a
+    // sample can agree by accident (`sin(20 pi x)` is 0 at every sample).
+    const readsXY = dependsOn(parsedNode, 'x') || dependsOn(parsedNode, 'y');
+    const rowError = (error: EngineMessage): ParseResult => ({
+      node: convertMathJsToExpr(rootNode),
+      mathjsString,
+      mathJSON,
+      error,
+    });
+
+    // One trial evaluation gives the shape of the value (it also covers
+    // arithmetic such as `2 * [[1, 0], [0, 1]]`, whose root is not an array)
+    // and surfaces errors mathjs only raises when run. Only the shape is
+    // read from it, never the values.
+    let shape: 'scalar' | 'vector' | 'matrix' | 'other' = 'scalar';
     try {
-      const compiledEval = evalNode.compile();
-      const res = compiledEval.evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
-      const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
-      const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
-
+      const val = toPlain(evalNode.compile().evaluate({ x: 1, y: 1, ...CONSTANT_SCOPE }));
       if (Array.isArray(val)) {
-        const is2x2 = val.length === 2 && Array.isArray(val[0]) && val[0].length === 2;
-        if (is2x2) {
-          // 2x2 Matrix (Linear Transformation)
-          isMatrix = true;
-        } else if (val.length === 2) {
-          // 2D Vector / Vector Field
-          isVector = true;
-          const v0x = Array.isArray(val[0]) ? val[0][0] : val[0];
-          const v0y = Array.isArray(val[1]) ? val[1][0] : val[1];
-
-          if (Number.isFinite(v0x) && Number.isFinite(v0y)) {
-            // Check if evaluation is invariant over varying x and y coordinates
-            try {
-              const res2 = compiledEval.evaluate({ x: 4.5, y: -7.2, e: Math.E, pi: Math.PI });
-              const rawVal2 = res2 && typeof res2.toArray === 'function' ? res2.toArray() : res2?.valueOf ? res2.valueOf() : res2;
-              const val2 = rawVal2 && typeof rawVal2.toArray === 'function' ? rawVal2.toArray() : rawVal2;
-
-              if (Array.isArray(val2) && val2.length === 2) {
-                const v1x = Array.isArray(val2[0]) ? val2[0][0] : val2[0];
-                const v1y = Array.isArray(val2[1]) ? val2[1][0] : val2[1];
-
-                if (Math.abs(v0x - v1x) < 1e-9 && Math.abs(v0y - v1y) < 1e-9) {
-                  const res3 = compiledEval.evaluate({ x: -12.1, y: 18.9, e: Math.E, pi: Math.PI });
-                  const rawVal3 = res3 && typeof res3.toArray === 'function' ? res3.toArray() : res3?.valueOf ? res3.valueOf() : res3;
-                  const val3 = rawVal3 && typeof rawVal3.toArray === 'function' ? rawVal3.toArray() : rawVal3;
-
-                  if (Array.isArray(val3) && val3.length === 2) {
-                    const v2x = Array.isArray(val3[0]) ? val3[0][0] : val3[0];
-                    const v2y = Array.isArray(val3[1]) ? val3[1][0] : val3[1];
-
-                    if (Math.abs(v0x - v2x) < 1e-9 && Math.abs(v0y - v2y) < 1e-9) {
-                      isConstantVector = true;
-                      constantVectorValue = [v0x, v0y];
-                    }
-                  }
-                }
-              }
-            } catch {
-              // Ignore evaluation errors for test points
-            }
-          }
-        }
+        if (val.length === 2 && Array.isArray(val[0]) && val[0].length === 2) shape = 'matrix';
+        else if (val.length === 2) shape = 'vector';
+        else shape = 'other';
       }
     } catch (evalErr: any) {
       if (evalErr.message && !evalErr.message.includes('Undefined symbol')) {
         return {
-           node: { type: 'Constant', value: 0 },
-           error: { code: 'other', detail: evalErr.message },
+          node: { type: 'Constant', value: 0 },
+          error: { code: 'other', detail: evalErr.message },
         };
+      }
+    }
+
+    if (shape === 'matrix') {
+      // A 2x2 matrix (linear transformation) is drawn once, so it cannot
+      // read x or y.
+      if (readsXY) return rowError({ code: 'matrix-not-constant' });
+      if (!evaluateConstantMatrix(evalNode)) return rowError({ code: 'matrix-not-real' });
+      isMatrix = true;
+    } else if (shape === 'vector') {
+      // 2D vector, or a vector field if it reads x or y.
+      isVector = true;
+      if (!readsXY) {
+        const value = evaluateConstantVector(evalNode);
+        if (value) {
+          isConstantVector = true;
+          constantVectorValue = value;
+        }
+      }
+    } else if (shape === 'scalar') {
+      // A scalar with no `=` is drawn as y = f(x), which supplies only x.
+      // @ts-expect-error mathjs types
+      const isEquation = rootNode.isOperatorNode && (rootNode as MathOperatorNode).op === '==';
+      // @ts-expect-error mathjs types
+      const isAssignment = rootNode.isAssignmentNode;
+      if (!isEquation && !isAssignment && dependsOn(parsedNode, 'y')) {
+        return rowError({ code: 'expression-uses-y' });
       }
     }
 

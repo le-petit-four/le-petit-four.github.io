@@ -96,12 +96,14 @@ export function buildGraphScene(expressions: CellItem[], theme: string | undefin
     const itemColor = resolveVisibleColor(e.color, theme);
 
     if (parsed.isMatrix && parsed.mathjsString) {
+      // A drawn matrix reads neither x nor y; evaluate it without them and
+      // skip it unless all four entries are finite real numbers.
       try {
-        const rawRes = getCompiled(parsed.mathjsString, caches).evaluate({ x: 1, y: 1, e: Math.E, pi: Math.PI });
-        const val = rawRes && typeof rawRes.toArray === 'function' ? rawRes.toArray() : rawRes?.valueOf ? rawRes.valueOf() : rawRes;
-        if (Array.isArray(val) && val.length === 2 && Array.isArray(val[0]) && val[0].length === 2) {
-          scene.cpuMatrices.push({ id: e.id, matrix: val, color: itemColor });
-        }
+        const rawRes = getCompiled(parsed.mathjsString, caches).evaluate({ e: Math.E, pi: Math.PI });
+        const val = rawRes && typeof rawRes.toArray === 'function' ? rawRes.toArray() : rawRes;
+        const isFinite2x2 = Array.isArray(val) && val.length === 2 && val.every((row: unknown) =>
+          Array.isArray(row) && row.length === 2 && row.every((v) => typeof v === 'number' && Number.isFinite(v)));
+        if (isFinite2x2) scene.cpuMatrices.push({ id: e.id, matrix: val, color: itemColor });
       } catch {
         /* ignore invalid mathjs */
       }
