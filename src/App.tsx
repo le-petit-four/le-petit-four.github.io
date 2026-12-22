@@ -14,7 +14,7 @@ const MacaronApp = lazy(() => import('./apps/macaron/MacaronApp'));
 function AppLoading({ name }: { name: string }) {
   const locale = useLocale();
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background text-text-secondary text-sm" role="status">
+    <div className="flex items-center justify-center h-dvh bg-background text-text-secondary text-sm" role="status">
       {siteMessages[locale].loading(name)}
     </div>
   );

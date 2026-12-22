@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard, Plus, BookOpen } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
@@ -21,8 +20,7 @@ import CroissantLogo from '../../shared/logos/CroissantLogo';
 import NewCellPopover from './components/NewCellPopover';
 import AlgebraSandbox from './components/AlgebraSandbox';
 import type { EngineMessage } from './engine/engineMessage';
-import { useLocale } from '../../shared/i18n/LocaleContext';
-import { localePath } from '../../shared/i18n/locale';
+import { AppBrand, HEADER_MARK, headerRow } from '../../shared/ui/AppBrand';
 import { isImeKey } from '../../shared/ime';
 
 /** Top padding of MathLive's keyboard frame (`.MLK__backdrop`), outside its reported height. */
@@ -167,7 +165,6 @@ export default function CroissantApp() {
     setIsSettingsOpen(true);
   }, []);
 
-  const locale = useLocale();
   const [animatingMatrixId, setAnimatingMatrixId] = useState<string | null>(null);
 
   // Auto-reset matrix animation if active matrix is deleted, hidden, or invalid
@@ -323,7 +320,7 @@ export default function CroissantApp() {
 
   return (
     // Not translated yet, so its text is English whatever language the address names.
-    <div lang="en-US" className="flex h-screen w-full bg-background text-text-primary overflow-hidden">
+    <div lang="en-US" className="flex h-dvh w-full bg-background text-text-primary overflow-hidden">
       {/* Sidebar */}
       <aside
         style={{ width: `${sidebarWidth}px` }}
@@ -336,14 +333,8 @@ export default function CroissantApp() {
           title="Drag to resize sidebar"
         />
         {/* Brand Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-surface/90">
-          <Link to={localePath(locale, '/')} title="Back to Petit Four" className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity">
-            <CroissantLogo
-              size={44}
-              showText
-              textClassName="font-serif text-xl font-semibold tracking-tight text-text-primary"
-            />
-          </Link>
+        <div className={`${headerRow} shrink-0 justify-between px-4 border-b border-border bg-surface/90`}>
+          <AppBrand name="Croissant" mark={<CroissantLogo size={HEADER_MARK} />} title="Back to Petit Four" />
           <div className="flex items-center gap-2 shrink-0">
             {/* The badge makes way for the button in a narrow sidebar. */}
             {sidebarWidth >= 380 && (

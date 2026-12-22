@@ -20,8 +20,13 @@ function AppName({ name, gloss }: { name: string; gloss?: string }) {
 
 const OFFERS: Record<Locale, string> = { en: 'View this page in English', 'zh-cn': '查看中文版', fr: 'Voir cette page en français' };
 
+// A row on phones, so every app is in view at once; a tall tile from `sm` up.
 const tileBase =
-  'flex flex-col items-center text-center gap-3 rounded-2xl px-5 py-7 min-h-[230px] transition-colors';
+  'flex items-center gap-4 rounded-2xl px-4 py-4 sm:flex-col sm:gap-3 sm:px-5 sm:py-7 sm:min-h-[230px] sm:text-center transition-colors';
+const tileMark = 'flex w-16 shrink-0 justify-center sm:h-[72px] sm:w-auto sm:items-center';
+// From `sm` up the text wrapper dissolves into the tile's own column.
+const tileText = 'flex min-w-0 flex-col items-start gap-1 sm:contents';
+const badge = 'mt-1 sm:mt-auto text-xs font-medium px-2.5 py-1 rounded-md';
 
 export default function Landing() {
   const locale = useLocale();
@@ -30,8 +35,8 @@ export default function Landing() {
   // it, and only where the address does not name a language itself.
   const offered = locale === DEFAULT_LOCALE && !savedLocale() && (LANGUAGES_OPEN || import.meta.env.DEV) ? preferredLocale(navigator.languages) : undefined;
   return (
-    <div className="h-screen overflow-y-auto bg-background text-text-primary">
-      <main className="mx-auto max-w-4xl px-4 sm:px-8 py-16 sm:py-24">
+    <div className="h-dvh overflow-y-auto bg-background text-text-primary">
+      <main className="mx-auto max-w-4xl px-4 sm:px-8 py-8 sm:py-24">
         {offered && offered !== locale && (
           <p className="mb-8 text-sm" lang={LANGUAGE_TAGS[offered]}>
             <Link to={localePath(offered, '/')} onClick={() => saveLocale(offered)} className="text-primary underline underline-offset-2">{OFFERS[offered]}</Link>
@@ -58,33 +63,35 @@ export default function Landing() {
           {t.byline[1]}
         </p>
 
-        <section aria-label={t.apps} className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <section aria-label={t.apps} className="mt-8 sm:mt-12 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           <Link
             to={localePath(locale, '/croissant')}
             className={`${tileBase} bg-surface border border-border hover:border-crust hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary`}
           >
-            <CroissantLogo size={72} />
-            <AppName name="Croissant" gloss={t.croissant.gloss} />
-            <p className="text-sm text-text-secondary">{t.croissant.description}</p>
-            <span className="mt-auto text-xs font-medium px-2.5 py-1 rounded-md bg-accent/15 text-accent">{t.croissant.badge}</span>
+            <div className={tileMark}><CroissantLogo size={72} className="max-sm:-mx-1" /></div>
+            <div className={tileText}>
+              <AppName name="Croissant" gloss={t.croissant.gloss} />
+              <p className="text-sm text-text-secondary">{t.croissant.description}</p>
+              <span className={`${badge} bg-accent/15 text-accent`}>{t.croissant.badge}</span>
+            </div>
           </Link>
 
           <Link to={localePath(locale, '/macaron')} className={`${tileBase} bg-surface border border-border hover:border-crust hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary`}>
-            <div className="h-[72px] flex items-center">
-              <MacaronIcon width={80} />
+            <div className={tileMark}><MacaronIcon width={80} className="max-sm:h-auto max-sm:w-16" /></div>
+            <div className={tileText}>
+              <AppName name="Macaron" gloss={t.macaron.gloss} />
+              <p className="text-sm text-text-secondary">{t.macaron.description}</p>
+              <span className={`${badge} bg-crust/20 text-primary`}>{t.macaron.badge}</span>
             </div>
-            <AppName name="Macaron" gloss={t.macaron.gloss} />
-            <p className="text-sm text-text-secondary">{t.macaron.description}</p>
-            <span className="mt-auto text-xs font-medium px-2.5 py-1 rounded-md bg-crust/20 text-primary">{t.macaron.badge}</span>
           </Link>
 
-          <div className={`${tileBase} justify-center border-2 border-dashed border-border text-text-secondary`}>
-            <span className="text-3xl leading-none" aria-hidden="true">+</span>
+          <div className={`${tileBase} sm:justify-center border-2 border-dashed border-border text-text-secondary`}>
+            <span className="w-16 shrink-0 text-center text-3xl leading-none sm:w-auto" aria-hidden="true">+</span>
             <h2 className="font-serif text-xl">{t.next}</h2>
           </div>
         </section>
 
-        <footer className="mt-16 text-xs text-text-secondary">© {new Date().getFullYear()} PeterHunt</footer>
+        <footer className="mt-10 sm:mt-16 text-xs text-text-secondary">© {new Date().getFullYear()} PeterHunt</footer>
       </main>
     </div>
   );

@@ -23,7 +23,7 @@ export function LanguageSwitcher() {
               hrefLang={LANGUAGE_TAGS[locale]}
               aria-current={locale === current ? 'true' : undefined}
               onClick={() => saveLocale(locale)}
-              className={`block rounded-md px-2 py-1 transition-colors ${locale === current ? 'bg-primary/10 text-primary' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
+              className={`flex items-center rounded-md px-2 py-1 touch:min-h-11 transition-colors ${locale === current ? 'bg-primary/10 text-primary' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
             >
               {NAMES[locale]}
             </Link>

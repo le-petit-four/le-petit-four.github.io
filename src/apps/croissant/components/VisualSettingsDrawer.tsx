@@ -38,7 +38,7 @@ export default function VisualSettingsDrawer({
   return (
     <div className="fixed inset-0 z-[100] flex justify-end pointer-events-none" inert={leaving}>
       {/* Main Drawer Floating Side Panel */}
-      <div className={`w-[420px] max-w-[calc(100vw-2rem)] h-[calc(100vh-2rem)] my-4 mr-4 bg-surface/95 backdrop-blur-md border border-border flex flex-col shadow-2xl rounded-2xl pointer-events-auto overflow-hidden ${
+      <div className={`w-[420px] max-w-[calc(100vw-2rem)] h-[calc(100dvh-2rem)] my-4 mr-4 bg-surface/95 backdrop-blur-md border border-border flex flex-col shadow-2xl rounded-2xl pointer-events-auto overflow-hidden ${
         leaving ? 'pop pop-from-right pop-slow pop-closed' : 'pop pop-from-right pop-slow'
       }`}>
         {/* Header */}

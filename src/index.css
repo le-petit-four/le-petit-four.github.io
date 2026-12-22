@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* `touch:` styles apply where a finger is the main pointer. Use touch:min-h-11
+   (44 px) on controls that are smaller with a mouse. */
+@custom-variant touch (@media (pointer: coarse));
+
 @theme {
   /* Controls use the system UI face; Fraunces (--font-serif) is for headings.
      Fraunces and JetBrains Mono are served by the site (main.tsx). */
@@ -102,7 +106,15 @@
   }
 
   body {
-    @apply bg-background text-text-primary font-sans antialiased m-0 p-0 overflow-hidden h-screen w-screen;
+    @apply bg-background text-text-primary font-sans antialiased m-0 p-0 overflow-hidden h-dvh w-full;
+  }
+
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 1rem;
+    }
   }
 
   /* One keyboard focus ring for every page. :where() keeps it weaker than any
@@ -318,7 +330,7 @@
    gives the entrance on mount; add `pop-closed` while closing (usePresence
    keeps the element mounted until the exit is done). Where it comes from:
      pop-zoom (95% scale), pop-from-top, pop-from-bottom, pop-from-left,
-     pop-from-right (a whole panel width), pop-slow (240 ms entrance),
+     pop-from-right (a whole panel width), pop-from-below (a whole sheet), pop-slow (240 ms entrance),
      pop-delay (the entrance waits 140 ms)
    Colors are in the transition list, so hover colors still fade. */
 .pop {
@@ -361,11 +373,29 @@
 .pop-from-right {
   --pop-x: calc(100% + 1rem);
 }
+.pop-from-below {
+  --pop-y: 100%;
+}
 .pop-slow {
   --pop-in: 240ms;
 }
 .pop-delay {
   --pop-delay: 140ms;
+}
+
+/* The page behind a sheet (shared/ui/Sheet.tsx) dims and clears with it. */
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.35);
+  transition: opacity 240ms ease;
+}
+.sheet.pop-closed::backdrop {
+  opacity: 0;
+  transition-duration: 150ms;
+}
+@starting-style {
+  .sheet::backdrop {
+    opacity: 0;
+  }
 }
 
 /* Switching the main area (graph, AST inspector, Algebra CAS) cross-fades
@@ -454,9 +484,20 @@
     animation: none;
   }
   .pop,
-  .pop.pop-closed {
+  .pop.pop-closed,
+  .sheet::backdrop,
+  .sheet.pop-closed::backdrop {
     transition-duration: 0s;
     transition-delay: 0s;
+  }
+}
+
+/* iOS zooms the page into a focused field whose text is under 16 px. The base
+   rule covers fields that name no size; this one, outside any layer, also
+   beats the small text classes. Larger fields keep their size. */
+@media (pointer: coarse) {
+  :is(input, select, textarea):is([class*="text-xs"], [class*="text-sm"]) {
+    font-size: 1rem;
   }
 }
 

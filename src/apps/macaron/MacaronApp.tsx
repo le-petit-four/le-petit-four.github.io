@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion';
@@ -31,6 +31,7 @@ import { isDocument } from './model/storage';
 import { taskTitle } from './components/taskTitle';
 import { useLocale } from '../../shared/i18n/LocaleContext';
 import { localePath } from '../../shared/i18n/locale';
+import { AppBrand, HEADER_MARK, headerRow } from '../../shared/ui/AppBrand';
 import { isImeKey } from '../../shared/ime';
 import { LanguageSwitcher } from '../../shared/i18n/LanguageSwitcher';
 import { FrenchName } from './components/FrenchName';
@@ -183,7 +184,7 @@ export default function MacaronApp() {
     pickerTrigger.current?.focus();
   }
 
-  if (!doc) return <main className="flex h-screen items-center justify-center bg-background p-6 text-text-primary">
+  if (!doc) return <main className="flex h-dvh items-center justify-center bg-background p-6 text-text-primary">
     <div role="status">
       {error ? m.storage.problems[error] : m.loading}
       {error && <button className={`${button} ml-2`} onClick={retry}>{m.retryLoading}</button>}
@@ -500,12 +501,12 @@ export default function MacaronApp() {
     onDragStart={e => { setDragId(String(e.active.id)); setLifted(liftedPastry(e.activatorEvent)); }} onDragOver={e => setOverId(String(e.over?.id ?? ''))} onDragCancel={stopDrag} onDragEnd={dragEnd}>
     <div data-dragging={dragId ? true : undefined} className="h-dvh overflow-y-auto bg-background text-text-primary">
       <header className="sticky top-0 z-20 border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
-          <Link to={localePath(locale, '/')} title={m.home} onClick={leave} className="flex items-center gap-3 transition-opacity hover:opacity-90">
-            <MacaronIcon width={44}/><span lang="fr" className="font-serif text-xl font-semibold tracking-tight">Macaron</span>
-          </Link>
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-3 px-4 sm:px-6">
+          <div className={headerRow}>
+            <AppBrand name="Macaron" mark={<MacaronIcon width={HEADER_MARK}/>} title={m.home} onClick={leave}/>
+          </div>
           <nav aria-label={m.viewsLabel}
-            className="order-last flex w-full flex-wrap gap-1 border-t border-border pt-2 sm:order-none sm:ml-auto sm:w-auto sm:border-t-0 sm:pt-0">
+            className="order-last flex w-full flex-wrap gap-1 border-t border-border py-2 sm:order-none sm:ml-auto sm:w-auto sm:border-t-0 sm:py-0">
             {VIEWS.map(item => <button key={item}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${view === item ? 'bg-primary/10 text-primary shadow-[inset_0_-2px_0_var(--color-primary)]' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
               aria-current={view === item ? 'page' : undefined} onClick={() => chooseView(item)}>

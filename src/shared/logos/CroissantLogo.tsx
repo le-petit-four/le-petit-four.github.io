@@ -1,8 +1,6 @@
 interface CroissantLogoProps {
   size?: number;
   className?: string;
-  showText?: boolean;
-  textClassName?: string;
 }
 
 // The croissant is five flat bands laid along a crescent with small gaps
@@ -21,11 +19,9 @@ const BANDS = [
 export default function CroissantLogo({
   size = 32,
   className = '',
-  showText = false,
-  textClassName = 'text-xl font-bold tracking-tight text-text-primary'
 }: CroissantLogoProps) {
   return (
-    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+    <div className={`inline-flex select-none ${className}`}>
       <svg
         width={size}
         height={size}
@@ -41,12 +37,6 @@ export default function CroissantLogo({
           ))}
         </g>
       </svg>
-
-      {showText && (
-        <span className={textClassName}>
-          Croissant
-        </span>
-      )}
     </div>
   );
 }
