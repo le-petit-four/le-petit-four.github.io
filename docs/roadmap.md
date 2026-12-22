@@ -34,7 +34,10 @@ Most of the interactive items wait on the first one.
   constants.
 - **Conditions.** Restricted curves (`y = x^2 {0 < x < 2}`), piecewise
   definitions and shaded inequalities, which want one shared notion of a
-  condition. Parsing findings are in TODO.md.
+  condition. Parsing findings are in TODO.md. Built so far (2026-12-21): a
+  curve is cut to the domain its own equation implies, on both back ends
+  (`DomainConstraint`), which is the test a written condition would
+  reuse.
 - **Implicit curves without WebGL**, and steadier implicit curves near
   asymptotes and with transcendental functions.
 - **Evaluating what is display-only today**: integrals, sums, limits,

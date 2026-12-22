@@ -83,7 +83,6 @@ the weakest pair for contrast.
 - Numbers and code inside Croissant: JetBrains Mono.
 - Both web fonts are served by the site (`src/main.tsx`), not by Google, so
   a slow or blocked third party cannot hold up the page.
-
 - Chinese (`:lang(zh)` at the end of `src/index.css`): headings in the
   system sans at weight 600, with no italics or letter spacing and more line
   height. App names stay in Fraunces (mark them `lang="fr"`), with the Chinese

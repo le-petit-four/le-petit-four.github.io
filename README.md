@@ -25,8 +25,10 @@ Type math as you would write it, and see it drawn.
   roots, matrices and Greek letters, typed as LaTeX or with the keyboard.
 - **Curves:** explicit `y = f(x)` and `x = g(y)`, and implicit equations
   `f(x, y) = 0`. Explicit curves are drawn on a Canvas 2D overlay with adaptive
-  subdivision, asymptote breaks and hole markers; implicit curves are drawn by
-  a WebGL fragment shader, so panning and zooming stay smooth.
+  subdivision and asymptote breaks; implicit curves are drawn by a WebGL
+  fragment shader, so panning and zooming stay smooth. A curve keeps the
+  domain of the equation as written, and an open circle marks a point it
+  leaves out, such as `(1, 0)` on `x/y = 1/y`.
 - **Linear algebra:** constant 2D vectors, vector fields `[P(x, y), Q(x, y)]`
   with per-row controls (single or field, arrow length, normalize, heatmap),
   and 2×2 matrices shown as a transformed grid.
@@ -64,8 +66,8 @@ See [docs/macaron.md](./docs/macaron.md) for how it behaves and why.
   and [Vite 8](https://vite.dev/)
 - [Tailwind CSS 4](https://tailwindcss.com/) and
   [Lucide](https://lucide.dev/) icons
-- [React Router](https://reactrouter.com/) with `BrowserRouter`, plus a copy of
-  `index.html` per route so GitHub Pages serves each one
+- [React Router](https://reactrouter.com/) with `BrowserRouter`, plus an
+  `index.html` per page and language so GitHub Pages serves each one
 - [MathLive](https://cortexjs.io/mathlive/),
   [Cortex Compute Engine](https://cortexjs.io/compute-engine/) and
   [math.js](https://mathjs.org/)

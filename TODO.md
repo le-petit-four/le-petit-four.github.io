@@ -10,6 +10,23 @@ when it is done.
 
 ## Next
 
+- [ ] **Macaron has no recovery when rendering throws (found by reading,
+  2026-12-20; not reproduced).** There is no error boundary in `src/`.
+  `isDocument` (`model/storage.ts`) only checks that `dueDate`, `plannedDate`
+  and `day.date` are strings, and `format` in `components/calendarDates.ts`
+  throws `RangeError` on an invalid date. Restore a backup with
+  `"dueDate": "2026/12/25"`: it is saved, then every render and reload
+  crashes with Export out of reach. Add a boundary around the Macaron route
+  that still offers *Export backup*, and validate `YYYY-MM-DD` dates (with
+  the backup item below).
+- [ ] **Macaron: the first click in a stale window gives a conflict (found
+  by reading, 2026-12-20; timing not measured).** `sync` in
+  `hooks/useMacaron.ts` awaits a read on focus, but `dispatch` does not wait
+  for it. Change something in window A, then click *Complete* directly in
+  window B: B writes against its old copy and shows the conflict banner.
+  `replace` (Restore backup) writes against the same stale copy, so a restore
+  during a conflict cannot succeed, yet `MacaronApp.tsx` still says "Backup
+  restored".
 - [ ] **Macaron navigation after a failed save.** Fail a capture write, then
   follow the Petit Four link with no editor drafts. `leave` in `MacaronApp.tsx`
   lets the only unsaved copy go. Guard in-app navigation on save errors and
@@ -75,10 +92,40 @@ when it is done.
   celebration when a macaron is finished: confetti, or something that suits
   macarons better. Both need a reduced-motion version and a look at the
   "never decoration" rule in [the brand's motion section](docs/brand.md#motion).
+- [ ] **Macaron small fixes (found by reading, 2026-12-20).**
+  - Focus drops to `<body>` after a menu action that removes the focused
+    card (*Choose for today*, *Small bite today*, *Return to showcase*,
+    *Complete* on a Showcase row): `components/TaskMenu.tsx` moves focus to
+    the trigger, which then unmounts. Only delete has a fallback.
+  - A new idea saves the localized placeholder as its real title
+    (`onAdd` of `IdeasNotebook` in `MacaronApp.tsx` passes
+    `m.ideas.untitled`), so it stays in the language it was made in.
+  - `components/DatePicker.tsx` has a document-level Escape handler that
+    does not check `isImeKey`.
+  - A Showcase search with no match shows the "nothing captured" message
+    (`components/TodayView.tsx`); the search text is shared with Tasks.
+  - A past day shows "N min remaining (estimated)" (`todayEstimate` in
+    `MacaronApp.tsx`).
+  - Text joined from pieces: `FilterSelect.tsx` (`label + ': ' + value`),
+    the flavor line in `TaskEditor.tsx`, and "Categories · N" in
+    `MacaronApp.tsx`. Raw `bg-black` backdrops in `TodayView.tsx` and
+    `ConfirmDialog.tsx`.
+- [ ] **Macaron storage hardening (found by reading, 2026-12-20).** The
+  page never calls `navigator.storage.persist()`, although Safari can clear
+  script-written storage (docs/roadmap.md, Constraints). `saveDocument`
+  (`model/storage.ts`) stringifies the whole document twice for its conflict
+  check, and Ideas saves on every keystroke; a revision number in the
+  document would be cheaper as the collection grows.
 - [ ] **Macaron questions to answer from use.** Do empty places feel like
   obligations? Is the box the right form on a phone? Which suggestions in
   Recommended next get skipped? Deleting a task asks first but cannot be undone.
 
+- [ ] **Check typing with a real input method (noted 2026-12-19).** Enter and
+  Escape are left to the input method while it composes (`src/shared/ime.ts`),
+  but only simulated key events were tested. With Chinese pinyin, in Safari
+  and Chrome, press both mid-composition in a Croissant math, text and plain
+  cell (with the settings or AST panel open for Escape) and in Macaron's
+  capture, step and picker fields.
 - [ ] **Macaron page tests time out under load (noted 2026-12-19).** Three
   tests in `tests/macaron/page.test.tsx` (the details-panel draft test, the
   collection and calendar test, and "clears a detail the user empties")
@@ -138,6 +185,50 @@ already raised are listed as ideas; better ones are welcome.
 
 ## Bugs
 
+The LaTeX autocomplete item and the six after it were found by reading the code on 2026-12-20 and have not
+been reproduced in the app.
+
+- [ ] **`\cot^{-1}(x)` and `\coth^{-1}(x)` show an error (found
+  2026-12-22).** Cortex keeps them as `["Apply", ["InverseFunction", "Cot"],
+  "x"]`, and `detectMathJSONError` (`engine/evaluator.ts`) takes `"Cot"` for
+  a function with no argument. `mathJSONToMathJS` already converts them.
+- [ ] **LaTeX autocomplete in a note cannot be navigated or dismissed.**
+  `onKeyUp` in `components/TextCellInput.tsx` calls `updateAutocompleteState`
+  for every key, which resets `selectedIndex` to 0 and shows the list. Type
+  `\in` and press ArrowDown: the highlight returns to the first item on
+  release. Escape hides the list on keydown and reopens it on keyup, so the
+  note never leaves edit mode. Skip navigation keys there.
+- [ ] **Right-clicking the color dot also hides the curve.** In
+  `components/ExpressionRow.tsx` the dot's `onPointerDown` starts the hold
+  timer for any button; after the context menu opens the picker, `onPointerUp`
+  finds the timer pending and calls `toggleVisibility`. Ignore buttons other
+  than the primary one, or clear the timer in `onContextMenu`.
+- [ ] **The theme stops following the system.** With nothing saved,
+  `loadVisualSettings` (`hooks/useVisualSettings.ts`) returns the system
+  theme and the save effect writes it at once, so later visits are pinned to
+  it. *Reset* sets `light` whatever the system prefers. Save a theme only
+  when one is chosen.
+- [ ] **One Escape closes several things.** Separate listeners in
+  `CroissantApp.tsx` (keyboard, then settings), `ASTExplorerPanel.tsx` and
+  `ExpressionRow.tsx` all run, and `TextCellInput.tsx` does not stop the
+  event. With the split AST view open, Escape in a note leaves edit mode and
+  also closes the explorer and the settings drawer. The Templates flyout
+  (`NewCellPopover.tsx`) only hears Escape once focus is inside it. Use one
+  handler that closes the top layer, and check `isImeKey` in each.
+- [ ] **A previewed note cannot be opened from the keyboard.** Preview mode
+  in `components/TextCellInput.tsx` is a `div` with only `onDoubleClick`.
+  Notes in samples start in preview.
+- [ ] **Undefined regions cost the explicit plotters the most.** `sample`
+  in `engine/plotters.ts` subdivides to full depth whenever any of its three
+  points is NaN, even when all are: about 63 evaluations per starting
+  interval, every frame, for `y = \ln(x)` viewed at `x < 0`. Stop when all
+  three are NaN, in both plotters, and measure before and after.
+- [ ] **Per-cell vector options cannot be cleared.** Any click in a cell's
+  vector popover stores a value that overrides the graph's Heatmap,
+  Normalize and Scale buttons for that field (`vec.vectorColorMode ||
+  colorMode` in `WebGLGraphCanvas.tsx`), with no "use default". The cell's
+  slider stops at 1.0 while the global scale reaches 1.5.
+
 - [ ] **Zero-valued expressions disappear.** Entering `0` or `1-1` gives
   MathJSON `0`, which `parseExpression` in `engine/evaluator.ts` treats as
   blank; `buildGraphScene` then compiles a constant implicit residual instead
@@ -149,12 +240,6 @@ already raised are listed as ideas; better ones are welcome.
   `["Equal","x","y",1]`, but the `Equal` case of `engine/mathjson.ts`
   takes only the first two operands, drawing `x=y`. Reject unsupported
   chained equalities until their semantics are designed; test via LaTeX.
-
-- [ ] **Non-real matrix entries reach the drawing code.** A 2×2 matrix with
-  `sqrt(-1)` in a slot is accepted as a transform, and its complex entry is
-  passed to `drawTransformedGrid`. Validate every matrix entry as a finite
-  real number and report a row error (alongside the constant-matrix fix).
-  Confirmed by a scene probe.
 
 - [ ] **Large integral GLSL literals are malformed.** `compileToGLSL`
   appends `.0` to any integer, producing `1e+21.0` for `1e21`. Format
@@ -182,33 +267,6 @@ already raised are listed as ideas; better ones are welcome.
   the fallback can still fail without a row error. Make resource ownership,
   context recovery and combined-shader failure explicit.
 
-- [ ] **2×2 matrices with `x` or `y` evaluate at `(1, 1)` instead of reporting an error.**
-  `parseExpression` (`src/apps/croissant/engine/evaluator.ts`) and
-  `buildGraphScene` (`src/apps/croissant/engine/graphScene.ts`) evaluate 2×2
-  matrices at `{ x: 1, y: 1 }`, and `findUnknownSymbols` lets `x` and `y`
-  through as plot variables. Entering `\begin{bmatrix} x & 0 \\ 0 & y \end{bmatrix}`
-  silently draws the identity matrix. Reject `x` and `y` inside 2×2 matrices
-  with a clear row message that linear transformation matrices must be
-  constant, and add a regression test.
-- [ ] **Plain expressions containing `y` fail silently on the explicit-y path.**
-  Related to the self-dependent equation bug below: `transformEquation`
-  (`src/apps/croissant/engine/algebra/simplifier.ts`) defaults every
-  expression without `=` to `explicit-y`. Typing `y^2 - 1` or `x + y` passes
-  `parseExpression` (which probes at `{ x: 1, y: 1 }`), then throws
-  `Undefined symbol y` on every sample in `plotExplicitY`
-  (`src/apps/croissant/engine/plotters.ts`), drawing nothing with no row
-  message. Decide how bare expressions in `y` or `(x, y)` should behave
-  (for example `x = f(y)` for `y`-only or a clear row error requiring `=`),
-  and pass `tau` explicitly alongside `e` and `pi` in the plotter evaluation
-  scopes rather than relying on mathjs's built-in `tau`.
-- [ ] **`plotExplicitX` drops domain constraints and holes, and `plotExplicitY` ignores `forbiddenVar`.**
-  `WebGLGraphCanvas.tsx` passes `expr.domainConstraints` and `holeStyle` to
-  `plotExplicitY`, while `plotExplicitX` (`src/apps/croissant/engine/plotters.ts`)
-  accepts neither, so `x = (y^2 - 1)/(y - 1)` draws straight through `y = 1`
-  with no open-circle hole marker. `plotExplicitY` also compares
-  `c.forbiddenValue` against `mathX` without checking `c.forbiddenVar === 'x'`.
-  Thread `domainConstraints` and `holeStyle` through `plotExplicitX`, check
-  `forbiddenVar` in both explicit plotters, and add regression coverage.
 - [ ] **AST Explorer skips dark-theme color resolution and re-parses on render.**
   `ASTExplorerPanel.tsx` (`src/apps/croissant/components/ASTExplorerPanel.tsx`)
   passes raw `expr.color` to its filter-tab dots and `VisualAST` instead of
@@ -216,29 +274,6 @@ already raised are listed as ideas; better ones are welcome.
   light-mode macaron fillings. It also calls `parseExpression(expr.mathJSON)`
   inline during render on every pan, zoom or drag update instead of reusing
   `expr.parsed.node` already stored on `MathCellItem`.
-- [ ] **Self-dependent equations take the explicit plotting path.**
-  `transformEquation` (`engine/algebra/simplifier.ts`) classifies `y = xy`
-  as explicit-y and `x = x + y` as explicit-x based only on the left side.
-  Their right sides still need the dependent variable, which the explicit
-  plotter does not supply, so evaluation throws and the curves disappear
-  without a row error. Check right-side symbol dependencies before choosing
-  the explicit path; otherwise retain an implicit residual. Add regressions
-  for both orientations and verify the curves in the browser.
-- [ ] **Positive-factor cancellation loses domain restrictions when drawing.**
-  `y e^{\sqrt{x}} = e^{\sqrt{x}}` becomes `y = 1` with an extracted
-  `x >= 0` constraint, but `plotExplicitY` (`engine/plotters.ts`) only
-  enforces isolated forbidden values, so it draws the line for negative x
-  too. Preserve and enforce the original domain through cancellation and
-  both rendering paths, or avoid cancellation where that cannot be done.
-  An engine-level canvas probe confirmed drawing across x = -5 through 5;
-  add regression coverage and verify the clipped curve in the browser.
-- [ ] **Variable vector fields can be classified as constant.**
-  `parseExpression` (`engine/evaluator.ts`) infers constancy from three fixed
-  sample points. The vector `(sin(20 pi x), 0)` is nearly zero at all three
-  and becomes a single near-zero vector, although its value at x = 0.025 is
-  `(1, 0)`. Determine constancy from symbol dependencies (or a proven
-  simplification), rather than agreement at sampled points. Add a regression
-  and verify that the default rendering remains a vector field.
 
 - [ ] **Math editing: known gaps.** Listed under "Known gaps" in
   [docs/math-editing.md](docs/math-editing.md): an empty base (D6) is
@@ -276,16 +311,13 @@ already raised are listed as ideas; better ones are welcome.
   `modifiers`; restricting to the vertical axis (and to the list's
   bounds) and clipping horizontal overflow in the sidebar's scroll
   container is the likely fix. Check in the running app.
-- [ ] **Option to hide discontinuity markers (reported 2026-11-30).** The
-  open circle drawn at a hole (for example `y = sin(x)/x` at 0, and `x/x`
-  once that is handled, see "Removable discontinuities" under
-  Maintenance) can hide other curves passing near it. Add a visual setting
-  to show or hide them (`VisualSettingsDrawer.tsx`,
-  `hooks/useVisualSettings.ts`, passed to the hole drawing in
-  `plotExplicitY`, `engine/plotters.ts`), and possibly a per-curve
-  override in the cell's settings popover, as vectors have. Decide also
-  whether a hidden hole leaves a gap in the line or draws it through, and
-  whether the marker could be smaller or drawn under other curves instead.
+- [ ] **Discontinuity markers: per-curve choice and size (reported
+  2026-11-30).** *Hole markers* in Settings > Appearance
+  (`showHoleMarkers`) now hides every open circle, on explicit and
+  implicit curves alike; a hidden hole keeps its tiny gap in the line.
+  Still open: a per-curve override in the cell's settings popover, as
+  vectors have, and whether the marker could be smaller or drawn under
+  other curves so it hides less of them.
 
 - [ ] **The keyboard covers the bottom-left icons (reported 2026-11-29).**
   With the math keyboard open, the buttons at the bottom left of the
@@ -370,6 +402,30 @@ sitting on the keyboard's edge.
 
 ## Maintenance
 
+- [ ] **`LICENSE` is not the full GPL text (noted 2026-12-20).** It holds
+  the preamble's start and "[... Full text of the GPLv3 can be found
+  at ...]". The license asks for the whole text to be included.
+- [ ] **Checks run only after a push to `main` (noted 2026-12-20).**
+  `.github/workflows/deploy.yml` has no `pull_request` trigger, so a failing
+  check is found once `main` is already red. Run lint, typecheck and tests
+  on pull requests without the deploy steps. Its `cancel-in-progress: true`
+  can also cancel a run in mid-deploy; GitHub's Pages template uses `false`.
+- [ ] **Croissant rows re-render on unrelated changes (found by reading,
+  2026-12-20).** `sidebarWidth` and the whole `settings` object are props of
+  every memoized `ExpressionRow`, so dragging the splitter or a settings
+  slider renders every row, and `TextCellInput.tsx` runs
+  `validateMarkdownSyntax` (a parse per `$...$`) on each render, in preview
+  too. `MathInput.tsx` also assigns `mathVirtualKeyboard.layouts` on every
+  cell mount; check whether that resets an open keyboard's tab.
+- [ ] **Croissant convention slips (found by reading, 2026-12-20).**
+  `bg-white` on switch thumbs (`ExpressionRow.tsx`,
+  `VisualSettingsDrawer.tsx`); hex colors for axis labels in
+  `WebGLGraphCanvas.tsx`; `replaceCount === 1` in `SamplesPanel.tsx`;
+  English sentences built in `engine/algebra/domain.ts` (`description`).
+  The range inputs in `VisualSettingsDrawer.tsx` have labels without
+  `htmlFor`, and the two splitters are pointer-only `div`s. The `*` branch
+  of `cancelPositiveExponentialFactors` cannot be reached from
+  `transformEquation`, whose residual is always `L - (R)`.
 - [ ] **Splitter resize cleanup in `CroissantApp` and `act(...)` warning in `leavingCells.test.tsx`.**
   In `src/apps/croissant/CroissantApp.tsx`, the component-level `stopResizing`
   bound to `window` `blur` and `mouseleave` only clears `isResizingRef.current`
@@ -401,10 +457,15 @@ sitting on the keyboard's edge.
   (`src/apps/croissant/engine/algebra/domain.ts`) finds a single forbidden
   value, as for `sin(x)/x` at 0 (`plotExplicitY` in
   `src/apps/croissant/engine/plotters.ts` evaluates the limit beside it and
-  draws an open circle). This is not systematic: `y = x/x` should be the
-  line `y = 1` with a hole at 0, and similar canceling factors elsewhere
-  should be too (today Cortex's canonical form folds `x/x` to `1` before
-  the algebra layer sees it, so the cell draws `y = 1` with no hole). Step functions need their own handling: `floor`, `ceil`,
+  draws an open circle). Factors that cancel (`x/x`) count since 2026-12-22. An
+  excluded value of an expression not linear in one variable is left out of
+  the curve but gets no circle (`e^{-1/x^2}` at 0).
+  Implicit equations now get an open circle where the curve meets a single
+  excluded value of `x` or `y` (`x/y = 1/y` at `(1, 0)`;
+  `engine/implicitHoles.ts`, drawn by the overlay), found by sampling:
+  none on a line with more than 64, none where the curve only touches
+  zero, none where its domain ends on the line (`sqrt(x)/y = 1` at the origin), and none for a denominator that is not linear in one variable
+  (`1/(x^2 + y^2)`). The *Hole markers* setting hides them all. Step functions need their own handling: `floor`, `ceil`,
   the fractional part, `round`, `sign` and future piecewise or stepwise
   definitions should draw a break at each jump (no vertical connecting
   line) with a filled dot on the side that owns the value and an open dot

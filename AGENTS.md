@@ -52,10 +52,11 @@ src/
   index.css            theme tokens and global styles, shared by every page
   site/                the Petit Four landing page
   shared/              used by more than one part: logos/, motion/, i18n/,
-                       theme.ts, ime.ts
+                       ui/ (header brand, bottom sheet), theme.ts, ime.ts
   apps/croissant/      the grapher: CroissantApp.tsx (the page), engine/
-                       (no React), components/, hooks/
-  apps/macaron/        daily planning page, model, storage and components
+                       (no React), components/, hooks/, messages/
+  apps/macaron/        daily planning page, model, storage, components and
+                       messages/ (its text in each language)
 tests/<app>/           tests for each app; tests/shared/ for src/shared/
 ```
 
@@ -82,8 +83,10 @@ Paths in this section are relative to `src/apps/croissant/`.
 3. **Classify.** `transformEquation` in `engine/algebra/simplifier.ts`
    decides the plot type (`explicit-y`, `explicit-x`, `implicit`), extracts
    domain constraints (`algebra/domain.ts`) and, for implicit equations only,
-   cancels strictly positive factors. `parseExpression` also detects 2D
-   vectors, 2x2 matrices and "display only" input (integrals, sums, limits,
+   cancels strictly positive factors. Constraints are read from the LaTeX
+   as typed (`parseLatexUncanceled`), since Cortex's canonical form cancels
+   (`a/a` is `1`), and all are tested while drawing. `parseExpression` also
+   detects 2D vectors, 2x2 matrices and "display only" input (integrals, sums, limits,
    derivatives, determinants, 3D vectors, larger matrices), which is shown but
    not evaluated.
 4. **State.** `hooks/useExpressions.ts` holds the cell list. A cell is a
@@ -94,10 +97,12 @@ Paths in this section are relative to `src/apps/croissant/`.
 6. **Draw.** `components/WebGLGraphCanvas.tsx` stacks two canvases:
    - WebGL fragment shader (`engine/glsl-compiler.ts`): grid, axes and
      **implicit curves**, drawn from the residual `F(x, y)` normalized by its
-     gradient so line width is uniform.
+     gradient so line width is uniform. Domain constraints are compiled
+     into the residual (`guardResidualGLSL` in `engine/graphScene.ts`).
    - Canvas 2D overlay (`engine/plotters.ts`): **explicit curves**
-     (adaptive subdivision, asymptote breaks, hole markers), vector fields and
-     matrix-transformed grids.
+     (adaptive subdivision, asymptote breaks, hole markers), vector fields,
+     matrix-transformed grids, and the hole markers of implicit curves, found
+     by `engine/implicitHoles.ts` and cached until the view moves on.
 
 Other pieces: `components/ExpressionRow.tsx` (one sidebar row, any cell
 type), `TextCellInput.tsx` (Markdown notes with `$math$`, auto-pairing in
@@ -130,9 +135,13 @@ Do not assume these exist, whatever the docs or roadmap say:
 - The Geometry and Sets tabs are placeholders.
 - No symbolic calculus. Integrals, sums, limits and derivatives are display
   only.
+- No restrictions written by the user (`y = x + 1 {x > 0}`), piecewise
+  definitions or inequalities. Only domains the expression itself implies
+  are enforced. Hole markers need a single excluded value of `x` or `y`.
 - Croissant is not translated. The landing page and Macaron are in English,
   Simplified Chinese (`/zh-cn/`) and French (`/fr/`); under those addresses
-  Croissant shows English text. Until `LANGUAGES_OPEN`
+  Croissant shows English text, marked `lang="en-US"` on the root element of
+  `CroissantApp.tsx` (remove that when translating it). Until `LANGUAGES_OPEN`
   (`src/shared/i18n/locale.ts`) is true, only the dev server offers them.
 
 ## Conventions
@@ -147,7 +156,8 @@ Do not assume these exist, whatever the docs or roadmap say:
   languages; `en.ts` sets the shape. Write whole sentences with parameters,
   never joined pieces, and no text in components or `model/`.
 - **Enter and Escape may belong to an input method.** In a text field's key
-  handler, return early on `isImeKey(e)` (`src/shared/ime.ts`).
+  handler, and in a page-wide one that can run while a field has focus, do
+  nothing when `isImeKey(e)` (`src/shared/ime.ts`).
 - **One compute engine.** Import `ce` from `src/apps/croissant/engine/computeEngine.ts`.
   Never call `new ComputeEngine()`; a test enforces this.
 - **Import MathLive through `src/apps/croissant/engine/mathliveSetup.ts`**, not `'mathlive'`
@@ -162,6 +172,12 @@ Do not assume these exist, whatever the docs or roadmap say:
   `src/index.css`: MathLive drops every click and drag on a field whose
   computed `user-select` is `none`, so never put an editable field under
   `select-none` without that rule.
+- **Classify by the symbols an expression reads, not by sampled values.**
+  Use `symbolsOf` and `dependsOn` (`engine/symbols.ts`): `y = xy` is implicit
+  because its right side reads `y`, and a vector is constant only if it reads
+  neither `x` nor `y`. A sample can agree by accident. One trial evaluation
+  in `parseExpression` gives the shape of a value (scalar, vector, matrix)
+  and nothing else.
 - **Canceling factors is only valid for implicit residuals `F = 0`.** Never
   simplify the right-hand side of `y = f(x)` in a way that changes its value.
 - **Use the app's mathjs instance.** Import `parse` and `compile` from
@@ -172,7 +188,9 @@ Do not assume these exist, whatever the docs or roadmap say:
 - **A new function needs both back ends**: the mathjs mapping in
   `mathjson.ts` and the GLSL mapping in `glsl-compiler.ts`. Out of its domain
   the shader version returns `GLSL_UNDEFINED` (see `m_sqrt`, `m_log`), as
-  mathjs gives NaN or a complex number there. A new symbol needs both too:
+  mathjs gives NaN or a complex number there. Neither survives all later
+  arithmetic, so its domain also goes in `extractDomainConstraints`
+  (`algebra/domain.ts`), with a case in `domainMatrix.test.ts`. A new symbol needs both too:
   `KNOWN_SYMBOLS` in `engine/evaluator.ts` and the symbol case in
   `glsl-compiler.ts`. If Cortex reads
   `\operatorname{name}(x)` as a product, declare the name in
@@ -198,6 +216,9 @@ Do not assume these exist, whatever the docs or roadmap say:
   colors. Curve colors are the macaron fillings in
   `src/apps/croissant/engine/colorUtils.ts`, swapped for night tones on dark themes by
   `resolveVisibleColor`. See `docs/brand.md`.
+- **Page heights use `dvh`, not `vh` or `h-screen`**, which on phones reach
+  under the browser's toolbar. `touch:` styles apply on touch screens; give
+  controls `touch:min-h-11` there (44 px).
 - **Cell ids** come from `createCellId()` (`crypto.randomUUID()`), generated
   outside state updaters.
 - Engine code under `src/apps/croissant/engine/` stays free of React so it can be unit
