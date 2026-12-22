@@ -128,8 +128,8 @@ export function compileToGLSL(node: ExprNode, varPrefix: string = 'mathCoord'): 
         const expGLSL = compileToGLSL(node.args[1], varPrefix);
         const parity = exponentParity(node.args[1]);
         // Even integer: b^n = |b|^n. Odd integer or odd root (1/3, 2/5 with odd
-        // denominator and numerator): sign-preserving. Anything else is only
-        // real for b >= 0, so mpow() leaves negative bases undefined.
+        // denominator and numerator): sign-preserving. For variable exponents
+        // mpow checks integer parity at the sampled point.
         if (parity === 'even') return `pow(abs(${baseGLSL}), ${expGLSL})`;
         if (parity === 'odd') return `(sign(${baseGLSL}) * pow(abs(${baseGLSL}), ${expGLSL}))`;
         return `mpow(${baseGLSL}, ${expGLSL})`;
@@ -233,11 +233,16 @@ export function generateFragmentShader(compiledExpressions: CompiledExpression[]
     uniform float u_showMajor;
     uniform float u_showMinor;
 
-    // Real power: undefined (sentinel) for negative bases and for 0^e, e <= 0.
+    bool realPowerDomain(float b, float e) {
+      return b > 0.0 || (b == 0.0 ? e >= 0.0 : floor(e) == e);
+    }
+
     float mpow(float b, float e) {
-      if (b > 0.0) return pow(b, e);
-      if (b == 0.0 && e > 0.0) return 0.0;
-      return ${GLSL_UNDEFINED};
+      if (!realPowerDomain(b, e)) return ${GLSL_UNDEFINED};
+      if (e == 0.0) return 1.0;
+      if (b == 0.0) return 0.0;
+      float magnitude = pow(abs(b), e);
+      return b < 0.0 && mod(e, 2.0) == 1.0 ? -magnitude : magnitude;
     }
 
     float m_sqrt(float x) { return x >= 0.0 ? sqrt(x) : ${GLSL_UNDEFINED}; }

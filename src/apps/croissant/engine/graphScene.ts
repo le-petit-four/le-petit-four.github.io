@@ -2,10 +2,13 @@ import { compile } from './mathjsInstance';
 import type { EvalFunction } from 'mathjs';
 import type { CellItem, MathCellItem } from '../hooks/useExpressions';
 import { parseExpression, type ParseResult } from './evaluator';
-import { compileToGLSL, IMPLICIT_GLSL_VAR, type CompiledExpression } from './glsl-compiler';
+import { parse } from './mathjsInstance';
+import { compileToGLSL, GLSL_UNDEFINED, IMPLICIT_GLSL_VAR, type CompiledExpression } from './glsl-compiler';
 import type { EngineMessage } from './engineMessage';
-import type { DomainConstraint } from './algebra';
+import { domainPredicate, type DomainConstraint } from './algebra';
+import { convertMathJsToExpr } from './evaluator';
 import { resolveVisibleColor } from './colorUtils';
+import type { HoleCache } from './implicitHoles';
 
 export interface SceneVector {
   id: string;
@@ -18,6 +21,8 @@ export interface SceneVector {
   vectorColorMode?: MathCellItem['vectorColorMode'];
   vectorLengthMode?: MathCellItem['vectorLengthMode'];
   vectorNormalize?: boolean;
+  /** False where a domain constraint fails; absent when there is none. */
+  isDefined?: (x: number, y: number) => boolean;
 }
 
 export interface SceneMatrix {
@@ -32,6 +37,19 @@ export interface SceneExplicit {
   color: string;
   type: 'explicit-y' | 'explicit-x';
   domainConstraints?: DomainConstraint[];
+  /** False where a domain constraint fails; absent when there is none. */
+  isDefined?: (x: number, y: number) => boolean;
+}
+
+/** An implicit curve that excludes isolated values of x or y, where the overlay marks holes. */
+export interface SceneImplicitHoles {
+  id: string;
+  /** The residual F(x, y) on the CPU; NaN where it is undefined. */
+  residual: (x: number, y: number) => number;
+  constraints: DomainConstraint[];
+  color: string;
+  /** Holes found so far, kept between frames. */
+  cache: HoleCache;
 }
 
 export interface GraphScene {
@@ -41,6 +59,8 @@ export interface GraphScene {
   cpuVectors: SceneVector[];
   cpuMatrices: SceneMatrix[];
   cpuExplicit: SceneExplicit[];
+  /** The shader cannot mark a removable discontinuity, so these are found on the CPU. */
+  implicitHoles: SceneImplicitHoles[];
 }
 
 /**
@@ -82,8 +102,35 @@ function getCompiled(expr: string, caches: SceneCaches): EvalFunction {
   return fn;
 }
 
+/**
+ * GLSL condition that holds where a constraint is satisfied. A tested
+ * expression that is itself undefined somewhere needs no check here: its own
+ * operations have constraints too.
+ */
+function glslConstraintCondition(c: DomainConstraint): string {
+  const t = compileToGLSL(convertMathJsToExpr(parse(c.testedMathJS)), IMPLICIT_GLSL_VAR);
+  if (c.type === 'real-power' && c.exponentMathJS) {
+    const exponent = compileToGLSL(convertMathJsToExpr(parse(c.exponentMathJS)), IMPLICIT_GLSL_VAR);
+    return `realPowerDomain(${t}, ${exponent})`;
+  }
+  return `((${t}) ${c.type === 'non-zero' ? '!=' : c.type === 'strictly-positive' ? '>' : '>='} 0.0)`;
+}
+
+/**
+ * Wraps a compiled residual so it is GLSL_UNDEFINED wherever a constraint
+ * fails. The sentinels inside the residual are not enough: arithmetic can turn
+ * one into an ordinary number (`1 / m_sqrt(x)`, `sin(m_sqrt(x))`). Out here it
+ * is constant over the failing region, and at the region's edge the second
+ * difference is about twice the gradient, so the shader skips those pixels.
+ */
+export function guardResidualGLSL(residualGlsl: string, constraints: readonly DomainConstraint[] | undefined): string {
+  if (!constraints || constraints.length === 0) return residualGlsl;
+  const condition = constraints.map(glslConstraintCondition).join(' && ');
+  return `((${condition}) ? (${residualGlsl}) : ${GLSL_UNDEFINED})`;
+}
+
 export function buildGraphScene(expressions: CellItem[], theme: string | undefined, caches: SceneCaches): GraphScene {
-  const scene: GraphScene = { glslCompiled: [], glslErrors: {}, cpuVectors: [], cpuMatrices: [], cpuExplicit: [] };
+  const scene: GraphScene = { glslCompiled: [], glslErrors: {}, cpuVectors: [], cpuMatrices: [], cpuExplicit: [], implicitHoles: [] };
 
   for (const e of expressions) {
     if (e.type !== 'math') continue;
@@ -120,6 +167,7 @@ export function buildGraphScene(expressions: CellItem[], theme: string | undefin
           vectorColorMode: e.vectorColorMode,
           vectorLengthMode: e.vectorLengthMode,
           vectorNormalize: e.vectorNormalize,
+          isDefined: domainPredicate(parsed.domainConstraints, (expr) => getCompiled(expr, caches)),
         });
       } catch {
         /* ignore */
@@ -132,6 +180,7 @@ export function buildGraphScene(expressions: CellItem[], theme: string | undefin
           color: itemColor,
           type: parsed.plotType,
           domainConstraints: parsed.domainConstraints,
+          isDefined: domainPredicate(parsed.domainConstraints, (expr) => getCompiled(expr, caches)),
         });
       } catch {
         /* ignore */
@@ -139,8 +188,26 @@ export function buildGraphScene(expressions: CellItem[], theme: string | undefin
     } else {
       try {
         // Compile the simplified residual F (positive factors canceled), not the raw equation.
-        const glsl = compileToGLSL(parsed.implicitNode ?? parsed.node, IMPLICIT_GLSL_VAR);
+        // The domain is that of the equation as typed, tested in the shader.
+        const glsl = guardResidualGLSL(compileToGLSL(parsed.implicitNode ?? parsed.node, IMPLICIT_GLSL_VAR), parsed.domainConstraints);
         scene.glslCompiled.push({ id: e.id, glsl, color: hexToRgb(itemColor) });
+        const holeConstraints = (parsed.domainConstraints ?? []).filter((c) => c.forbiddenValue !== undefined);
+        if (holeConstraints.length > 0 && parsed.evalString) {
+          const compiled = getCompiled(parsed.evalString, caches);
+          // The shader tests every constraint; so must the hole search,
+          // or it marks points where nothing is drawn.
+          const isDefined = domainPredicate(parsed.domainConstraints, (expr) => getCompiled(expr, caches));
+          const residual = (x: number, y: number) => {
+            if (isDefined && !isDefined(x, y)) return NaN;
+            try {
+              const v = compiled.evaluate({ x, y, e: Math.E, pi: Math.PI, tau: 2 * Math.PI });
+              return typeof v === 'number' ? v : NaN;
+            } catch {
+              return NaN;
+            }
+          };
+          scene.implicitHoles.push({ id: e.id, residual, constraints: holeConstraints, color: itemColor, cache: new Map() });
+        }
       } catch (err) {
         scene.glslErrors[e.id] = { code: 'gpu', detail: err instanceof Error ? err.message : String(err) };
       }

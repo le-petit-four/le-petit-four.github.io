@@ -2,7 +2,8 @@ import { parse } from '../mathjsInstance';
 import type { MathNode, OperatorNode } from 'mathjs';
 import type { AlgebraTransformationResult, FactorAnalysis } from './types';
 import { extractDomainConstraints } from './domain';
-import { convertMathJsToExpr } from '../evaluator';
+import { convertMathJsToExpr, parseLatexUncanceled } from '../evaluator';
+import { mathJSONToMathJS } from '../mathjson';
 import { dependsOn } from '../symbols';
 
 /**
@@ -149,10 +150,25 @@ export function cancelPositiveExponentialFactors(node: MathNode): { node: MathNo
 }
 
 /**
+ * The expression as typed, before Cortex cancels anything, for reading its
+ * domain: `sqrt(x)/sqrt(x)` is 1 in canonical form but needs x > 0. null when
+ * there is no LaTeX or that form does not convert.
+ */
+function typedNode(latex: string | undefined): MathNode | null {
+  if (!latex) return null;
+  try {
+    return parse(mathJSONToMathJS(parseLatexUncanceled(latex)));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Main Symbolic Simplification & Domain Analysis Engine
  */
-export function transformEquation(mathjsString: string, latex?: string): AlgebraTransformationResult {
-  const rootNode = unwrapParentheses(parse(mathjsString));
+export function transformEquation(mathjsString: string, latex?: string, canonical = parse(mathjsString)): AlgebraTransformationResult {
+  const rootNode = unwrapParentheses(canonical);
+  const sourceNode = typedNode(latex) ?? canonical;
 
   let plotType: 'explicit-y' | 'explicit-x' | 'implicit' = 'explicit-y';
   let evalString = mathjsString;
@@ -181,9 +197,12 @@ export function transformEquation(mathjsString: string, latex?: string): Algebra
     }
   }
 
-  // Domain constraint extraction
   const parsedEvalNode = unwrapParentheses(parse(evalString));
-  const domainConstraints = extractDomainConstraints(parsedEvalNode);
+
+  // The domain is that of the expression as typed. Neither Cortex's canonical
+  // form nor the cancellation below may widen it, so the plotters test these
+  // constraints themselves instead of relying on what is left to evaluate.
+  const domainConstraints = extractDomainConstraints(sourceNode);
 
   // Positive factor cancellation (Layer 1 CAS pass). Dropping a strictly
   // positive factor only preserves meaning for the zero set of an equation
@@ -231,6 +250,7 @@ export function transformEquation(mathjsString: string, latex?: string): Algebra
   const exprNode = convertMathJsToExpr(finalEvalNode);
 
   return {
+    sourceNode,
     originalLatex: latex,
     canonicalMathJS,
     simplifiedMathJS,

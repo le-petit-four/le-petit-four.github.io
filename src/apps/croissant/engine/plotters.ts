@@ -1,3 +1,5 @@
+import type { EvalFunction } from 'mathjs';
+
 function drawBasisVector(
   ctx: CanvasRenderingContext2D,
   vx: number,
@@ -122,267 +124,221 @@ export function drawTransformedGrid(
     drawBasisVector(ctx, m11, m21, scaleX, scaleY, originX, originY, '#5e9c3a', 'î'); // Pistache i-hat
     drawBasisVector(ctx, m12, m22, scaleX, scaleY, originX, originY, '#7c5cc4', 'ĵ'); // Lavande j-hat
   }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * holeFill: the canvas background color, so domain holes read as open circles
+ * in every theme. show: false leaves the holes unmarked (the line still breaks).
+ */
+export interface HoleStyle {
+  show?: boolean;
+  holeFill?: string;
+  pixelRatio?: number;
+}
+
+/** Isolated forbidden value of one variable (`x != 1`), as on a DomainConstraint. */
+export type HoleConstraint = { forbiddenVar?: string; forbiddenValue?: number };
+
+/**
+ * Draws an open circle (filled with the background, stroked with the current
+ * stroke style) at each hole. It starts a new path per circle, so a caller
+ * with a path in progress must stroke it first.
+ */
+export function drawHoleMarkers(ctx: CanvasRenderingContext2D, holes: { px: number; py: number }[], holeStyle: HoleStyle = {}) {
+  if (holes.length === 0) return;
+  const holeFill = holeStyle.holeFill ?? '#fbf5ea';
+  const pixelRatio = holeStyle.pixelRatio ?? 1;
+  const strokeStyle = ctx.strokeStyle;
+  const fillStyle = ctx.fillStyle;
+  const lineWidth = ctx.lineWidth;
+  for (const hole of holes) {
+    if (!Number.isFinite(hole.px) || !Number.isFinite(hole.py)) continue;
+    ctx.beginPath();
+    ctx.arc(hole.px, hole.py, 4.5 * pixelRatio, 0, Math.PI * 2);
+    ctx.fillStyle = holeFill; // Match the canvas background
+    ctx.fill();
+    ctx.lineWidth = 2.5 * pixelRatio;
+    ctx.strokeStyle = strokeStyle;
+    ctx.stroke();
+  }
+  ctx.fillStyle = fillStyle;
+  ctx.lineWidth = lineWidth;
+}
+
+/** Forbidden values of `variable` among the constraints (others are ignored). */
+function forbiddenValuesOf(domainConstraints: HoleConstraint[] | undefined, variable: 'x' | 'y'): number[] {
+  const values: number[] = [];
+  for (const c of domainConstraints ?? []) {
+    if (c.forbiddenVar === variable && c.forbiddenValue !== undefined && Number.isFinite(c.forbiddenValue)) {
+      values.push(c.forbiddenValue);
+    }
+  }
+  return values;
+}
+
+/** Probe distance for estimating limits, independent of the drawing gap. */
+const LIMIT_STEP = 1e-4;
+
+/** The limit from one side, and how far off it may be. null at a pole or where undefined. */
+type SideLimit = { value: number; error: number } | null;
+
+/**
+ * Limits of the curve on both sides of the excluded value `c`. Each side is
+ * sampled ever closer to `c`, and counts only if its values settle.
+ */
+function sideLimitsAt(f: (t: number) => number, c: number): { below: SideLimit; above: SideLimit } {
+  const sideLimit = (side: number): SideLimit => {
+    const v = [2, 0.5, 0.125, 0.03125].map((k) => f(c + side * k * LIMIT_STEP));
+    if (v.some(Number.isNaN)) return null;
+    const change = [Math.abs(v[1] - v[0]), Math.abs(v[2] - v[1]), Math.abs(v[3] - v[2])];
+    const noise = 1e-6 * (1 + Math.abs(v[3]));
+    const settles = (i: number) => change[i] <= Math.max(0.9 * change[i - 1], noise);
+    return settles(1) && settles(2) ? { value: v[3], error: change[2] + noise } : null;
+  };
+  return { below: sideLimit(-1), above: sideLimit(1) };
+}
+
+/** Where to mark holes: one for a removable hole, two for a jump (`|x|/x`), none at a pole. */
+function holeValues({ below, above }: { below: SideLimit; above: SideLimit }): number[] {
+  if (below && above && Math.abs(below.value - above.value) <= 2 * (below.error + above.error)) return [below.value];
+  return [below, above].flatMap((s) => (s ? [s.value] : []));
+}
+
+/** At a pole the curve is followed to this fraction of a pixel from the excluded value. */
+const POLE_GAP = 1e-3;
+/** Far outside any canvas, yet small enough for its 32-bit coordinates. */
+const MAX_PIXEL = 1e7;
+
+/** Sample either orientation in independent/dependent coordinates. */
+function plotExplicit(
+  ctx: CanvasRenderingContext2D,
+  compiled: EvalFunction,
+  variable: 'x' | 'y',
+  span: number,
+  crossSpan: number,
+  min: number,
+  max: number,
+  mapValue: (value: number) => number,
+  constraints: HoleConstraint[] | undefined,
+  style: HoleStyle,
+  isDefined?: (x: number, y: number) => boolean
+) {
+  if (!(max > min && span > 0)) return;
+  const horizontal = variable === 'x';
+  const scale = span / (max - min);
+  const mapInput = (t: number) => horizontal ? (t - min) * scale : span - (t - min) * scale;
+  const evaluate = (t: number) => {
+    try {
+      const v: unknown = compiled.evaluate({ [variable]: t, e: Math.E, pi: Math.PI, tau: 2 * Math.PI });
+      if (typeof v !== 'number' || !Number.isFinite(v)) return NaN;
+      if (isDefined && !(horizontal ? isDefined(t, v) : isDefined(v, t))) return NaN;
+      return v;
+    } catch {
+      return NaN;
+    }
+  };
+  const point = (t: number) => {
+    const value = evaluate(t);
+    return { t, value, u: mapInput(t), v: mapValue(value) };
+  };
+  type Point = ReturnType<typeof point>;
+  let previous: Point | undefined;
+  const draw = (p: Point) => {
+    if (!Number.isFinite(p.value) || !Number.isFinite(p.v)) {
+      previous = undefined;
+      return;
+    }
+    const pole = previous && p.value * previous.value < 0 && Math.abs(p.v - previous.v) > crossSpan * 0.4;
+    const v = Math.max(-MAX_PIXEL, Math.min(MAX_PIXEL, p.v));
+    const x = horizontal ? p.u : v;
+    const y = horizontal ? v : p.u;
+    if (!previous || pole) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+    previous = p;
+  };
+  const sample = (a: Point, b: Point, depth: number) => {
+    if (depth >= 6) return draw(b);
+    const mid = point((a.t + b.t) / 2);
+    const du = b.u - a.u;
+    const dv = b.v - a.v;
+    const area = Math.abs(du * (mid.v - a.v) - dv * (mid.u - a.u));
+    if (!Number.isFinite(area) || area > 0.5 * Math.hypot(du, dv)) {
+      sample(a, mid, depth + 1);
+      sample(mid, b, depth + 1);
+    } else {
+      draw(mid);
+      draw(b);
+    }
+  };
+
+  // Start a fresh path segment on each side, even when no sample lands on
+  // the forbidden value. Beside a hole the gap is fixed in screen pixels at
+  // every zoom; beside a pole it is far smaller, or `0.01/x` would stop
+  // before it leaves the view.
+  const cuts = [...new Set(forbiddenValuesOf(constraints, variable))]
+    .filter(t => t >= min && t <= max).sort((a, b) => a - b)
+    .map(t => ({ t, ...sideLimitsAt(evaluate, t) }));
+  const gap = (style.pixelRatio ?? 1) / scale;
+  const interval = (lo: number, hi: number) => {
+    if (hi <= lo) return;
+    previous = undefined;
+    const steps = Math.max(1, Math.ceil((hi - lo) * scale / 5));
+    let a = point(lo);
+    draw(a);
+    for (let i = 1; i <= steps; i++) {
+      const b = point(i === steps ? hi : lo + (hi - lo) * (i / steps));
+      sample(a, b, 0);
+      a = b;
+    }
+  };
+  let start = min;
+  for (const cut of cuts) {
+    interval(start, cut.t - (cut.below ? gap : gap * POLE_GAP));
+    start = cut.t + (cut.above ? gap : gap * POLE_GAP);
+  }
+  interval(start, max);
+
+  if (style.show === false) return;
+  const holes = cuts.flatMap(cut => holeValues(cut).map(value => {
+    const u = mapInput(cut.t);
+    const v = mapValue(value);
+    return horizontal ? { px: u, py: v } : { px: v, py: u };
+  }));
+  if (holes.length) {
+    ctx.stroke();
+    drawHoleMarkers(ctx, holes, style);
+  }
 }
 
 export function plotExplicitY(
   ctx: CanvasRenderingContext2D,
-  compiled: any,
+  compiled: EvalFunction,
   width: number,
   height: number,
   minX: number,
   maxX: number,
   mapY: (y: number) => number,
-  domainConstraints?: { forbiddenVar?: string; forbiddenValue?: number }[],
-  /** holeFill: the canvas background color, so domain holes read as open circles in every theme. */
-  holeStyle: { holeFill?: string; pixelRatio?: number } = {}
+  domainConstraints?: HoleConstraint[],
+  holeStyle: HoleStyle = {},
+  isDefined?: (x: number, y: number) => boolean
 ) {
-  const holeFill = holeStyle.holeFill ?? '#fbf5ea';
-  const pixelRatio = holeStyle.pixelRatio ?? 1;
-  const points: { px: number; py: number; mathX: number; mathY: number; valid: boolean }[] = [];
-  const domainHoles: { px: number; py: number }[] = [];
-  const maxDepth = 6;
-  const pixelTolerance = 0.5;
-
-  const evalMath = (mathX: number) => {
-    // Check if mathX is at a domain constraint hole
-    if (domainConstraints && domainConstraints.length > 0) {
-      for (const c of domainConstraints) {
-        if (c.forbiddenValue !== undefined && Math.abs(mathX - c.forbiddenValue) < 1e-4) {
-          return NaN;
-        }
-      }
-    }
-    try {
-      const val = compiled.evaluate({ x: mathX, e: Math.E, pi: Math.PI, tau: 2 * Math.PI });
-      if (typeof val === 'number' && !isNaN(val) && isFinite(val)) return val;
-    } catch {
-      // ignore
-    }
-    return NaN;
-  };
-
-  const getPx = (mathX: number) => (mathX - minX) / (maxX - minX) * width;
-
-  const sample = (x0: number, y0: number, px0: number, py0: number, x1: number, y1: number, px1: number, py1: number, depth: number) => {
-    if (depth >= maxDepth) {
-      points.push({ px: px1, py: py1, mathX: x1, mathY: y1, valid: !isNaN(y1) });
-      return;
-    }
-
-    const midX = (x0 + x1) / 2;
-    const midY = evalMath(midX);
-    const midPx = getPx(midX);
-    const midPy = isNaN(midY) ? NaN : mapY(midY);
-
-    if (isNaN(y0) || isNaN(y1) || isNaN(midY)) {
-      sample(x0, y0, px0, py0, midX, midY, midPx, midPy, depth + 1);
-      sample(midX, midY, midPx, midPy, x1, y1, px1, py1, depth + 1);
-      return;
-    }
-
-    const dx = px1 - px0;
-    const dy = py1 - py0;
-    const baseLen = Math.sqrt(dx * dx + dy * dy);
-
-    let dist = 0;
-    if (baseLen > 0) {
-      const area = Math.abs(px0 * (py1 - midPy) + px1 * (midPy - py0) + midPx * (py0 - py1));
-      dist = area / baseLen;
-    }
-
-    if (dist > pixelTolerance) {
-      sample(x0, y0, px0, py0, midX, midY, midPx, midPy, depth + 1);
-      sample(midX, midY, midPx, midPy, x1, y1, px1, py1, depth + 1);
-    } else {
-      points.push({ px: midPx, py: midPy, mathX: midX, mathY: midY, valid: true });
-      points.push({ px: px1, py: py1, mathX: x1, mathY: y1, valid: true });
-    }
-  };
-
-  const initialSteps = Math.max(10, Math.floor(width / 5)); // Initial coarse grid
-  let prevX = minX;
-  let prevY = evalMath(prevX);
-  let prevPx = getPx(prevX);
-  let prevPy = isNaN(prevY) ? NaN : mapY(prevY);
-
-  points.push({ px: prevPx, py: prevPy, mathX: prevX, mathY: prevY, valid: !isNaN(prevY) });
-
-  for (let i = 1; i <= initialSteps; i++) {
-    const nextX = minX + (i / initialSteps) * (maxX - minX);
-    const nextY = evalMath(nextX);
-    const nextPx = getPx(nextX);
-    const nextPy = isNaN(nextY) ? NaN : mapY(nextY);
-
-    sample(prevX, prevY, prevPx, prevPy, nextX, nextY, nextPx, nextPy, 0);
-
-    prevX = nextX;
-    prevY = nextY;
-    prevPx = nextPx;
-    prevPy = nextPy;
-  }
-
-  // Detect domain restriction hole coordinates for rendering open circle markers
-  if (domainConstraints && domainConstraints.length > 0) {
-    for (const c of domainConstraints) {
-      if (c.forbiddenValue !== undefined && c.forbiddenValue >= minX && c.forbiddenValue <= maxX) {
-        const holeX = c.forbiddenValue;
-        // Limit point evaluation near hole. Sample outside evalMath's 1e-4
-        // exclusion band: at exactly +/-1e-4, rounding (1 + 1e-4 - 1 < 1e-4)
-        // put both samples inside it and no hole was ever drawn.
-        const leftY = evalMath(holeX - 2e-4);
-        const rightY = evalMath(holeX + 2e-4);
-        const limitY = !isNaN(leftY) ? leftY : !isNaN(rightY) ? rightY : NaN;
-        if (!isNaN(limitY)) {
-          domainHoles.push({ px: getPx(holeX), py: mapY(limitY) });
-        }
-      }
-    }
-  }
-
-  // Render line segments
-  let first = true;
-  for (let i = 0; i < points.length; i++) {
-    const pt = points[i];
-    if (!pt.valid || !Number.isFinite(pt.px) || !Number.isFinite(pt.py)) {
-      first = true;
-      continue;
-    }
-
-    if (first) {
-      ctx.moveTo(pt.px, pt.py);
-      first = false;
-    } else {
-      const prevPt = points[i - 1];
-      const dy = pt.py - prevPt.py;
-      const mathProduct = pt.mathY * prevPt.mathY;
-      const isAsymptote = mathProduct < 0 && Math.abs(dy) > height * 0.4;
-
-      if (isAsymptote) {
-        ctx.moveTo(pt.px, pt.py); // Break line at vertical asymptote
-      } else {
-        ctx.lineTo(pt.px, pt.py);
-      }
-    }
-  }
-
-  // Draw open circle markers at domain holes
-  if (domainHoles.length > 0) {
-    ctx.stroke(); // Flush current line stroke
-    const prevStrokeStyle = ctx.strokeStyle;
-
-    for (const hole of domainHoles) {
-      if (!Number.isFinite(hole.px) || !Number.isFinite(hole.py)) continue;
-      ctx.beginPath();
-      ctx.arc(hole.px, hole.py, 4.5 * pixelRatio, 0, Math.PI * 2);
-      ctx.fillStyle = holeFill; // Match the canvas background
-      ctx.fill();
-      ctx.lineWidth = 2.5 * pixelRatio;
-      ctx.strokeStyle = prevStrokeStyle;
-      ctx.stroke();
-    }
-  }
+  plotExplicit(ctx, compiled, 'x', width, height, minX, maxX, mapY, domainConstraints, holeStyle, isDefined);
 }
 
-export function plotExplicitX(ctx: CanvasRenderingContext2D, compiled: any, width: number, height: number, minY: number, maxY: number, scaleX: number, originX: number) {
-  const points: { px: number; py: number; mathX: number; valid: boolean }[] = [];
-  const maxDepth = 6;
-  const pixelTolerance = 0.5;
-
-  const evalMath = (mathY: number) => {
-    try {
-      const val = compiled.evaluate({ y: mathY, e: Math.E, pi: Math.PI, tau: 2 * Math.PI });
-      if (typeof val === 'number' && !isNaN(val) && isFinite(val)) return val;
-    } catch {
-      // ignore
-    }
-    return NaN;
-  };
-
-  const getPy = (mathY: number) => height - ((mathY - minY) / (maxY - minY) * height);
-  const getPx = (mathX: number) => originX + mathX * scaleX;
-
-  const sample = (y0: number, x0: number, py0: number, px0: number, y1: number, x1: number, py1: number, px1: number, depth: number) => {
-    if (depth >= maxDepth) {
-      points.push({ px: px1, py: py1, mathX: x1, valid: !isNaN(x1) });
-      return;
-    }
-
-    const midY = (y0 + y1) / 2;
-    const midX = evalMath(midY);
-    const midPy = getPy(midY);
-    const midPx = isNaN(midX) ? NaN : getPx(midX);
-
-    if (isNaN(x0) || isNaN(x1) || isNaN(midX)) {
-      sample(y0, x0, py0, px0, midY, midX, midPy, midPx, depth + 1);
-      sample(midY, midX, midPy, midPx, y1, x1, py1, px1, depth + 1);
-      return;
-    }
-
-    const dx = px1 - px0;
-    const dy = py1 - py0;
-    const baseLen = Math.sqrt(dx * dx + dy * dy);
-
-    let dist = 0;
-    if (baseLen > 0) {
-      const area = Math.abs(px0 * (py1 - midPy) + px1 * (midPy - py0) + midPx * (py0 - py1));
-      dist = area / baseLen;
-    }
-
-    if (dist > pixelTolerance) {
-      sample(y0, x0, py0, px0, midY, midX, midPy, midPx, depth + 1);
-      sample(midY, midX, midPy, midPx, y1, x1, py1, px1, depth + 1);
-    } else {
-      points.push({ px: midPx, py: midPy, mathX: midX, valid: true });
-      points.push({ px: px1, py: py1, mathX: x1, valid: true });
-    }
-  };
-
-  const initialSteps = Math.max(10, Math.floor(height / 5)); // Initial coarse grid
-  let prevY = minY;
-  let prevX = evalMath(prevY);
-  let prevPy = getPy(prevY);
-  let prevPx = isNaN(prevX) ? NaN : getPx(prevX);
-
-  points.push({ px: prevPx, py: prevPy, mathX: prevX, valid: !isNaN(prevX) });
-
-  for (let i = 1; i <= initialSteps; i++) {
-    const nextY = minY + (i / initialSteps) * (maxY - minY);
-    const nextX = evalMath(nextY);
-    const nextPy = getPy(nextY);
-    const nextPx = isNaN(nextX) ? NaN : getPx(nextX);
-
-    sample(prevY, prevX, prevPy, prevPx, nextY, nextX, nextPy, nextPx, 0);
-
-    prevY = nextY;
-    prevX = nextX;
-    prevPy = nextPy;
-    prevPx = nextPx;
-  }
-
-  // Render the points
-  let first = true;
-  for (let i = 0; i < points.length; i++) {
-    const pt = points[i];
-    if (!pt.valid || !Number.isFinite(pt.px) || !Number.isFinite(pt.py)) {
-      first = true;
-      continue;
-    }
-
-    if (first) {
-      ctx.moveTo(pt.px, pt.py);
-      first = false;
-    } else {
-      const prevPt = points[i - 1];
-      const dx = pt.px - prevPt.px;
-      const mathProduct = pt.mathX * prevPt.mathX;
-      const isAsymptote = mathProduct < 0 && Math.abs(dx) > width * 0.4;
-
-      if (isAsymptote) {
-        ctx.moveTo(pt.px, pt.py); // Break the line at horizontal asymptote
-      } else {
-        ctx.lineTo(pt.px, pt.py);
-      }
-    }
-  }
+export function plotExplicitX(
+  ctx: CanvasRenderingContext2D,
+  compiled: EvalFunction,
+  width: number,
+  height: number,
+  minY: number,
+  maxY: number,
+  scaleX: number,
+  originX: number,
+  domainConstraints?: HoleConstraint[],
+  holeStyle: HoleStyle = {},
+  isDefined?: (x: number, y: number) => boolean
+) {
+  plotExplicit(ctx, compiled, 'y', height, width, minY, maxY, x => originX + x * scaleX,
+    domainConstraints, holeStyle, isDefined);
 }
-

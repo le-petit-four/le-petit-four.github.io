@@ -5,7 +5,7 @@ import { mathJSONToMathJS, cortexError, isPlaceholderOrTransientToken, bareFunct
 import { EngineError, type EngineMessage, type NotEvaluated } from './engineMessage';
 import { transformEquation, type DomainConstraint } from './algebra';
 import { ce } from './computeEngine';
-import { dependsOn } from './symbols';
+import { symbolsOf } from './symbols';
 
 
 /**
@@ -25,6 +25,16 @@ export function parseLatexToMathJSON(latex: string): any {
   } catch {
     return null;
   }
+}
+
+/**
+ * Like parseLatexToMathJSON, but only resolves what the notation means
+ * (products, brackets, numbers) and simplifies nothing: canonical form turns
+ * `a/a` into 1 and `1/(1/a)` into a, which loses where they are undefined.
+ * Used to read the domain, not to evaluate.
+ */
+export function parseLatexUncanceled(latex: string): any {
+  return ce.parse(normalizeLatexForParse(latex), { form: ['InvisibleOperator', 'Number', 'Flatten', 'Order'] }).json;
 }
 
 /**
@@ -131,14 +141,7 @@ const GREEK_DISPLAY: Record<string, string> = {
  * constants, in order of first appearance. Function names are not symbols.
  */
 export function findUnknownSymbols(node: MathNode): string[] {
-  const unknown: string[] = [];
-  node.traverse((child, path) => {
-    // @ts-expect-error mathjs node types
-    if (!child.isSymbolNode || path === 'fn') return;
-    const name = (child as MathSymbolNode).name;
-    if (!KNOWN_SYMBOLS.has(name) && !unknown.includes(name)) unknown.push(name);
-  });
-  return unknown;
+  return symbolsOf(node).filter(name => !KNOWN_SYMBOLS.has(name));
 }
 
 export interface ParseResult {
@@ -146,7 +149,7 @@ export interface ParseResult {
   error?: EngineMessage;
   isMatrix?: boolean;
   isVector?: boolean;
-  /** True if 2D vector expression is free of x, y variables and evaluates to a constant numerical vector */
+  /** True if a 2D vector reads neither x nor y, not even in a factor that cancels, and is finite and real */
   isConstantVector?: boolean;
   /** Numerical [vx, vy] values extracted for constant 2D vectors rendered at (0,0) origin */
   constantVectorValue?: [number, number];
@@ -372,7 +375,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
     }
 
     // Pass through Algebra Engine (Layer 1 CAS / Simplification & Domain Analysis)
-    const algebraRes = transformEquation(mathjsString, latex);
+    const algebraRes = transformEquation(mathjsString, latex, parsedNode);
     
     // The algebra layer owns plot classification: it returns the right-hand
     // side for y = f(x) / x = g(y), and the (possibly simplified) residual
@@ -403,7 +406,9 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
 
     // No variables across rows yet: an undefined name would draw nothing
     // (or fail on the GPU) without saying why.
-    const unknownSymbols = findUnknownSymbols(parsedNode);
+    const names = symbolsOf(algebraRes.sourceNode);
+    // The canonical form can bring in a name of its own: `1/0` is ComplexInfinity.
+    const unknownSymbols = [...new Set([...names.filter(name => !KNOWN_SYMBOLS.has(name)), ...findUnknownSymbols(parsedNode)])];
     if (unknownSymbols.length > 0) {
       return {
         node: convertMathJsToExpr(rootNode),
@@ -420,7 +425,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
 
     // Classify by which symbols the cell reads, not by sampled values: a
     // sample can agree by accident (`sin(20 pi x)` is 0 at every sample).
-    const readsXY = dependsOn(parsedNode, 'x') || dependsOn(parsedNode, 'y');
+    const readsXY = names.includes('x') || names.includes('y');
     const rowError = (error: EngineMessage): ParseResult => ({
       node: convertMathJsToExpr(rootNode),
       mathjsString,
@@ -456,9 +461,10 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       if (!evaluateConstantMatrix(evalNode)) return rowError({ code: 'matrix-not-real' });
       isMatrix = true;
     } else if (shape === 'vector') {
-      // 2D vector, or a vector field if it reads x or y.
+      // 2D vector, or a vector field if it reads x or y. A remaining domain
+      // constraint means it did as typed: `[x/x, 2]` is [1, 2] except at x = 0.
       isVector = true;
-      if (!readsXY) {
+      if (!readsXY && algebraRes.domainConstraints.length === 0) {
         const value = evaluateConstantVector(evalNode);
         if (value) {
           isConstantVector = true;
@@ -471,7 +477,7 @@ export function parseExpression(mathJSON: any, latex?: string): ParseResult {
       const isEquation = rootNode.isOperatorNode && (rootNode as MathOperatorNode).op === '==';
       // @ts-expect-error mathjs types
       const isAssignment = rootNode.isAssignmentNode;
-      if (!isEquation && !isAssignment && dependsOn(parsedNode, 'y')) {
+      if (!isEquation && !isAssignment && names.includes('y')) {
         return rowError({ code: 'expression-uses-y' });
       }
     }

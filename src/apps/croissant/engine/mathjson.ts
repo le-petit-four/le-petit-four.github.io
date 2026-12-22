@@ -145,6 +145,14 @@ export function mathJSONToMathJS(json: any): string {
     throw new EngineError(cortexError(json));
   }
 
+  // sin^{-1}(x) before canonical form (see parseLatexUncanceled) is
+  // ["Apply", ["InverseFunction", "Sin"], "x"]; canonical form calls it Arcsin.
+  const applied = op === 'Apply' && Array.isArray(json[1]) ? json[1] : null;
+  if (applied?.[0] === 'InverseFunction' && /^(Sin|Cos|Tan|Sec|Csc|Cot)h?$/.test(applied[1])) {
+    const name = applied[1].toLowerCase();
+    return mathJSONToMathJS([`${name.endsWith('h') ? 'Ar' : 'Arc'}${name}`, ...json.slice(2)]);
+  }
+
   // Intercept dynamically parsed operator names (like log_2 which Cortex might parse as a direct function invocation)
   if (typeof op === 'string') {
     if (/^log(_.*)?$/.test(op)) {
@@ -233,7 +241,9 @@ export function mathJSONToMathJS(json: any): string {
         const [p, q] = ratio[1] < 0 ? [-ratio[0], -ratio[1]] : ratio;
         return p === 1 ? `nthRoot(${args[0]}, ${q})` : `(nthRoot(${args[0]}, ${q}) ^ ${p})`;
       }
-      return `(${args[0]} ^ ${args[1]})`;
+      // A negative numeric literal binds less tightly than ^ in mathjs.
+      const base = args[0].startsWith('-') ? `(${args[0]})` : args[0];
+      return `(${base} ^ ${args[1]})`;
     }
     case 'Root': {
       // MathJSON Root optionally has degree as second arg. If missing, it's 2.
@@ -294,6 +304,9 @@ export function mathJSONToMathJS(json: any): string {
     case 'Log':
       // MathJSON Log has optional base. If missing, it's 10.
       return `log(${args[0]}, ${args[1] || 10})`;
+    // log_2 before canonical form (see parseLatexUncanceled).
+    case 'Lb':
+      return `log(${args[0]}, 2)`;
     case 'Log10':
       return `log(${args[0]}, 10)`;
 

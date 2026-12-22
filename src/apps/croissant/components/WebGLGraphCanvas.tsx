@@ -4,7 +4,9 @@ import type { ExpressionItem } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
 import { generateFragmentShader } from '../engine/glsl-compiler';
 import { buildGraphScene, createSceneCaches, type SceneCaches } from '../engine/graphScene';
-import { plotExplicitY, plotExplicitX, drawTransformedGrid } from '../engine/plotters';
+import { plotExplicitY, plotExplicitX, drawTransformedGrid, drawHoleMarkers } from '../engine/plotters';
+import { sampleVectorField } from '../engine/vectorField';
+import { findImplicitHoles } from '../engine/implicitHoles';
 import { createCurveFades, createFadeScheduler, stepCurveFades } from '../engine/curveFades';
 import type { SceneExplicit } from '../engine/graphScene';
 import { prefersReducedMotion } from '../../../shared/motion/reducedMotion';
@@ -134,7 +136,7 @@ export default function WebGLGraphCanvas({
     () => buildGraphScene(expressions, settings?.theme, sceneCachesRef.current),
     [expressions, settings?.theme]
   );
-  const { glslCompiled, cpuVectors, cpuMatrices, cpuExplicit } = scene;
+  const { glslCompiled, cpuVectors, cpuMatrices, cpuExplicit, implicitHoles } = scene;
 
   // The shader is relinked only when its source text changes: text/plain
   // edits and explicit-curve visibility toggles produce the same string.
@@ -421,6 +423,8 @@ export default function WebGLGraphCanvas({
       }
     }
 
+    const showHoles = settings?.showHoleMarkers ?? true;
+
     // Render Explicit Functions, each at its fade opacity.
     const fades = stepCurveFades(curveFadesRef.current, cpuExplicit ?? [], performance.now(), !prefersReducedMotion());
     if (fades.animating) fadeScheduler.request();
@@ -437,13 +441,31 @@ export default function WebGLGraphCanvas({
           plotExplicitY(ctx, expr.evaluate, overlay.width, overlay.height, xMin, xMax, mathToPxY, expr.domainConstraints, {
             holeFill: rgbToCss(bgRGB),
             pixelRatio: dpr,
-          });
+            show: showHoles,
+          }, expr.isDefined);
         } else if (expr.type === 'explicit-x') {
-          plotExplicitX(ctx, expr.evaluate, overlay.width, overlay.height, yMin, yMax, scaleX, originX);
+          plotExplicitX(ctx, expr.evaluate, overlay.width, overlay.height, yMin, yMax, scaleX, originX, expr.domainConstraints, {
+            holeFill: rgbToCss(bgRGB),
+            pixelRatio: dpr,
+            show: showHoles,
+          }, expr.isDefined);
         }
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+    }
+
+    // Open circles where an implicit curve (drawn by the shader) meets a
+    // value it excludes, such as (1, 0) on x/y = 1/y. No curve, no circles,
+    // and no search while the setting hides them.
+    for (const item of gl && prog && showHoles ? implicitHoles : []) {
+      if (shaderFailures[item.id]) continue;
+      const holes = findImplicitHoles(item.residual, item.constraints, { xMin, xMax, yMin, yMax }, item.cache);
+      ctx.strokeStyle = item.color;
+      drawHoleMarkers(ctx, holes.map((h) => ({ px: mathToPxX(h.x), py: mathToPxY(h.y) })), {
+        holeFill: rgbToCss(bgRGB),
+        pixelRatio: dpr,
+      });
     }
 
     // Render Vectors / Vector Fields with Dynamic Zoom Step & User Settings
@@ -456,12 +478,6 @@ export default function WebGLGraphCanvas({
       const colorMode = settings?.vectorColorMode ?? 'monochrome';
       const constVecMode = settings?.constantVectorMode ?? 'origin';
       const showVecLabels = settings?.showVectorLabels ?? true;
-
-      const pad = 1;
-      const startX = (Math.ceil(xMin / vStep) - pad) * vStep;
-      const endX = (Math.floor(xMax / vStep) + pad) * vStep;
-      const startY = (Math.ceil(yMin / vStep) - pad) * vStep;
-      const endY = (Math.floor(yMax / vStep) + pad) * vStep;
 
       for (const vec of cpuVectors) {
         const effectiveRenderMode = vec.vectorRenderMode || (vec.isConstantVector ? (constVecMode === 'field' ? 'field' : 'single') : 'field');
@@ -538,35 +554,12 @@ export default function WebGLGraphCanvas({
         const effectiveLengthMode = vec.vectorLengthMode || vLenMode;
         const effectiveNormalize = vec.vectorNormalize ?? vNormalize;
 
-        // Scan visible grid points to collect vector magnitudes and find average (mean) magnitude across viewport
-        let sumMag = 0;
-        let countMag = 0;
-        let maxVisibleMag = 0.0001;
-
-        for (let x = startX; x <= endX; x += vStep) {
-          for (let y = startY; y <= endY; y += vStep) {
-            try {
-              const res = vec.evaluate.evaluate({ x, y });
-              const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
-              const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
-              if (Array.isArray(val) && val.length >= 2) {
-                const vx = Array.isArray(val[0]) ? val[0][0] : val[0];
-                const vy = Array.isArray(val[1]) ? val[1][0] : val[1];
-                if (Number.isFinite(vx) && Number.isFinite(vy)) {
-                  const m = Math.hypot(vx, vy);
-                  if (Number.isFinite(m)) {
-                    sumMag += m;
-                    countMag++;
-                    if (m > maxVisibleMag) maxVisibleMag = m;
-                  }
-                }
-              }
-            } catch {}
-          }
-        }
+        const arrows = sampleVectorField(vec, { xMin, xMax, yMin, yMax }, vStep);
+        const sumMag = arrows.reduce((sum, a) => sum + a.magnitude, 0);
+        const maxVisibleMag = arrows.reduce((max, a) => Math.max(max, a.magnitude), 0.0001);
 
         // Determine average (mean) magnitude across visible viewport
-        const avgMag = countMag > 0 ? sumMag / countMag : maxVisibleMag;
+        const avgMag = arrows.length > 0 ? sumMag / arrows.length : maxVisibleMag;
 
         // 100% Linear Viewport-Adaptive Scale Factor:
         // Anchors average rendered vector magnitude to exactly 1.0 * vStep (scaled by effectiveLenScale / 0.2)
@@ -574,88 +567,71 @@ export default function WebGLGraphCanvas({
         const maxAllowedLen = 1.2 * vStep;
         const headLen = 9 * dpr;
 
-        for (let x = startX; x <= endX; x += vStep) {
-          for (let y = startY; y <= endY; y += vStep) {
-            try {
-              const res = vec.evaluate.evaluate({ x, y });
-              const rawVal = res && typeof res.toArray === 'function' ? res.toArray() : res?.valueOf ? res.valueOf() : res;
-              const val = rawVal && typeof rawVal.toArray === 'function' ? rawVal.toArray() : rawVal;
+        for (const { x, y, magnitude: mag, ...arrow } of arrows) {
+          let { vx, vy } = arrow;
 
-              if (Array.isArray(val) && val.length >= 2) {
-                let vx = Array.isArray(val[0]) ? val[0][0] : val[0];
-                let vy = Array.isArray(val[1]) ? val[1][0] : val[1];
-                if (!Number.isFinite(vx) || !Number.isFinite(vy)) continue;
-
-                const mag = Math.hypot(vx, vy);
-                if (!Number.isFinite(mag)) continue;
-
-                if (effectiveNormalize) {
-                  if (mag > 1e-6) {
-                    vx = (vx / mag) * 1.0 * vStep * (effectiveLenScale / 0.2);
-                    vy = (vy / mag) * 1.0 * vStep * (effectiveLenScale / 0.2);
-                  }
-                } else if (effectiveLengthMode === 'grid-relative') {
-                  // 100% Linear magnitude scaling based on viewport average magnitude
-                  vx *= linearScaleFactor;
-                  vy *= linearScaleFactor;
-
-                  // Soft-cap extreme corner outliers to max 1.2 grid steps
-                  const arrowLen = Math.hypot(vx, vy);
-                  if (arrowLen > maxAllowedLen) {
-                    vx = (vx / arrowLen) * maxAllowedLen;
-                    vy = (vy / arrowLen) * maxAllowedLen;
-                  }
-                } else {
-                  vx *= effectiveLenScale;
-                  vy *= effectiveLenScale;
-                }
-
-                const px1 = mathToPxX(x);
-                const py1 = mathToPxY(y);
-                const px2 = mathToPxX(x + vx);
-                const py2 = mathToPxY(y + vy);
-
-                const minPxX = Math.min(px1, px2) - headLen;
-                const maxPxX = Math.max(px1, px2) + headLen;
-                const minPxY = Math.min(py1, py2) - headLen;
-                const maxPxY = Math.max(py1, py2) + headLen;
-
-                // Screen bounding-box intersection check
-                if (maxPxX < 0 || minPxX > overlay.width || maxPxY < 0 || minPxY > overlay.height) {
-                  continue;
-                }
-
-                let arrowColor = vec.color;
-                if (effectiveColorMode === 'magnitude') {
-                  const normRatio = maxVisibleMag > 0 ? Math.min(1.0, Math.max(0.0, mag / maxVisibleMag)) : 0;
-                  const hue = (1.0 - normRatio) * 240; // 240=Blue (slow/min), 120=Green, 0=Red (fast/max)
-                  arrowColor = `hsl(${hue.toFixed(1)}, 90%, 55%)`;
-                }
-
-                ctx.strokeStyle = arrowColor;
-                ctx.fillStyle = arrowColor;
-
-                ctx.beginPath();
-                ctx.moveTo(px1, py1);
-                ctx.lineTo(px2, py2);
-                ctx.stroke();
-
-                const angle = Math.atan2(py2 - py1, px2 - px1);
-                ctx.beginPath();
-                ctx.moveTo(px2, py2);
-                ctx.lineTo(px2 - headLen * Math.cos(angle - Math.PI / 5), py2 - headLen * Math.sin(angle - Math.PI / 5));
-                ctx.lineTo(px2 - headLen * Math.cos(angle + Math.PI / 5), py2 - headLen * Math.sin(angle + Math.PI / 5));
-                ctx.closePath();
-                ctx.fill();
-              }
-            } catch {
-              /* ignore math err */
+          if (effectiveNormalize) {
+            if (mag > 1e-6) {
+              vx = (vx / mag) * 1.0 * vStep * (effectiveLenScale / 0.2);
+              vy = (vy / mag) * 1.0 * vStep * (effectiveLenScale / 0.2);
             }
+          } else if (effectiveLengthMode === 'grid-relative') {
+            // 100% Linear magnitude scaling based on viewport average magnitude
+            vx *= linearScaleFactor;
+            vy *= linearScaleFactor;
+
+            // Soft-cap extreme corner outliers to max 1.2 grid steps
+            const arrowLen = Math.hypot(vx, vy);
+            if (arrowLen > maxAllowedLen) {
+              vx = (vx / arrowLen) * maxAllowedLen;
+              vy = (vy / arrowLen) * maxAllowedLen;
+            }
+          } else {
+            vx *= effectiveLenScale;
+            vy *= effectiveLenScale;
           }
+
+          const px1 = mathToPxX(x);
+          const py1 = mathToPxY(y);
+          const px2 = mathToPxX(x + vx);
+          const py2 = mathToPxY(y + vy);
+
+          const minPxX = Math.min(px1, px2) - headLen;
+          const maxPxX = Math.max(px1, px2) + headLen;
+          const minPxY = Math.min(py1, py2) - headLen;
+          const maxPxY = Math.max(py1, py2) + headLen;
+
+          // Screen bounding-box intersection check
+          if (maxPxX < 0 || minPxX > overlay.width || maxPxY < 0 || minPxY > overlay.height) {
+            continue;
+          }
+
+          let arrowColor = vec.color;
+          if (effectiveColorMode === 'magnitude') {
+            const normRatio = maxVisibleMag > 0 ? Math.min(1.0, Math.max(0.0, mag / maxVisibleMag)) : 0;
+            const hue = (1.0 - normRatio) * 240; // 240=Blue (slow/min), 120=Green, 0=Red (fast/max)
+            arrowColor = `hsl(${hue.toFixed(1)}, 90%, 55%)`;
+          }
+
+          ctx.strokeStyle = arrowColor;
+          ctx.fillStyle = arrowColor;
+
+          ctx.beginPath();
+          ctx.moveTo(px1, py1);
+          ctx.lineTo(px2, py2);
+          ctx.stroke();
+
+          const angle = Math.atan2(py2 - py1, px2 - px1);
+          ctx.beginPath();
+          ctx.moveTo(px2, py2);
+          ctx.lineTo(px2 - headLen * Math.cos(angle - Math.PI / 5), py2 - headLen * Math.sin(angle - Math.PI / 5));
+          ctx.lineTo(px2 - headLen * Math.cos(angle + Math.PI / 5), py2 - headLen * Math.sin(angle + Math.PI / 5));
+          ctx.closePath();
+          ctx.fill();
         }
       }
     }
-  }, [cpuVectors, cpuMatrices, cpuExplicit, animatingMatrixId, settings, fadeScheduler]);
+  }, [cpuVectors, cpuMatrices, cpuExplicit, implicitHoles, shaderFailures, animatingMatrixId, settings, fadeScheduler]);
 
   // Internal matrix animation loop
   useEffect(() => {

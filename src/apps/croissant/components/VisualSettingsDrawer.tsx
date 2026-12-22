@@ -172,6 +172,28 @@ export default function VisualSettingsDrawer({
                   />
                 </button>
               </div>
+
+              <div className="pt-4 border-t border-border flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-medium text-text-primary">Hole markers</h4>
+                  <p className="text-xs text-text-secondary">Open circles where a curve leaves out a point, such as sin(x)/x at 0</p>
+                </div>
+                <button
+                  role="switch"
+                  aria-label="Hole markers"
+                  aria-checked={!!settings.showHoleMarkers}
+                  onClick={() => updateSetting('showHoleMarkers', !settings.showHoleMarkers)}
+                  className={`w-12 h-6 shrink-0 rounded-full p-1 transition-colors ${
+                    settings.showHoleMarkers ? 'bg-primary' : 'bg-surface-hover'
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                      settings.showHoleMarkers ? 'translate-x-6' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
           )}
 

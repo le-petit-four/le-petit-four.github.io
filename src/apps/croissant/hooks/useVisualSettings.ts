@@ -7,6 +7,8 @@ export interface VisualSettings {
   // Appearance
   theme: Theme;
   highContrast: boolean;
+  /** Open circles where a curve leaves out a point (`sin(x)/x` at 0). Hidden, the curve keeps its tiny gap. */
+  showHoleMarkers: boolean;
 
   // Animation & Transformed Grid
   matrixAnimationDuration: number; // ms: 500 - 5000
@@ -43,6 +45,7 @@ export interface VisualSettings {
 export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   theme: 'light',
   highContrast: false,
+  showHoleMarkers: true,
   matrixAnimationDuration: 1500,
   matrixEasing: 'cubic',
   matrixGridSubdivisions: 'normal',
