@@ -56,7 +56,7 @@ export default function VisualSettingsDrawer({
             <button
               onClick={resetToDefaults}
               title="Reset all settings to default"
-              className="p-2 text-text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-colors flex items-center gap-1 text-xs"
+              className="p-2 touch:min-h-11 touch:min-w-11 touch:justify-center text-text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-colors flex items-center gap-1 text-xs"
             >
               <RotateCcw size={16} />
               <span className="hidden sm:inline">Reset</span>
@@ -64,7 +64,7 @@ export default function VisualSettingsDrawer({
             <button
               aria-label="Close visual preferences"
               onClick={onClose}
-              className="p-2 text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors"
+              className="p-2 touch:size-11 touch:grid touch:place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors"
             >
               <X size={20} />
             </button>
@@ -75,7 +75,7 @@ export default function VisualSettingsDrawer({
         <div className="flex flex-wrap border-b border-border bg-background/40 p-2 gap-1.5 shrink-0">
           <button
             onClick={() => setActiveTab('appearance')}
-            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 touch:min-h-11 rounded-lg text-xs font-medium transition-all ${
               activeTab === 'appearance' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:bg-surface-hover'
             }`}
           >
@@ -83,7 +83,7 @@ export default function VisualSettingsDrawer({
           </button>
           <button
             onClick={() => setActiveTab('animation')}
-            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 touch:min-h-11 rounded-lg text-xs font-medium transition-all ${
               activeTab === 'animation' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:bg-surface-hover'
             }`}
           >
@@ -91,7 +91,7 @@ export default function VisualSettingsDrawer({
           </button>
           <button
             onClick={() => setActiveTab('grid')}
-            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 touch:min-h-11 rounded-lg text-xs font-medium transition-all ${
               activeTab === 'grid' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:bg-surface-hover'
             }`}
           >
@@ -99,7 +99,7 @@ export default function VisualSettingsDrawer({
           </button>
           <button
             onClick={() => setActiveTab('vectors')}
-            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 touch:min-h-11 rounded-lg text-xs font-medium transition-all ${
               activeTab === 'vectors' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:bg-surface-hover'
             }`}
           >
@@ -107,7 +107,7 @@ export default function VisualSettingsDrawer({
           </button>
           <button
             onClick={() => setActiveTab('performance')}
-            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            className={`flex-1 min-w-[fit-content] sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 touch:min-h-11 rounded-lg text-xs font-medium transition-all ${
               activeTab === 'performance' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-secondary hover:bg-surface-hover'
             }`}
           >

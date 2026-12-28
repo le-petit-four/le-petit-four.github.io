@@ -104,6 +104,10 @@ Shared by every app:
 - **Warnings** are a Citron tint under normal text (Citron text is too faint on
   light themes); **errors** are Framboise.
 - **Keyboard focus** is a 2 px primary outline, set once in `src/index.css`.
+- **Touch.** On touch screens (`touch:`) a control is at least 44 px high; one
+  that cannot grow reaches past its box with a `before:` area. On phones a
+  panel that would float beside its button is a bottom sheet
+  (`src/shared/ui/Sheet.tsx`).
 
 ## Motion
 

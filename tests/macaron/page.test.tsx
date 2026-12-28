@@ -46,6 +46,22 @@ function enterTitle(title: string) {
 }
 
 describe('Macaron page', () => {
+  it('starts another view at its top, not where the last one was scrolled to', async () => {
+    await mount();
+    const page = host!.querySelector<HTMLElement>('.overflow-y-auto')!;
+    page.scrollTop = 900;
+    click('Calendar');
+    expect(page.scrollTop).toBe(0);
+  });
+
+  it('takes the captured message away while the task picker is open', async () => {
+    await mount();
+    enterTitle('Return books');
+    expect(host!.textContent).toContain('Undo capture');
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Choose task for place 1"]')!.click());
+    expect(host!.textContent).not.toContain('Undo capture');
+  });
+
   it('captures, plans, completes and closes a day into the collection', async () => {
     await mount();
     enterTitle('Return books');

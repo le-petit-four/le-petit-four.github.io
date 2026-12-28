@@ -33,7 +33,7 @@ export function Steps({ task, steps, flavourFor, onAdd, onComplete, onUndo, onRe
       else setError(true);
     }}>
       <input ref={field} aria-label={m.steps.field} placeholder={m.steps.placeholder} value={title} maxLength={500} onChange={e=>{setTitle(e.target.value);setError(false);}} className={input+' min-w-24 flex-1 border-dashed text-sm'}/>
-      <button aria-label={m.steps.addLabel} type="submit" className="flex min-h-10 shrink-0 items-center gap-1 rounded-lg bg-primary/10 px-3 text-sm font-medium text-primary hover:bg-primary/20 disabled:opacity-30" disabled={!title.trim()}><Plus size={16}/>{m.steps.add}</button>
+      <button aria-label={m.steps.addLabel} type="submit" className="flex min-h-10 touch:min-h-11 shrink-0 items-center gap-1 rounded-lg bg-primary/10 px-3 text-sm font-medium text-primary hover:bg-primary/20 disabled:opacity-30" disabled={!title.trim()}><Plus size={16}/>{m.steps.add}</button>
     </form>}
     {error&&<p role="alert" className="text-xs text-framboise">{m.steps.failed}</p>}
     {!canComplete&&!task.done&&<p className="text-xs text-text-secondary">{m.steps.planOnly}</p>}

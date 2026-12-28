@@ -20,6 +20,20 @@ export const SMART_MODE = false;
  */
 export const SMART_SUPERSCRIPT = false;
 
+/**
+ * Whether the math keyboard opens with the cell. On a touch screen it does:
+ * MathLive keeps the phone's own keyboard away, so there is nothing else to
+ * type with. With a mouse, only its button opens it, and so on a phone held
+ * sideways, where the keyboard would cover the cell.
+ *
+ * MathLive's own `auto` policy is not used for this. Hiding the keyboard makes
+ * MathLive blur and refocus the field, and `auto` takes that for a new focus
+ * and opens the keyboard again, so it could not be closed.
+ */
+export function opensKeyboardWithCell(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse) and (min-height: 480px)').matches;
+}
+
 import { emptySlotArguments } from './mathEditing';
 
 /** MathLive default shortcuts that a grapher's input would trip over. */

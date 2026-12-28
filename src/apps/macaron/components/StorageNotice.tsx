@@ -3,7 +3,7 @@ import { Download, HardDrive, Upload } from 'lucide-react';
 import { useMessages } from '../messages';
 
 // The shared button style, a size smaller on phones.
-const backupButton = 'flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs font-medium'
+const backupButton = 'flex items-center gap-1 touch:min-h-11 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs font-medium'
   + ' text-text-primary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50'
   + ' transition-colors motion-reduce:transition-none sm:px-3 sm:py-2 sm:text-sm';
 
@@ -30,7 +30,8 @@ export function StorageNotice({ importError, onExport, onImport }: {
           {m.storage.details}
         </span>
         <button type="button" aria-expanded={expanded} aria-controls="macaron-storage-details"
-          className="rounded px-1 font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary sm:hidden"
+          // A line of text, so its touch area reaches past it instead of its box growing.
+          className="relative rounded px-1 font-medium text-primary touch:before:absolute touch:before:-inset-x-2 touch:before:-top-5 touch:before:-bottom-2 touch:before:content-[''] hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary sm:hidden"
           onClick={() => setExpanded(v => !v)}>
           {expanded ? m.storage.less : m.storage.more}
         </button>

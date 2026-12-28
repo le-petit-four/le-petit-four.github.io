@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { X } from 'lucide-react';
+import { Sheet } from '../../../shared/ui/Sheet';
 import { SAMPLES, type Sample } from '../hooks/samples';
 
 interface SamplesPanelProps {
@@ -12,13 +13,15 @@ interface SamplesPanelProps {
    * sample first asks, inside the panel, whether to replace them.
    */
   replaceCount?: number;
+  /** Show the list in a bottom sheet instead of above the bottom bar. */
+  stacked?: boolean;
 }
 
 /**
  * List of whole-page samples, shown above the sidebar's bottom bar. Choosing
  * one replaces the page; the caller decides whether to ask first.
  */
-export default function SamplesPanel({ onChoose, onClose, leaving = false, replaceCount = 0 }: SamplesPanelProps) {
+export default function SamplesPanel({ onChoose, onClose, leaving = false, replaceCount = 0, stacked = false }: SamplesPanelProps) {
   // The sample waiting for "Replace" (only when the page has cells to lose).
   const [pendingId, setPendingId] = useState<string | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -54,35 +57,19 @@ export default function SamplesPanel({ onChoose, onClose, leaving = false, repla
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [onClose]);
 
-  return (
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-labelledby={titleId}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          // Escape backs out of the question first, then closes the panel.
-          if (pendingId) cancelPending();
-          else onClose();
-        }
-      }}
-      inert={leaving}
-      className={`absolute left-3 right-3 bottom-16 z-40 bg-surface/95 backdrop-blur-md border border-border rounded-2xl shadow-2xl p-2 flex flex-col gap-1 origin-bottom-left ${
-        leaving ? 'pop pop-from-bottom pop-closed' : 'pop pop-from-bottom'
-      }`}
-    >
-      <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
-        <h2 id={titleId} className="font-serif text-base font-semibold text-text-primary">Samples</h2>
-        <button
-          type="button"
-          aria-label="Close samples"
-          onClick={onClose}
-          className="p-1 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer"
-        >
-          <X size={15} />
-        </button>
-      </div>
+  const onEscape = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    // Escape backs out of the question first, then closes the panel. A sheet
+    // closes itself on Escape unless this one is taken.
+    if (pendingId) {
+      e.preventDefault();
+      cancelPending();
+    } else if (!stacked) onClose();
+  };
+
+  const list = (
+    <>
       <p className="px-2 pb-1 text-[11px] text-text-secondary">A sample replaces the cells on this page.</p>
       {SAMPLES.map((sample) =>
         pendingId === sample.id ? (
@@ -101,7 +88,7 @@ export default function SamplesPanel({ onChoose, onClose, leaving = false, repla
               <button
                 type="button"
                 onClick={cancelPending}
-                className="px-2.5 py-1 rounded-lg text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer"
+                className="px-2.5 py-1 touch:min-h-11 rounded-lg text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -110,7 +97,7 @@ export default function SamplesPanel({ onChoose, onClose, leaving = false, repla
                 type="button"
                 data-confirm-sample={sample.id}
                 onClick={() => onChoose(sample)}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-hover transition-colors cursor-pointer"
+                className="px-2.5 py-1 touch:min-h-11 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-hover transition-colors cursor-pointer"
               >
                 Replace
               </button>
@@ -129,6 +116,40 @@ export default function SamplesPanel({ onChoose, onClose, leaving = false, repla
           </button>
         ),
       )}
+    </>
+  );
+
+  if (stacked) {
+    return (
+      <Sheet open={!leaving} title="Samples" closeLabel="Close samples" onClose={onClose}>
+        <div ref={panelRef} onKeyDown={onEscape} className="-mx-2 flex flex-col gap-1">{list}</div>
+      </Sheet>
+    );
+  }
+
+  return (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-labelledby={titleId}
+      onKeyDown={onEscape}
+      inert={leaving}
+      className={`absolute left-3 right-3 bottom-16 z-40 bg-surface/95 backdrop-blur-md border border-border rounded-2xl shadow-2xl p-2 flex flex-col gap-1 origin-bottom-left ${
+        leaving ? 'pop pop-from-bottom pop-closed' : 'pop pop-from-bottom'
+      }`}
+    >
+      <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
+        <h2 id={titleId} className="font-serif text-base font-semibold text-text-primary">Samples</h2>
+        <button
+          type="button"
+          aria-label="Close samples"
+          onClick={onClose}
+          className="p-1 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer"
+        >
+          <X size={15} />
+        </button>
+      </div>
+      {list}
     </div>
   );
 }

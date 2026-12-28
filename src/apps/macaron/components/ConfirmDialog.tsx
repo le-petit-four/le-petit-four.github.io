@@ -54,7 +54,7 @@ export function ConfirmDialog({ question, onCancel, onConfirm }: {
     <div className="mt-5 flex flex-wrap justify-end gap-2">
       <button type="button" className={button} onClick={onCancel}>{cancelLabel}</button>
       <button ref={confirm} type="button" onClick={onConfirm}
-        className={danger ? 'flex items-center gap-2 rounded-lg bg-framboise px-3 py-2 text-sm font-medium text-on-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-primary' : primary}>
+        className={danger ? 'flex items-center gap-2 touch:min-h-11 rounded-lg bg-framboise px-3 py-2 text-sm font-medium text-on-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-primary' : primary}>
         {danger && <Trash2 size={16}/>}{confirmLabel}
       </button>
     </div>

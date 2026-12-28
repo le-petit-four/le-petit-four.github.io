@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { flushSync } from 'react-dom';
 import { Bug, X, ZoomIn, ZoomOut, Maximize2, Minimize2, Sparkles, Filter, Compass } from 'lucide-react';
 import VisualAST from './VisualAST';
 import { parseExpression } from '../engine/evaluator';
@@ -12,6 +13,9 @@ interface ASTExplorerPanelProps {
   layoutMode: 'full' | 'split';
   onToggleLayoutMode: () => void;
 }
+
+/** `p-8` around the trees, in px. */
+const WORKSPACE_PADDING = 32;
 
 export default function ASTExplorerPanel({
   expressions,
@@ -278,39 +282,35 @@ export default function ASTExplorerPanel({
     }
   }, [activeExpressions, treePositions, treeDimensions]);
 
-  const applyZoomAtPoint = (zoomMultiplier: number, mouseX?: number, mouseY?: number) => {
+  const zoomRef = useRef(zoom);
+  /** The point of the trees under a place in the panel. The padding does not scale. */
+  const pointUnder = (el: HTMLElement, at: { x: number; y: number }) => ({
+    x: (el.scrollLeft + at.x - WORKSPACE_PADDING) / zoomRef.current,
+    y: (el.scrollTop + at.y - WORKSPACE_PADDING) / zoomRef.current,
+  });
+  /** Zooms and scrolls so that `point` of the trees is at `at` in the panel. */
+  const zoomTo = (el: HTMLElement, nextZoom: number, point: { x: number; y: number }, at: { x: number; y: number }) => {
+    // Not rounded: a slow pinch is many steps, each under a hundredth.
+    const next = Math.min(1.8, Math.max(0.4, nextZoom));
+    zoomRef.current = next;
+    // Drawn at once, so the new size and the scroll that goes with it show together.
+    flushSync(() => setZoom(next));
+    el.scrollLeft = point.x * next + WORKSPACE_PADDING - at.x;
+    el.scrollTop = point.y * next + WORKSPACE_PADDING - at.y;
+  };
+  const applyZoomAtPoint = (zoomMultiplier: number, focus?: { x: number; y: number }) => {
     const el = workspaceRef.current;
     if (!el) return;
-
-    setZoom((prevZoom) => {
-      const nextZoom = +(prevZoom * zoomMultiplier).toFixed(2);
-      const clampedZoom = Math.min(1.8, Math.max(0.4, nextZoom));
-      if (clampedZoom === prevZoom) return prevZoom;
-
-      const r = clampedZoom / prevZoom;
-      const rect = el.getBoundingClientRect();
-      const focusX = mouseX !== undefined ? mouseX : rect.width / 2;
-      const focusY = mouseY !== undefined ? mouseY : rect.height / 2;
-
-      const pointX = el.scrollLeft + focusX;
-      const pointY = el.scrollTop + focusY;
-
-      requestAnimationFrame(() => {
-        if (el) {
-          el.scrollLeft = pointX * r - focusX;
-          el.scrollTop = pointY * r - focusY;
-        }
-      });
-
-      return clampedZoom;
-    });
+    const at = focus ?? { x: el.clientWidth / 2, y: el.clientHeight / 2 };
+    zoomTo(el, zoomRef.current * zoomMultiplier, pointUnder(el, at), at);
   };
 
   const handleZoomIn = () => applyZoomAtPoint(1.15);
   const handleZoomOut = () => applyZoomAtPoint(1 / 1.15);
-  const handleResetZoom = () => setZoom(1);
+  const handleResetZoom = () => applyZoomAtPoint(1 / zoomRef.current);
 
   const handleHomeView = () => {
+    zoomRef.current = 1;
     setZoom(1);
     const el = workspaceRef.current;
     if (!el) return;
@@ -335,24 +335,61 @@ export default function ASTExplorerPanel({
         const mouseX = e.clientX - rect.left;
         const mouseY = e.clientY - rect.top;
         const zoomFactor = Math.exp(-e.deltaY * 0.003);
-        applyZoomAtPoint(zoomFactor, mouseX, mouseY);
+        applyZoomAtPoint(zoomFactor, { x: mouseX, y: mouseY });
       }
       // Standard wheel / two-finger trackpad panning is allowed to scroll the container natively!
     };
 
+    // Two fingers on a touch screen; one finger scrolls natively. Touch events,
+    // not pointer events, because the browser cancels those once it scrolls.
+    // Measured from where the pinch began, not step by step: Safari drops the
+    // fraction of each scroll, and the trees would creep away from the fingers.
+    let pinch: { gap: number; zoom: number; point: { x: number; y: number } } | null = null;
+    const measure = ({ touches: [a, b] }: TouchEvent) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        x: (a.clientX + b.clientX) / 2 - rect.left,
+        y: (a.clientY + b.clientY) / 2 - rect.top,
+        gap: Math.max(24, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+      };
+    };
+    const handleTouches = (e: TouchEvent) => {
+      if (e.touches.length !== 2) {
+        pinch = null;
+        return;
+      }
+      const start = measure(e);
+      pinch = { gap: start.gap, zoom: zoomRef.current, point: pointUnder(el, start) };
+    };
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      const now = measure(e);
+      zoomTo(el, pinch.zoom * (now.gap / pinch.gap), pinch.point, now);
+    };
+
     el.addEventListener('wheel', handleNativeWheel, { passive: false });
+    el.addEventListener('touchstart', handleTouches, { passive: true });
+    el.addEventListener('touchmove', handleTouchMove, { passive: false });
+    el.addEventListener('touchend', handleTouches);
+    el.addEventListener('touchcancel', handleTouches);
     return () => {
       el.removeEventListener('wheel', handleNativeWheel);
+      el.removeEventListener('touchstart', handleTouches);
+      el.removeEventListener('touchmove', handleTouchMove);
+      el.removeEventListener('touchend', handleTouches);
+      el.removeEventListener('touchcancel', handleTouches);
     };
   }, []);
 
   return (
     <div className="w-full h-full flex flex-col bg-surface border-t border-border overflow-hidden shadow-2xl relative">
       {/* Top Toolbar */}
-      <div className="px-5 py-3 border-b border-border/80 bg-surface-hover/50 flex flex-wrap items-center justify-between gap-4 shrink-0 z-20">
-        {/* Left: Title & Expression Filter Tabs */}
-        <div className="flex items-center gap-4 flex-wrap min-w-0">
-          <div className="flex items-center gap-2 pr-3 border-r border-border/60 shrink-0">
+      <div className="px-5 py-3 border-b border-border/80 bg-surface-hover/50 flex flex-wrap items-center justify-between gap-4 max-sm:gap-2 max-sm:px-4 max-sm:py-2 shrink-0 z-20">
+        {/* Left: Title & Expression Filter Tabs. On phones the title shares a
+            row with the buttons, and the tabs scroll sideways under it. */}
+        <div className="flex items-center gap-4 flex-wrap min-w-0 max-sm:contents">
+          <div className="flex items-center gap-2 sm:pr-3 sm:border-r border-border/60 shrink-0">
             <Bug size={20} className="text-primary animate-pulse" />
             <h2 className="font-serif font-semibold text-base tracking-tight text-text-primary whitespace-nowrap">
               AST Explorer
@@ -360,10 +397,10 @@ export default function ASTExplorerPanel({
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0 max-h-24 overflow-y-auto scrollbar-thin scrollbar-thumb-border/40 py-1">
+          <div className="flex sm:flex-wrap items-center gap-1.5 sm:flex-1 min-w-0 max-h-24 max-sm:order-1 max-sm:w-full overflow-auto max-sm:*:shrink-0 scrollbar-thin scrollbar-thumb-border/40 py-1">
             <button
               onClick={() => setSelectedExprId('all')}
-              className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+              className={`px-3 py-1 touch:min-h-11 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 selectedExprId === 'all'
                   ? 'bg-primary text-background shadow-md'
                   : 'bg-background/60 text-text-secondary hover:text-text-primary hover:bg-background border border-border/40'
@@ -383,7 +420,7 @@ export default function ASTExplorerPanel({
                 <button
                   key={'tab-' + expr.id}
                   onClick={() => setSelectedExprId(expr.id)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap border ${
+                  className={`px-3 py-1 touch:min-h-11 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap border ${
                     isSelected
                       ? 'bg-primary/20 text-primary border-primary/50 shadow-sm font-semibold'
                       : 'bg-background/60 text-text-secondary border-border/40 hover:bg-background hover:text-text-primary'
@@ -406,7 +443,7 @@ export default function ASTExplorerPanel({
           {/* Full Screen vs Split view Mode Switcher */}
           <button
             onClick={onToggleLayoutMode}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-background/80 hover:bg-surface-hover border border-border/60 text-text-primary transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 touch:min-h-11 rounded-lg text-xs font-medium bg-background/80 hover:bg-surface-hover border border-border/60 text-text-primary transition-colors cursor-pointer"
             title={layoutMode === 'full' ? 'Switch to split view' : 'Switch to full screen view'}
           >
             {layoutMode === 'full' ? (
@@ -425,7 +462,7 @@ export default function ASTExplorerPanel({
           {/* Close button */}
           <button
             onClick={onClose}
-            className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 touch:size-11 touch:grid touch:place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
             title="Close AST Explorer"
           >
             <X size={18} />
@@ -436,7 +473,7 @@ export default function ASTExplorerPanel({
       {/* Main Workspace Stage */}
       <div
         ref={workspaceRef}
-        className="flex-1 overflow-auto relative p-8 bg-background/95 bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:24px_24px] bg-fixed"
+        className="flex-1 overflow-auto touch-pan-x touch-pan-y relative p-8 bg-background/95 bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:24px_24px] bg-fixed"
       >
         <div
           className="inline-block min-w-full min-h-full"
@@ -521,7 +558,7 @@ export default function ASTExplorerPanel({
       <div className="absolute bottom-5 right-5 z-30 flex items-center gap-1.5 p-1.5 rounded-xl bg-surface/90 border border-border/80 shadow-2xl backdrop-blur-md select-none">
         <button
           onClick={handleZoomOut}
-          className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
+          className="p-1.5 touch:size-11 touch:grid touch:place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
           title="Zoom out (-)"
           aria-label="Zoom out"
         >
@@ -529,7 +566,7 @@ export default function ASTExplorerPanel({
         </button>
         <button
           onClick={handleResetZoom}
-          className="px-2 py-1 font-mono text-xs text-text-secondary hover:text-primary font-medium transition-colors cursor-pointer rounded-md hover:bg-primary/10"
+          className="px-2 py-1 touch:min-h-11 font-mono text-xs text-text-secondary hover:text-primary font-medium transition-colors cursor-pointer rounded-md hover:bg-primary/10"
           title="Reset zoom (100%)"
           aria-label="Reset zoom to 100%"
         >
@@ -537,7 +574,7 @@ export default function ASTExplorerPanel({
         </button>
         <button
           onClick={handleZoomIn}
-          className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
+          className="p-1.5 touch:size-11 touch:grid touch:place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors cursor-pointer"
           title="Zoom in (+)"
           aria-label="Zoom in"
         >
@@ -546,7 +583,7 @@ export default function ASTExplorerPanel({
         <div className="w-[1px] h-4 bg-border/60 mx-1" />
         <button
           onClick={handleHomeView}
-          className="p-1.5 text-primary hover:bg-primary/20 rounded-lg transition-colors cursor-pointer flex items-center gap-1 font-semibold text-xs"
+          className="touch:min-h-11 p-1.5 text-primary hover:bg-primary/20 rounded-lg transition-colors cursor-pointer flex items-center gap-1 font-semibold text-xs"
           title="Home / center view on AST trees"
           aria-label="Center view on expression trees"
         >

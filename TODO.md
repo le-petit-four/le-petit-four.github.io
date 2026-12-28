@@ -256,12 +256,13 @@ been reproduced in the app.
   in `engine/plotters.ts` sizes its loops by distance from the origin, not
   viewport size; panning far away or zooming out with a matrix can require
   excessive strokes. The vector and label loops in
-  `components/WebGLGraphCanvas.tsx` likewise need finite bounds, iteration
-  limits and zoom guards. Use viewport-aware sampling and test a bounded
-  draw budget. Vector fields also evaluate every grid point twice per frame.
+  `components/WebGLGraphCanvas.tsx` likewise need finite bounds and iteration
+  limits. Zoom itself is limited (`engine/graphView.ts`), panning is not. Use
+  viewport-aware sampling and test a bounded draw budget. Vector fields also
+  evaluate every grid point twice per frame.
 
 - [ ] **WebGL lifecycle and fallback.** `WebGLGraphCanvas.tsx` has no context
-  loss/restoration handling or unmount cleanup for GPU resources/zoom RAF.
+  loss/restoration handling or unmount cleanup for GPU resources.
   Changing anti-aliasing rebuilds the program but reuses the original
   context. If a combined shader fails even though individual curves compile,
   the fallback can still fail without a row error. Make resource ownership,
@@ -320,17 +321,25 @@ been reproduced in the app.
   other curves so it hides less of them.
 
 - [ ] **The keyboard covers the bottom-left icons (reported 2026-11-29).**
+  Fixed where the page is stacked (phones held upright), not elsewhere.
   With the math keyboard open, the buttons at the bottom left of the
   sidebar cannot be reached. They should stay usable: either the keyboard
   leaves room for them (sits beside or above them, or the sidebar's bottom
   bar moves above it) or the keyboard is redesigned a bit, for example
   narrower or docked under the graph rather than across the whole window.
   Decide together with the keyboard animation item under "Motion polish".
-- [ ] **Mobile layout.** `CroissantApp.tsx` has no breakpoints: the resizable
-  sidebar and graph sit side by side at any width. Plan: below `md`, stack
-  graph over cells (or a Cells/Graph toggle), full-width keyboard, larger
-  touch targets for the color dot and drag handle, and pinch-zoom/pan on the
-  canvas.
+- [ ] **Phones: what is left for Croissant.** Below 640 px the graph is
+  stacked over the cells (`components/pageLayout.ts`), and it pans, pinches and
+  zooms by touch (`hooks/useGraphGestures.ts`). Still to do: the math keyboard
+  on a phone held sideways, where it covers the whole page (so there it opens
+  only from its button). Going straight from a math cell to a note, the note
+  stays behind the phone's keyboard until the first key: Safari scrolls before
+  the math keyboard has closed and the page has grown. Checked in Safari in the
+  iOS Simulator (iPhone 18 Pro) on 2026-12-22; not on a real phone, nor how
+  smoothly heavy graphs follow the fingers there.
+- [ ] **Trackpad pinch in Safari on a Mac.** Handled through Safari's own
+  gesture events in `hooks/useGraphGestures.ts`, tested only with made-up
+  events. The AST Explorer does not handle them, so there it zooms the page.
 - [ ] **Croissant sample and the new mark.** The Croissant mark is now the
   tiled crescent (`src/shared/logos/CroissantLogo.tsx`), but the "Croissant"
   sample (`hooks/samples.ts`) still draws the old lune from two circles.

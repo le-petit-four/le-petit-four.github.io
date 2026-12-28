@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
@@ -35,6 +35,7 @@ import { AppBrand, HEADER_MARK, headerRow } from '../../shared/ui/AppBrand';
 import { isImeKey } from '../../shared/ime';
 import { LanguageSwitcher } from '../../shared/i18n/LanguageSwitcher';
 import { FrenchName } from './components/FrenchName';
+import { useKeyboardInset } from './hooks/useKeyboardInset';
 import { useMessages } from './messages';
 
 const VIEWS = ['box', 'tasks', 'calendar', 'collection', 'ideas'] as const;
@@ -66,6 +67,7 @@ export default function MacaronApp() {
   const [selectedBox, setSelectedBox] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const keyboardCovers = useKeyboardInset();
   const [capturedId, setCapturedId] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
@@ -83,6 +85,9 @@ export default function MacaronApp() {
   const formTrigger = useRef<HTMLElement | null>(null);
   const questionTrigger = useRef<HTMLElement | null>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  // Another view starts at its top, not where the last one was scrolled to.
+  useLayoutEffect(() => { if (page.current) page.current.scrollTop = 0; }, [view]);
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const pickerInput = useRef<HTMLInputElement>(null);
   const focusHeading = useRef<HTMLHeadingElement>(null);
@@ -127,7 +132,8 @@ export default function MacaronApp() {
     const timer = window.setTimeout(() => { setNotice(null); setCapturedId(null); }, duration);
     return () => window.clearTimeout(timer);
   }, [notice, capturedId, feedbackHover]);
-  const popup = notice ? notice.kind !== 'quiet' : !!capturedId;
+  // Not over the task picker, which it would partly cover.
+  const popup = slot === null && (notice ? notice.kind !== 'quiet' : !!capturedId);
   useEffect(() => {
     // A focused button that goes away with its pop-up sends no blur: let the next pop-up close by itself.
     if (!popup) setFeedbackHover(false);
@@ -499,8 +505,9 @@ export default function MacaronApp() {
 
   return <DndContext sensors={sensors} collisionDetection={placeFirst} autoScroll={AUTO_SCROLL}
     onDragStart={e => { setDragId(String(e.active.id)); setLifted(liftedPastry(e.activatorEvent)); }} onDragOver={e => setOverId(String(e.over?.id ?? ''))} onDragCancel={stopDrag} onDragEnd={dragEnd}>
-    <div data-dragging={dragId ? true : undefined} className="h-dvh overflow-y-auto bg-background text-text-primary">
-      <header className="sticky top-0 z-20 border-b border-border bg-surface">
+    <div ref={page} data-dragging={dragId ? true : undefined} className="h-dvh overflow-y-auto bg-background text-text-primary">
+      {/* On phones the brand row (56 px and a line) scrolls away and only the views stay. */}
+      <header className="sticky top-0 max-sm:-top-[57px] z-20 border-b border-border bg-surface">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-3 px-4 sm:px-6">
           <div className={headerRow}>
             <AppBrand name="Macaron" mark={<MacaronIcon width={HEADER_MARK}/>} title={m.home} onClick={leave}/>
@@ -508,7 +515,7 @@ export default function MacaronApp() {
           <nav aria-label={m.viewsLabel}
             className="order-last flex w-full flex-wrap gap-1 border-t border-border py-2 sm:order-none sm:ml-auto sm:w-auto sm:border-t-0 sm:py-0">
             {VIEWS.map(item => <button key={item}
-              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${view === item ? 'bg-primary/10 text-primary shadow-[inset_0_-2px_0_var(--color-primary)]' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
+              className={`touch:min-h-11 rounded-lg px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${view === item ? 'bg-primary/10 text-primary shadow-[inset_0_-2px_0_var(--color-primary)]' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
               aria-current={view === item ? 'page' : undefined} onClick={() => chooseView(item)}>
               {m.views[item]}
             </button>)}
@@ -646,7 +653,8 @@ export default function MacaronApp() {
       <div role="status" aria-live="polite"
         onMouseEnter={()=>setFeedbackHover(true)} onMouseLeave={()=>setFeedbackHover(false)}
         onFocus={()=>setFeedbackHover(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFeedbackHover(false);}}
-        className={`fixed inset-x-4 z-40 ${form ? 'top-24' : 'bottom-4'} mx-auto max-w-md ${popup ? '' : 'pointer-events-none'}`}>
+        className={`fixed inset-x-4 z-40 ${form ? 'top-24' : 'bottom-4'} mx-auto max-w-md ${popup ? '' : 'pointer-events-none'}`}
+        style={form || !keyboardCovers ? undefined : { bottom: keyboardCovers + 16 }}>
         {notice?.kind === 'quiet' && <span className="sr-only">{notice.text}</span>}
         {popup && (notice || capturedTask) && <div className="animate-in fade-in rounded-xl border border-border bg-surface p-3 text-sm shadow-lg">
           <div className="flex items-center gap-2">

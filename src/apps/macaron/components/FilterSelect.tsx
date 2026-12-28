@@ -23,7 +23,7 @@ export function FilterSelect({ label, value, options, onChange }: { label: strin
   }} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}}>
     <button ref={trigger} type="button" aria-label={label+': '+(options.find(o=>o.value===value)?.label??'')} aria-haspopup="listbox" aria-expanded={open} className={button+' flex w-full items-center justify-between gap-3'} onClick={()=>setOpen(v=>!v)}>{options.find(o=>o.value===value)?.label??label}<ChevronDown size={16} className="text-primary"/></button>
     {open&&<div ref={list} role="listbox" aria-label={label} className="absolute top-full left-0 z-30 mt-1 grid min-w-full max-w-64 gap-1 rounded-xl border border-crust/40 bg-surface p-1 shadow-lg">
-      {options.map(o=><button type="button" role="option" aria-selected={o.value===value} key={o.value} className={'flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary '+(o.value===value?'bg-primary/10 text-primary':'hover:bg-surface-hover')} onClick={()=>{onChange(o.value);setOpen(false);trigger.current?.focus();}}>{o.label}{o.value===value&&<Check size={14}/>}</button>)}
+      {options.map(o=><button type="button" role="option" aria-selected={o.value===value} key={o.value} className={'flex items-center justify-between gap-3 touch:min-h-11 rounded-lg px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary '+(o.value===value?'bg-primary/10 text-primary':'hover:bg-surface-hover')} onClick={()=>{onChange(o.value);setOpen(false);trigger.current?.focus();}}>{o.label}{o.value===value&&<Check size={14}/>}</button>)}
     </div>}
   </div>;
 }

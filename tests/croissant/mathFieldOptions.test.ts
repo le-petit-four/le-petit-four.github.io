@@ -1,10 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import {
-  buildInlineShortcuts,
-  SMART_MODE,
-  SMART_SUPERSCRIPT,
-} from '../../src/apps/croissant/engine/mathFieldOptions';
+import { buildInlineShortcuts, SMART_MODE, SMART_SUPERSCRIPT, opensKeyboardWithCell } from '../../src/apps/croissant/engine/mathFieldOptions';
 import { parseExpression } from '../../src/apps/croissant/engine/evaluator';
 
 describe('math field options', () => {
@@ -63,5 +59,29 @@ describe('what the math field now produces parses and plots', () => {
 
   it('the old text-mode output is an error, not a silent curve', () => {
     expect(parseExpression(null, 'y=\\frac{x}{\\text{x}}').error).toBeTruthy();
+  });
+});
+
+// It never did: on an iPhone a focused cell showed a caret and no
+// keyboard, since MathLive keeps the phone's own one away.
+describe('opensKeyboardWithCell', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const screen = (pointer: 'coarse' | 'fine', height: number) =>
+    vi.stubGlobal('window', {
+      matchMedia: (query: string) => ({
+        matches: query.includes(`(pointer: ${pointer})`) && height >= Number(/min-height: (\d+)px/.exec(query)?.[1] ?? 0),
+      }),
+    });
+
+  it('opens the math keyboard with the cell on a touch screen', () => {
+    screen('coarse', 720);
+    expect(opensKeyboardWithCell()).toBe(true);
+  });
+
+  it('leaves it to the button with a mouse, or where it would cover the cell', () => {
+    screen('fine', 720);
+    expect(opensKeyboardWithCell()).toBe(false);
+    screen('coarse', 292);
+    expect(opensKeyboardWithCell()).toBe(false);
   });
 });

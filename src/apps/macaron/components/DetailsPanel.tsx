@@ -73,7 +73,7 @@ export function DetailsPanel({
             onDraft={next => onDraft(task, next)} onSave={details => onSave(task, details)} onCancel={onDiscard}/>
         </div>
         {!task.done && <button
-          className="mt-4 flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-framboise hover:bg-framboise/10 focus-visible:outline-2 focus-visible:outline-primary"
+          className="mt-4 flex items-center gap-1 touch:min-h-11 rounded-lg px-2 py-2 text-sm text-framboise hover:bg-framboise/10 focus-visible:outline-2 focus-visible:outline-primary"
           onClick={() => onDelete(task.id)}>
           <Trash2 size={16}/>{m.deleteTask}
         </button>}

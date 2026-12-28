@@ -22,11 +22,11 @@ export default function AlgebraSandbox() {
   ];
 
   return (
-    <div className="flex flex-col gap-6 p-6 max-w-5xl mx-auto text-text-primary">
+    <div className="flex flex-col gap-6 p-4 sm:p-6 max-w-5xl mx-auto text-text-primary">
       {/* Header */}
       <div className="flex flex-col gap-2 border-b border-border/60 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="px-2.5 py-1 rounded-md bg-primary/20 text-primary font-mono text-xs font-semibold uppercase tracking-wider">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="shrink-0 px-2.5 py-1 rounded-md bg-primary/20 text-primary font-mono text-xs font-semibold uppercase tracking-wider">
             CAS & algebra sandbox
           </div>
           <h1 className="font-serif text-2xl font-semibold">Algebraic simplification & domain pipeline</h1>
@@ -56,7 +56,7 @@ export default function AlgebraSandbox() {
                 setLatex(preset.latex);
                 setMathJSON(null);
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-hover hover:bg-primary/20 hover:text-primary border border-border/60 transition-all cursor-pointer"
+              className="px-3 py-1.5 touch:min-h-11 rounded-lg text-xs font-medium bg-surface-hover hover:bg-primary/20 hover:text-primary border border-border/60 transition-all cursor-pointer"
               title={`Load preset: ${preset.label}`}
               aria-label={`Load preset ${preset.label}`}
             >

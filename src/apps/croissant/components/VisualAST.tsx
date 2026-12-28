@@ -436,13 +436,17 @@ export default function VisualAST({
     };
 
     const handleWindowPointerUp = (e: PointerEvent) => {
+      if (e.pointerId !== activeDragState.pointerId) return;
       const duration = performance.now() - activeDragState.startTime;
       const distance = Math.hypot(e.clientX - activeDragState.startX, e.clientY - activeDragState.startY);
 
-      if (distance < 6 && duration < 350 && activeDragState.path !== HEADER_DRAG_PATH) {
+      if (e.type === 'pointerup' && distance < 6 && duration < 350 && activeDragState.path !== HEADER_DRAG_PATH) {
         toggleCollapse(activeDragState.path);
       }
+      endDrag();
+    };
 
+    const endDrag = () => {
       resolveNodeOverlaps();
       onPointerUpAfterDragRef.current?.();
 
@@ -458,10 +462,17 @@ export default function VisualAST({
       onDragChangeRef.current?.(false);
     };
 
+    // A second finger makes it a pinch of the whole panel (ASTExplorerPanel).
+    const handleSecondFinger = (e: PointerEvent) => {
+      if (e.pointerId !== activeDragState.pointerId) endDrag();
+    };
+
+    window.addEventListener('pointerdown', handleSecondFinger, true);
     window.addEventListener('pointermove', handleWindowPointerMove);
     window.addEventListener('pointerup', handleWindowPointerUp);
     window.addEventListener('pointercancel', handleWindowPointerUp);
     return () => {
+      window.removeEventListener('pointerdown', handleSecondFinger, true);
       window.removeEventListener('pointermove', handleWindowPointerMove);
       window.removeEventListener('pointerup', handleWindowPointerUp);
       window.removeEventListener('pointercancel', handleWindowPointerUp);
@@ -471,6 +482,7 @@ export default function VisualAST({
   if (!node || !layoutRoot) return null;
 
   const handlePointerDown = (path: string, e: React.PointerEvent) => {
+    if (!e.isPrimary) return;
     e.stopPropagation();
     const targetEl = e.currentTarget as HTMLElement;
     try {
@@ -516,6 +528,7 @@ export default function VisualAST({
   };
 
   const handleHeaderPointerDown = (e: React.PointerEvent) => {
+    if (!e.isPrimary) return;
     e.stopPropagation();
     const targetEl = e.currentTarget as HTMLElement;
     try {
@@ -581,7 +594,7 @@ export default function VisualAST({
         {/* Floating Draggable Expression Header Badge with Embedded Reset Button */}
         {exprIndex !== undefined && (
           <div
-            className="absolute z-20 cursor-grab active:cursor-grabbing select-none"
+            className="absolute z-20 touch-none cursor-grab active:cursor-grabbing select-none"
             style={{
               left: rootRenderX,
               top: Math.max(10, rootRenderY - 42),
@@ -668,7 +681,7 @@ export default function VisualAST({
                 if (el) nodeElRefs.current.set(layout.path, el);
                 else nodeElRefs.current.delete(layout.path);
               }}
-              className="absolute"
+              className="absolute touch-none"
               // left/top are written by paint(), in the same frame as the connectors
               style={{
                 transform: 'translate(-50%, 0)',

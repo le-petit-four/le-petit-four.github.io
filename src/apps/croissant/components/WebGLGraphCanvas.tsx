@@ -1,4 +1,5 @@
-import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import { flushSync } from 'react-dom';
 import { ZoomIn, ZoomOut, Home, Compass, Flame, Sliders, Settings, Maximize2 } from 'lucide-react';
 import type { ExpressionItem } from '../hooks/useExpressions';
 import type { VisualSettings } from '../hooks/useVisualSettings';
@@ -9,6 +10,8 @@ import { sampleVectorField } from '../engine/vectorField';
 import { findImplicitHoles } from '../engine/implicitHoles';
 import { createCurveFades, createFadeScheduler, stepCurveFades } from '../engine/curveFades';
 import type { SceneExplicit } from '../engine/graphScene';
+import { useGraphGestures } from '../hooks/useGraphGestures';
+import { zoomAt, type GraphView } from '../engine/graphView';
 import { prefersReducedMotion } from '../../../shared/motion/reducedMotion';
 
 import { formatNumber } from '../engine/numberFormatter';
@@ -62,14 +65,30 @@ export default function WebGLGraphCanvas({
   const viewMaxRef = useRef({ x: 10, y: 10 });
   const [renderCount, forceRender] = useState(0);
 
-  const isDragging = useRef(false);
-  const lastMousePos = useRef({ x: 0, y: 0 });
   const animRef = useRef<number | null>(null);
 
   const animProgressRef = useRef<number>(0);
   const animFrameIdRef = useRef<number | null>(null);
 
   const updateView = () => forceRender((n) => n + 1);
+  // Inside an animation frame: draws the curves and moves the axis labels in
+  // that same frame, so the labels never trail the graph.
+  const drawNow = () => flushSync(updateView);
+
+  // Two fingers send two events per frame; the graph is drawn once for both.
+  const drawFrameRef = useRef<number | null>(null);
+  const drawNextFrame = () => {
+    drawFrameRef.current ??= requestAnimationFrame(() => {
+      drawFrameRef.current = null;
+      drawNow();
+    });
+  };
+  useEffect(() => () => {
+    if (drawFrameRef.current !== null) cancelAnimationFrame(drawFrameRef.current);
+    drawFrameRef.current = null;
+    if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+    animRef.current = null;
+  }, []);
 
   // Fix aspect ratio based on canvas dimensions & settings
   const fixAspectRatio = useCallback(() => {
@@ -98,32 +117,34 @@ export default function WebGLGraphCanvas({
     }
   };
 
-  const animateTo = (targetMin: { x: number; y: number }, targetMax: { x: number; y: number }) => {
-    interruptAnimation();
+  const showView = ({ min, max }: GraphView) => {
+    viewMinRef.current = min;
+    viewMaxRef.current = max;
+  };
 
-    const startMin = { ...viewMinRef.current };
-    const startMax = { ...viewMaxRef.current };
+  const animateTo = (target: GraphView) => {
+    interruptAnimation();
+    if (prefersReducedMotion()) {
+      showView(target);
+      drawNextFrame();
+      return;
+    }
+
+    const start = { min: viewMinRef.current, max: viewMaxRef.current };
     const startTime = performance.now();
     const duration = 250;
 
     const tick = (now: number) => {
-      let p = (now - startTime) / duration;
-      if (p > 1) p = 1;
+      // The first frame can carry a time from just before the start.
+      const p = Math.min(1, Math.max(0, (now - startTime) / duration));
       const t = 1 - Math.pow(1 - p, 3);
-
-      viewMinRef.current = {
-        x: startMin.x + (targetMin.x - startMin.x) * t,
-        y: startMin.y + (targetMin.y - startMin.y) * t,
-      };
-      viewMaxRef.current = {
-        x: startMax.x + (targetMax.x - startMax.x) * t,
-        y: startMax.y + (targetMax.y - startMax.y) * t,
-      };
-
-      updateView();
-
-      if (p < 1) animRef.current = requestAnimationFrame(tick);
-      else animRef.current = null;
+      const between = (a: number, b: number) => a + (b - a) * t;
+      showView({
+        min: { x: between(start.min.x, target.min.x), y: between(start.min.y, target.min.y) },
+        max: { x: between(start.max.x, target.max.x), y: between(start.max.y, target.max.y) },
+      });
+      animRef.current = p < 1 ? requestAnimationFrame(tick) : null;
+      drawNow();
     };
     animRef.current = requestAnimationFrame(tick);
   };
@@ -689,115 +710,28 @@ export default function WebGLGraphCanvas({
     return () => observer.disconnect();
   }, [renderCanvas, fixAspectRatio]);
 
-  // Interactive Handlers
-  const handlePointerDown = (e: React.PointerEvent) => {
-    interruptAnimation();
-    isDragging.current = true;
-    lastMousePos.current = { x: e.clientX, y: e.clientY };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  useGraphGestures(overlayRef, {
+    get: () => ({ min: viewMinRef.current, max: viewMaxRef.current }),
+    set: (view) => {
+      showView(view);
+      drawNextFrame();
+    },
+    glideTo: animateTo,
+    stop: interruptAnimation,
+  });
+
+  const zoomFromCenter = (factor: number) => {
+    const view = { min: viewMinRef.current, max: viewMaxRef.current };
+    animateTo(zoomAt(view, factor, { x: 0.5, y: 0.5 }, { width: 1, height: 1 }));
   };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDragging.current || !canvasRef.current) return;
-    const dx = e.clientX - lastMousePos.current.x;
-    const dy = e.clientY - lastMousePos.current.y;
-    lastMousePos.current = { x: e.clientX, y: e.clientY };
-
-    const w = canvasRef.current.clientWidth;
-    const h = canvasRef.current.clientHeight;
-
-    const mathDx = (dx / w) * (viewMaxRef.current.x - viewMinRef.current.x);
-    const mathDy = (dy / h) * (viewMaxRef.current.y - viewMinRef.current.y);
-
-    viewMinRef.current = { x: viewMinRef.current.x - mathDx, y: viewMinRef.current.y + mathDy };
-    viewMaxRef.current = { x: viewMaxRef.current.x - mathDx, y: viewMaxRef.current.y + mathDy };
-    updateView();
-  };
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    isDragging.current = false;
-    (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-  };
-
-  // Native Non-Passive Wheel & Trackpad Pinch Zoom Listener
-  useEffect(() => {
-    const overlay = overlayRef.current;
-    if (!overlay) return;
-
-    const handleNativeWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      interruptAnimation();
-
-      const rect = overlay.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const w = overlay.clientWidth;
-      const h = overlay.clientHeight;
-      if (w === 0 || h === 0) return;
-
-      const rx = mx / w;
-      const ry = my / h;
-      const currentSpanX = viewMaxRef.current.x - viewMinRef.current.x;
-      const currentSpanY = viewMaxRef.current.y - viewMinRef.current.y;
-
-      const mathX = viewMinRef.current.x + rx * currentSpanX;
-      const mathY = viewMaxRef.current.y - ry * currentSpanY;
-
-      // Trackpad pinch vs discrete mouse wheel scale calculation
-      let zoomFactor: number;
-      if (e.ctrlKey) {
-        // Trackpad pinch gesture (e.ctrlKey === true)
-        zoomFactor = Math.exp(e.deltaY * 0.005);
-      } else {
-        // Standard mouse wheel
-        zoomFactor = e.deltaY > 0 ? 1.1 : 1 / 1.1;
-      }
-
-      const newSpanX = currentSpanX * zoomFactor;
-      const newSpanY = currentSpanY * zoomFactor;
-
-      viewMinRef.current = {
-        x: mathX - rx * newSpanX,
-        y: mathY - (1 - ry) * newSpanY,
-      };
-      viewMaxRef.current = {
-        x: mathX + (1 - rx) * newSpanX,
-        y: mathY + ry * newSpanY,
-      };
-      updateView();
-    };
-
-    overlay.addEventListener('wheel', handleNativeWheel, { passive: false });
-    return () => {
-      overlay.removeEventListener('wheel', handleNativeWheel);
-    };
-  }, []);
-
-  const handleZoomIn = () => {
-    const cx = (viewMinRef.current.x + viewMaxRef.current.x) / 2;
-    const cy = (viewMinRef.current.y + viewMaxRef.current.y) / 2;
-    const zoom = 1 / 1.5;
-    animateTo(
-      { x: cx - (cx - viewMinRef.current.x) * zoom, y: cy - (cy - viewMinRef.current.y) * zoom },
-      { x: cx + (viewMaxRef.current.x - cx) * zoom, y: cy + (viewMaxRef.current.y - cy) * zoom }
-    );
-  };
-
-  const handleZoomOut = () => {
-    const cx = (viewMinRef.current.x + viewMaxRef.current.x) / 2;
-    const cy = (viewMinRef.current.y + viewMaxRef.current.y) / 2;
-    const zoom = 1.5;
-    animateTo(
-      { x: cx - (cx - viewMinRef.current.x) * zoom, y: cy - (cy - viewMinRef.current.y) * zoom },
-      { x: cx + (viewMaxRef.current.x - cx) * zoom, y: cy + (viewMaxRef.current.y - cy) * zoom }
-    );
-  };
+  const handleZoomIn = () => zoomFromCenter(1 / 1.5);
+  const handleZoomOut = () => zoomFromCenter(1.5);
 
   const handleHome = () => {
     const w = canvasRef.current?.clientWidth || 1;
     const h = canvasRef.current?.clientHeight || 1;
     const aspect = h / w;
-    animateTo({ x: -10, y: -10 * aspect }, { x: 10, y: 10 * aspect });
+    animateTo({ min: { x: -10, y: -10 * aspect }, max: { x: 10, y: 10 * aspect } });
   };
 
   // Generate HTML axis labels directly during render
@@ -912,25 +846,23 @@ export default function WebGLGraphCanvas({
   const hasActiveVectorField = expressions.some((e) => e.visible && e.type === 'math' && e.isVector);
 
   return (
-    <div className={`relative overflow-hidden ${className || ''}`}>
+    <div className={`[container-type:size] relative overflow-hidden ${className || ''}`}>
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full cursor-crosshair pointer-events-none" />
       <canvas
         ref={overlayRef}
         className="absolute inset-0 w-full h-full cursor-crosshair"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
         style={{ touchAction: 'none' }}
       />
       <div className="absolute inset-0 pointer-events-none">{labels}</div>
 
-      {/* Floating Canvas Quick Controls Bar (Vector Field active) */}
+      {/* Floating Canvas Quick Controls Bar (Vector Field active). On a narrow
+          graph only icons, so it stays clear of the zoom buttons; on a very short one
+          (above the math keyboard on a phone) the zoom buttons get the row. */}
       {hasActiveVectorField && settings && updateSetting && (
-        <div className="absolute bottom-4 left-4 z-10 pointer-events-auto flex items-center gap-2 bg-surface/85 backdrop-blur-md border border-border px-3 py-1.5 rounded-xl shadow-lg text-xs animate-in fade-in slide-in-from-bottom-2">
-          <div className="flex items-center gap-1.5 font-semibold text-text-primary pr-2 border-r border-border/60">
+        <div className="absolute bottom-4 left-4 z-10 pointer-events-auto flex [@container_(max-height:12rem)]:hidden items-center gap-2 bg-surface/85 backdrop-blur-md border border-border px-1.5 py-1.5 @min-[36rem]:px-3 rounded-xl shadow-lg text-xs animate-in fade-in slide-in-from-bottom-2">
+          <div className="hidden @min-[36rem]:flex items-center gap-1.5 font-semibold text-text-primary pr-2 border-r border-border/60">
             <Compass size={14} className="text-primary" />
-            <span className="hidden sm:inline">Vector field</span>
+            <span>Vector field</span>
           </div>
 
           {/* Heatmap Toggle Button */}
@@ -938,35 +870,39 @@ export default function WebGLGraphCanvas({
             onClick={() =>
               updateSetting('vectorColorMode', settings.vectorColorMode === 'magnitude' ? 'monochrome' : 'magnitude')
             }
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
+            className={`flex items-center gap-1 px-2.5 py-1 touch:min-h-11 touch:min-w-11 justify-center rounded-lg font-medium transition-all ${
               settings.vectorColorMode === 'magnitude'
                 ? 'bg-citron/20 text-text-primary border border-citron/40 shadow-xs'
                 : 'bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent'
             }`}
             title="Toggle vector magnitude heatmap"
+            aria-label="Heatmap"
+            aria-pressed={settings.vectorColorMode === 'magnitude'}
           >
             <Flame
               size={13}
               className={settings.vectorColorMode === 'magnitude' ? 'text-primary animate-pulse' : 'text-text-secondary'}
             />
-            <span>Heatmap: {settings.vectorColorMode === 'magnitude' ? 'ON' : 'OFF'}</span>
+            <span className="hidden @min-[36rem]:inline">Heatmap: {settings.vectorColorMode === 'magnitude' ? 'ON' : 'OFF'}</span>
           </button>
 
           {/* Normalization Toggle Button */}
           <button
             onClick={() => updateSetting('vectorNormalize', !settings.vectorNormalize)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
+            className={`flex items-center gap-1 px-2.5 py-1 touch:min-h-11 touch:min-w-11 justify-center rounded-lg font-medium transition-all ${
               settings.vectorNormalize
                 ? 'bg-primary/20 text-primary border border-primary/40 shadow-xs'
                 : 'bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent'
             }`}
             title="Toggle vector length normalization (uniform arrow lengths)"
+            aria-label="Normalize"
+            aria-pressed={settings.vectorNormalize}
           >
             <Maximize2
               size={13}
               className={settings.vectorNormalize ? 'text-primary' : 'text-text-secondary'}
             />
-            <span>Normalize: {settings.vectorNormalize ? 'ON' : 'OFF'}</span>
+            <span className="hidden @min-[36rem]:inline">Normalize: {settings.vectorNormalize ? 'ON' : 'OFF'}</span>
           </button>
 
           {/* Scale Cycle Button */}
@@ -988,18 +924,18 @@ export default function WebGLGraphCanvas({
               const nextIdx = (currIdx + 1) % scales.length;
               updateSetting('vectorLengthScale', scales[nextIdx]);
             }}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent transition-all"
+            className="flex items-center gap-1 px-2.5 py-1 touch:min-h-11 touch:min-w-11 justify-center rounded-lg font-medium bg-surface-hover hover:bg-primary/10 text-text-secondary hover:text-text-primary border border-transparent transition-all"
             title="Cycle vector length scale (0.1x -> 0.2x -> 0.5x -> 1.0x -> 1.5x)"
           >
             <Sliders size={13} />
-            <span>Scale: {settings.vectorLengthScale.toFixed(2)}x</span>
+            <span><span className="hidden @min-[36rem]:inline">Scale: </span>{settings.vectorLengthScale.toFixed(2)}x</span>
           </button>
 
           {/* Settings Drawer Deep Link */}
           {onOpenSettings && (
             <button
               onClick={() => onOpenSettings('vectors')}
-              className="p-1 text-text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-colors ml-0.5"
+              className="p-1 touch:size-11 touch:grid touch:place-items-center text-text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-colors ml-0.5"
               title="Open all vector preferences"
             >
               <Settings size={15} />
@@ -1009,24 +945,24 @@ export default function WebGLGraphCanvas({
       )}
 
       {/* Navigation Zoom Controls */}
-      <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-10 pointer-events-auto">
+      <div className="absolute bottom-4 right-4 flex flex-col [@container_(max-height:12rem)]:flex-row [@container_(max-height:12rem)]:bottom-2 gap-2 z-10 pointer-events-auto">
         <button
           onClick={handleZoomIn}
-          className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
+          className="bg-surface/80 backdrop-blur border border-border p-2 touch:size-11 touch:grid touch:place-items-center rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
           title="Zoom in"
         >
           <ZoomIn size={20} />
         </button>
         <button
           onClick={handleHome}
-          className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
+          className="bg-surface/80 backdrop-blur border border-border p-2 touch:size-11 touch:grid touch:place-items-center rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
           title="Home scope"
         >
           <Home size={20} />
         </button>
         <button
           onClick={handleZoomOut}
-          className="bg-surface/80 backdrop-blur border border-border p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
+          className="bg-surface/80 backdrop-blur border border-border p-2 touch:size-11 touch:grid touch:place-items-center rounded-lg text-text-secondary hover:text-primary hover:bg-surface transition-colors shadow-sm"
           title="Zoom out"
         >
           <ZoomOut size={20} />

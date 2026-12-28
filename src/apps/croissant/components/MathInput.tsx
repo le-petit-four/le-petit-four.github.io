@@ -16,7 +16,7 @@ import {
   slotStarts,
   type AtomFact,
 } from '../engine/mathEditing';
-import { buildInlineShortcuts, SMART_MODE, SMART_SUPERSCRIPT } from '../engine/mathFieldOptions';
+import { buildInlineShortcuts, opensKeyboardWithCell, SMART_MODE, SMART_SUPERSCRIPT } from '../engine/mathFieldOptions';
 import type { CellInputHandle } from './cellInputHandle';
 import { isImeKey } from '../../../shared/ime';
 
@@ -175,6 +175,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
         if (!sinkFocused && ++tries < 10) focusFrame = requestAnimationFrame(focusNow);
       };
       focusNow();
+      if (opensKeyboardWithCell()) (window as any).mathVirtualKeyboard?.show({ animate: true });
     }
 
 
@@ -622,6 +623,23 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
       if (mf.hasFocus()) sink?.focus({ preventScroll: true });
     };
 
+    // On a touch screen the math keyboard comes with the cell and leaves when
+    // focus moves out of the math cells. The delay lets focus settle: MathLive
+    // blurs and refocuses the field by itself, and Enter moves to a new cell.
+    const handleTap = () => {
+      if (opensKeyboardWithCell()) (window as any).mathVirtualKeyboard?.show({ animate: true });
+    };
+    const handleFocusLeft = () => {
+      if (!opensKeyboardWithCell()) return;
+      window.setTimeout(() => {
+        // The formulas in a note are read-only math fields that can take focus.
+        if (document.activeElement?.matches('math-field:not([read-only])')) return;
+        (window as any).mathVirtualKeyboard?.hide({ animate: true });
+      }, 300);
+    };
+
+    mf.addEventListener('click', handleTap);
+    mf.addEventListener('focusout', handleFocusLeft);
     mf.addEventListener('input', handleInput);
     mf.addEventListener('keydown', handleKeyCapture, { capture: true });
     mf.addEventListener('keydown', handleKeydown);
@@ -635,6 +653,8 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
 
     return () => {
       flushPendingEdit();
+      mf.removeEventListener('click', handleTap);
+      mf.removeEventListener('focusout', handleFocusLeft);
       mf.removeEventListener('input', handleInput);
       mf.removeEventListener('keydown', handleKeyCapture, { capture: true });
       mf.removeEventListener('keydown', handleKeydown);
@@ -651,7 +671,7 @@ export default function MathInput({ value, onChange, onEnter, onBackspaceEmpty, 
   return React.createElement('math-field', {
     ref: mfRef,
     'math-mode-space': '\\ ',
-    'math-virtual-keyboard-policy': 'manual',
+    'math-virtual-keyboard-policy': 'manual', // see opensKeyboardWithCell
     style: {
       width: '100%',
       backgroundColor: 'transparent',

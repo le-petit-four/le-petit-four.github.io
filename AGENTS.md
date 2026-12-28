@@ -104,6 +104,11 @@ Paths in this section are relative to `src/apps/croissant/`.
      matrix-transformed grids, and the hole markers of implicit curves, found
      by `engine/implicitHoles.ts` and cached until the view moves on.
 
+   The view is moved by `hooks/useGraphGestures.ts` (drag, pinch, double tap,
+   wheel) with the arithmetic in `engine/graphView.ts`. The graph has
+   `touch-action: none`; elsewhere a pinch zooms the page, which stays possible
+   for people who need it.
+
 Other pieces: `components/ExpressionRow.tsx` (one sidebar row, any cell
 type), `TextCellInput.tsx` (Markdown notes with `$math$`, auto-pairing in
 `engine/autoPair.ts`), `PlainCellInput.tsx`, `NewCellPopover.tsx` and
@@ -114,6 +119,10 @@ math cell), `VisualSettingsDrawer.tsx` with
 (`ASTExplorerPanel.tsx`, `VisualAST.tsx`, `engine/astLayout.ts`). The
 header's "Algebra CAS" button opens `AlgebraSandbox.tsx`, which shows how
 one expression is parsed and classified.
+Below 640 px (`components/pageLayout.ts`) the graph is stacked over the cells:
+the sidebar becomes `display: contents` and its parts and the graph are placed
+with `order-*`, so a new direct child of the page or the sidebar needs an order
+too. Its flyouts (samples, templates, vector options) open as a `Sheet` there.
 Rows open and close their height as cells are created and deleted
 (`components/cellMotion.ts`); a deleted row stays mounted, inert, until it
 has closed (`hooks/useLeavingCells.ts`). Popovers and panels do the same
@@ -218,7 +227,8 @@ Do not assume these exist, whatever the docs or roadmap say:
   `resolveVisibleColor`. See `docs/brand.md`.
 - **Page heights use `dvh`, not `vh` or `h-screen`**, which on phones reach
   under the browser's toolbar. `touch:` styles apply on touch screens; give
-  controls `touch:min-h-11` there (44 px).
+  controls `touch:min-h-11` there (44 px). `short:` styles apply on a phone held
+  sideways.
 - **Cell ids** come from `createCellId()` (`crypto.randomUUID()`), generated
   outside state updaters.
 - Engine code under `src/apps/croissant/engine/` stays free of React so it can be unit

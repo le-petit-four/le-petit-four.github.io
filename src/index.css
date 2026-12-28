@@ -3,6 +3,8 @@
 /* `touch:` styles apply where a finger is the main pointer. Use touch:min-h-11
    (44 px) on controls that are smaller with a mouse. */
 @custom-variant touch (@media (pointer: coarse));
+/* A phone held sideways: Safari leaves the page under 300 px. */
+@custom-variant short (@media (max-height: 479px));
 
 @theme {
   /* Controls use the system UI face; Fraunces (--font-serif) is for headings.
@@ -109,6 +111,23 @@
     @apply bg-background text-text-primary font-sans antialiased m-0 p-0 overflow-hidden h-dvh w-full;
   }
 
+  /* Pulling the cell list down past its top would reload the page, and
+     Croissant's cells are not saved. */
+  html:has([data-page]) {
+    overscroll-behavior: none;
+  }
+
+  /* Tapping a button twice quickly is two taps, not the browser's zoom.
+     Pinching the page still zooms it. */
+  a,
+  button,
+  input,
+  select,
+  summary,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
   @media (pointer: coarse) {
     input,
     select,
@@ -172,6 +191,16 @@
   .MLK__rows {
     min-height: calc(5 * var(--_keycap-height) + 4 * var(--_keycap-gap));
     justify-content: flex-start;
+  }
+
+  /* Seven icon buttons and two words. At MathLive's own 42 px they need 439 px,
+     so on phones redo and paste were past the screen's edge. The icons share
+     what the words and margins leave. */
+  @media (max-width: 479px) {
+    .MLK__toolbar > div > div {
+      min-width: min(42px, calc((100vw - 140px) / 7)) !important;
+      margin-inline: 1px !important;
+    }
   }
 
   /* MathLive Virtual Keyboard Keycap Layout & Dead-Centered Math Viewport */

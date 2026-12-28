@@ -182,6 +182,9 @@ this browser profile and offers *Export backup* and *Restore backup*; on
 phones the explanation folds behind *Why it matters*. The
 footer shows whether the latest change is saved.
 
+**Header and views.** The header stays at the top; on phones only its view
+buttons do, and the brand row scrolls away. Another view opens at its top.
+
 ## Data and storage
 
 - **One versioned document** (`MacaronDocument`, version 2) in IndexedDB:

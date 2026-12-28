@@ -49,7 +49,9 @@ function Place({ day, task, index, selectedId, recommendedId, flavourFor, unsave
   const gesture = useHoldGesture(task && !task.done && !day.closed && !future ? () => onComplete(task) : undefined, task ? () => onSelect(task.id) : undefined);
   useEffect(() => { if (drag.isDragging) gesture.cancel(); }, [drag.isDragging]); // eslint-disable-line react-hooks/exhaustive-deps
   const completion = task?.done ? day.completions.find(c => c.taskId === task.id) : undefined;
-  const icon = 'grid size-9 place-items-center rounded-lg text-text-secondary focus-visible:outline-2 focus-visible:outline-primary ';
+  const icon = 'grid size-9 touch:h-11 place-items-center rounded-lg text-text-secondary focus-visible:outline-2 focus-visible:outline-primary ';
+  // On phones the badge sits on the card's top edge: beside the buttons there is no room for it.
+  const badge = 'absolute left-2 top-2 rounded-full px-2 py-1 text-xs font-medium max-sm:-top-2.5 max-sm:border max-sm:border-current/40 max-sm:bg-surface max-sm:py-0.5';
   const item = 'rounded-md px-3 py-2 text-left hover:bg-surface-hover disabled:opacity-40';
   return <div ref={card} onPointerDown={cardDragStart(drag.listeners)} data-drag-card data-lifted={drag.isDragging || undefined} className={`group relative flex select-none ${overhead ? "aspect-square min-h-32" + (task ? " pt-9" : " pt-2") : "h-[174px] pt-2"} min-w-0 flex-col items-center rounded-xl border px-2 pb-2 text-center transition-colors duration-200 motion-reduce:transition-none ${accepts ? 'border-primary bg-primary/10' : selected ? 'border-primary ring-2 ring-primary/50 bg-primary/5' : task?.done ? 'border-pistache/30 bg-surface/70 hover:border-pistache' : 'border-border bg-background/70 hover:border-crust'}`}>
     {!task ? <button type="button" disabled={day.closed} onClick={() => onPick(index)} aria-label={m.box.choosePlace(index + 1)} className="flex w-full flex-1 flex-col items-center justify-center gap-2 rounded-xl text-sm text-text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
@@ -72,9 +74,9 @@ function Place({ day, task, index, selectedId, recommendedId, flavourFor, unsave
       </button>
       {gesture.progress > 0 && <span className="pointer-events-none absolute bottom-1 inset-x-3 h-1 overflow-hidden rounded-full bg-border"><span className="block h-full rounded-full bg-primary" style={{width: gesture.progress * 100 + '%'}}/></span>}
       {task.done ? <span title={m.box.doneStays}
-        className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-pistache/10 px-2 py-1 text-xs font-medium text-pistache"><Check size={12} aria-hidden="true" className="hidden sm:block"/>{m.done}</span>
+        className={"flex items-center gap-1 bg-pistache/10 text-pistache " + badge}><Check size={12} aria-hidden="true" className="hidden sm:block"/>{m.done}</span>
         : recommendedId === task.id && !selected && <span title={m.recommendedNext}
-          className="pointer-events-none absolute left-2 top-2 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">{m.box.next}</span>}
+          className={"pointer-events-none bg-primary/10 text-primary " + badge}>{m.box.next}</span>}
       {!day.closed && <div className="absolute right-1 top-1 flex" data-no-drag>
         {completion ? <button type="button" aria-label={m.task.undo(taskTitle(task.title))} title={m.task.undoHint} onClick={() => onUndo(completion.id)} className={icon + "hover:bg-primary/10 hover:text-primary"}><RotateCcw size={16}/></button>
           : !task.done && <button type="button" aria-label={m.task.delete(taskTitle(task.title))} title={m.deleteTask} onClick={() => onDelete(task.id)} className={icon + "hover:bg-framboise/10 hover:text-framboise"}><Trash2 size={16}/></button>}
@@ -210,8 +212,8 @@ export function TodayBox(props: BoxProps) {
         onPointerUp={e=>{const start=resizeStart.current;if(!start||start.pointerId!==e.pointerId)return;const delta=e.clientY-start.y;if(Math.abs(delta)>=7)draggedResize.current=true;const velocity=performance.now()-start.time>100?0:start.velocity;finishDrag(draggedResize.current?trayResizeDirection(delta,velocity):0);}}
         onPointerCancel={()=>{draggedResize.current=true;finishDrag(0);}} onLostPointerCapture={()=>finishDrag(0)}
         onClickCapture={e=>{if(draggedResize.current){draggedResize.current=false;if(e.detail!==0){e.stopPropagation();e.preventDefault();}}}}>
-        <button type="button" aria-label={m.box.shrink} title={canShrink?m.box.shrinkHint:m.box.shrinkBlocked} aria-disabled={!canShrink} onClick={()=>clickResize(-1)} className="grid h-10 w-10 cursor-ns-resize place-items-center rounded-bl-xl hover:bg-surface-hover aria-disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-primary"><ChevronUp size={17}/></button>
-        <button type="button" aria-label={m.box.expand} title={m.box.expandHint} aria-disabled={!canExpand} onClick={()=>clickResize(1)} className="grid h-10 w-10 cursor-ns-resize place-items-center rounded-br-xl hover:bg-surface-hover aria-disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-primary"><ChevronDown size={17}/></button>
+        <button type="button" aria-label={m.box.shrink} title={canShrink?m.box.shrinkHint:m.box.shrinkBlocked} aria-disabled={!canShrink} onClick={()=>clickResize(-1)} className="grid h-10 w-10 touch:size-11 cursor-ns-resize place-items-center rounded-bl-xl hover:bg-surface-hover aria-disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-primary"><ChevronUp size={17}/></button>
+        <button type="button" aria-label={m.box.expand} title={m.box.expandHint} aria-disabled={!canExpand} onClick={()=>clickResize(1)} className="grid h-10 w-10 touch:size-11 cursor-ns-resize place-items-center rounded-br-xl hover:bg-surface-hover aria-disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-primary"><ChevronDown size={17}/></button>
       </div>
     </div>}
   </div>;

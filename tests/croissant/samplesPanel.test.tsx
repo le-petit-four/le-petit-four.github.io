@@ -16,13 +16,13 @@ afterEach(() => {
   host = null;
 });
 
-function render(replaceCount: number) {
+function render(replaceCount: number, stacked = false) {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
   const onChoose = vi.fn();
   const onClose = vi.fn();
-  act(() => root!.render(createElement(SamplesPanel, { onChoose, onClose, replaceCount })));
+  act(() => root!.render(createElement(SamplesPanel, { onChoose, onClose, replaceCount, stacked })));
   return { onChoose, onClose };
 }
 
@@ -62,5 +62,17 @@ describe('SamplesPanel', () => {
     escape(document.activeElement!);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  it('opens as a bottom sheet when stacked, with the same question', () => {
+    const { onChoose } = render(2, true);
+    expect(host!.querySelector('dialog')?.open).toBe(true);
+    act(() => sampleButton(first.id)!.click());
+    expect(onChoose).not.toHaveBeenCalled();
+    // Taken, so the sheet does not close on the same key.
+    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => { document.activeElement!.dispatchEvent(key); });
+    expect(key.defaultPrevented).toBe(true);
+    expect(sampleButton(first.id)).not.toBeNull();
   });
 });

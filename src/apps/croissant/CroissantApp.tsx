@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Calculator, Triangle, Layers, Settings, Bug, X, Keyboard, Plus, BookOpen } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
@@ -10,6 +10,8 @@ import ExpressionRow from './components/ExpressionRow';
 import { settleDroppedRow } from './components/sortableRowStyle';
 import { useExpressions, cellsFromSpecs, isPageEmpty } from './hooks/useExpressions';
 import { useLeavingCells } from './hooks/useLeavingCells';
+import { closeTabBottom, followPointer, pageLayout } from './components/pageLayout';
+import { useWindowWidth } from './hooks/useWindowWidth';
 import { usePresence } from '../../shared/motion/usePresence';
 import { switchView, canCrossFadeViews, isBaseView, viewSwitchDirection, type MainViewState } from './components/viewSwitch';
 import type { Sample } from './hooks/samples';
@@ -28,6 +30,9 @@ function keyboardFrameTopInset(): number {
   const frame = document.querySelector('.MLK__backdrop');
   return frame ? parseFloat(getComputedStyle(frame).paddingTop) || 0 : 0;
 }
+
+/** A drag on a resize handle would otherwise select the text it passes over. */
+const keepSelection = (e: MouseEvent) => e.preventDefault();
 
 /** Delay between rows as a loaded sample fills the page (capped at 8 rows). */
 const SAMPLE_STAGGER_MS = 35;
@@ -241,97 +246,73 @@ export default function CroissantApp() {
     }
   };
 
-  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+  const [preferredSidebar, setPreferredSidebar] = useState<number>(() => {
     try {
-      const saved = localStorage.getItem('croissant_sidebar_width');
-      if (saved) return Math.min(700, Math.max(320, Number(saved)));
+      return Number(localStorage.getItem('croissant_sidebar_width')) || 420;
+    } catch {
+      return 420;
+    }
+  });
+  const { stacked, sidebarWidth } = pageLayout(useWindowWidth(), preferredSidebar);
+
+  const resizeSidebar = (press: ReactPointerEvent) => followPointer(press, (ev) => {
+    const width = Math.min(700, Math.max(320, ev.clientX));
+    setPreferredSidebar(width);
+    try {
+      localStorage.setItem('croissant_sidebar_width', String(width));
     } catch {}
-    return 420;
   });
 
-  const isResizingRef = useRef(false);
-  const isAstResizingRef = useRef(false);
+  const resizeAst = (press: ReactPointerEvent) => followPointer(press, (ev) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setAstSplitHeight(Math.min(80, Math.max(20, ((rect.bottom - ev.clientY) / rect.height) * 100)));
+  });
 
+  // Stacked: the graph's share of the page height, set by the handle under it.
+  const [graphShare, setGraphShare] = useState(40);
+  const resizeGraph = (press: ReactPointerEvent) => followPointer(press, (ev) => {
+    const main = containerRef.current;
+    const page = main?.closest<HTMLElement>('[data-page]');
+    if (!main || !page) return;
+    const share = ((ev.clientY - main.getBoundingClientRect().top) / page.clientHeight) * 100;
+    setGraphShare(Math.min(65, Math.max(15, share)));
+  });
+  // Stacked, there is no room for the cells beside the Algebra CAS or the AST
+  // Explorer, so those take the page between the header and the bottom bar.
+  const cellsHidden = stacked && (mainView === 'sandbox' || showInspector);
+  // Stacked, the page ends where the math keyboard starts, so neither the
+  // cell being edited nor the bottom bar is behind it.
+  const aboveKeyboard = stacked && isKeyboardOpen;
   useEffect(() => {
-    window.addEventListener('mouseleave', stopResizing);
-    window.addEventListener('blur', stopResizing);
-    return () => {
-      window.removeEventListener('mouseleave', stopResizing);
-      window.removeEventListener('blur', stopResizing);
-    };
-  }, []);
-
-  const stopResizing = () => {
-    isResizingRef.current = false;
-  };
-
-  const handlePointerDownResize = () => {
-    isResizingRef.current = true;
-
-    const onPointerMove = (ev: PointerEvent) => {
-      if (!isResizingRef.current || (ev.buttons & 1) === 0) {
-        stopResizing();
-        return;
-      }
-      const newWidth = Math.min(700, Math.max(320, ev.clientX));
-      setSidebarWidth(newWidth);
-      try {
-        localStorage.setItem('croissant_sidebar_width', String(newWidth));
-      } catch {}
-    };
-
-    const stopResizing = () => {
-      isResizingRef.current = false;
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', stopResizing);
-      window.removeEventListener('pointercancel', stopResizing);
-    };
-
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', stopResizing);
-    window.addEventListener('pointercancel', stopResizing);
-  };
-
-  const handlePointerDownAstResize = () => {
-    isAstResizingRef.current = true;
-
-    const onPointerMove = (ev: PointerEvent) => {
-      if (!isAstResizingRef.current || !containerRef.current || (ev.buttons & 1) === 0) {
-        stopResizing();
-        return;
-      }
-      const rect = containerRef.current.getBoundingClientRect();
-      const relativeY = ev.clientY - rect.top;
-      const percentage = ((rect.height - relativeY) / rect.height) * 100;
-      setAstSplitHeight(Math.min(80, Math.max(20, percentage)));
-    };
-
-    const stopResizing = () => {
-      isAstResizingRef.current = false;
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', stopResizing);
-      window.removeEventListener('pointercancel', stopResizing);
-    };
-
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', stopResizing);
-    window.addEventListener('pointercancel', stopResizing);
-  };
+    if (!aboveKeyboard || !focusedCellId) return;
+    document.querySelector(`[data-cell-id="${CSS.escape(focusedCellId)}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [aboveKeyboard, keyboardHeight, focusedCellId]);
 
   return (
     // Not translated yet, so its text is English whatever language the address names.
-    <div lang="en-US" className="flex h-dvh w-full bg-background text-text-primary overflow-hidden">
-      {/* Sidebar */}
+    <div
+      lang="en-US"
+      data-page
+      style={aboveKeyboard ? { height: `calc(100dvh - ${keyboardHeight}px)` } : undefined}
+      className={`relative flex h-dvh w-full text-text-primary overflow-hidden ${stacked ? 'flex-col bg-surface' : 'bg-background'}`}
+    >
+      {/* Sidebar. Stacked, it has no box of its own (`contents`): its parts
+          and the graph are rows of the page, put in order with `order-*`, so
+          turning the phone keeps every cell and the graph mounted. */}
       <aside
         style={{ width: `${sidebarWidth}px` }}
-        className="border-r border-border bg-surface flex flex-col z-10 shadow-xl relative shrink-0"
+        className={stacked ? 'contents' : 'border-r border-border bg-surface flex flex-col z-10 shadow-xl relative shrink-0'}
       >
         {/* Resize Splitter Handle */}
-        <div
-          onPointerDown={handlePointerDownResize}
-          className="absolute top-0 right-0 w-2 h-full cursor-col-resize hover:bg-primary/40 active:bg-primary z-30 transition-colors"
-          title="Drag to resize sidebar"
-        />
+        {!stacked && (
+          <div
+            onPointerDown={resizeSidebar}
+            onMouseDown={keepSelection}
+            className="absolute top-0 right-0 w-2 h-full cursor-col-resize touch-none hover:bg-primary/40 active:bg-primary z-30 transition-colors"
+            title="Drag to resize sidebar"
+          />
+        )}
         {/* Brand Header */}
         <div className={`${headerRow} shrink-0 justify-between px-4 border-b border-border bg-surface/90`}>
           <AppBrand name="Croissant" mark={<CroissantLogo size={HEADER_MARK} />} title="Back to Petit Four" />
@@ -344,7 +325,7 @@ export default function CroissantApp() {
             )}
             <button
               onClick={toggleAlgebraCas}
-              className={`whitespace-nowrap text-xs font-semibold px-2.5 py-1 rounded-md transition-colors cursor-pointer border ${
+              className={`whitespace-nowrap text-xs font-semibold px-2.5 py-1 touch:min-h-11 rounded-md transition-colors cursor-pointer border ${
                 mainView === 'sandbox'
                   ? 'bg-primary/20 text-primary border-primary/40'
                   : 'bg-surface-hover text-text-secondary hover:text-text-primary border-border/60'
@@ -362,7 +343,8 @@ export default function CroissantApp() {
           </div>
         </div>
 
-        <div className="flex border-b border-border p-2 gap-2 bg-background/50 backdrop-blur-sm">
+        {/* Left out when stacked: only Algebra is built, and the graph needs the height. */}
+        {!stacked && <div className="flex short:hidden border-b border-border p-2 gap-2 bg-background/50 backdrop-blur-sm">
           <button
             type="button"
             aria-current="page"
@@ -391,21 +373,22 @@ export default function CroissantApp() {
               </span>
             </button>
           ))}
-        </div>
+        </div>}
 
         {/* Top Cell Creation Controls */}
-        <div className="p-3 border-b border-border/60 bg-surface/50">
+        <div className={`p-3 border-b border-border/60 bg-surface/50 shrink-0 ${stacked ? 'order-3' : ''} ${cellsHidden || aboveKeyboard ? 'hidden' : ''}`}>
           <NewCellPopover
             onAddMathCell={(latex) => addNewExpression(insertIndex, latex, 'math')}
             onAddTextCell={(content) => addNewExpression(insertIndex, content, 'text')}
             onAddPlainCell={(content) => addNewExpression(insertIndex, content, 'plain')}
             dropDirection="down"
+            stacked={stacked}
           />
         </div>
 
         {/* Expression list. New cells come from the ghost row below the list
             and from Enter in a cell, not from clicks in the gaps. */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 select-none flex flex-col">
+        <div className={`flex-1 overflow-y-auto p-4 space-y-3 select-none flex-col ${stacked ? 'order-4 min-h-28' : ''} ${cellsHidden ? 'hidden' : 'flex'}`}>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={expressions} strategy={verticalListSortingStrategy}>
               {shownCells.map(({ cell: expr, leaving }) => (
@@ -437,6 +420,7 @@ export default function CroissantApp() {
                   updateSetting={updateSetting}
                   onOpenSettings={handleOpenSettings}
                   sidebarWidth={sidebarWidth}
+                  stacked={stacked}
                 />
               ))}
             </SortableContext>
@@ -453,7 +437,7 @@ export default function CroissantApp() {
             onClick={() => addNewExpression(undefined, '', 'math')}
             className="group w-full shrink-0 p-2 border border-dashed border-text-secondary/40 hover:border-primary/60 focus-visible:border-primary/60 bg-transparent hover:bg-primary/5 focus-visible:bg-primary/5 rounded-xl text-text-secondary/60 hover:text-primary focus-visible:text-primary transition-colors flex cursor-pointer focus:outline-none"
           >
-            <span className="w-full h-10 flex items-center justify-center" aria-hidden="true">
+            <span className="w-full h-10 touch:h-11 flex items-center justify-center" aria-hidden="true">
               <Plus size={18} className="transition-transform group-hover:scale-110" />
             </span>
           </button>
@@ -463,7 +447,7 @@ export default function CroissantApp() {
               type="button"
               data-samples-toggle
               onClick={() => setSamplesOpen((open) => !open)}
-              className="hint-enter self-center text-xs text-text-secondary hover:text-primary underline underline-offset-4 decoration-border hover:decoration-primary/60 transition-colors cursor-pointer"
+              className="hint-enter self-center touch:min-h-11 text-xs text-text-secondary hover:text-primary underline underline-offset-4 decoration-border hover:decoration-primary/60 transition-colors cursor-pointer"
             >
               Start from a sample
             </button>
@@ -474,14 +458,14 @@ export default function CroissantApp() {
         </div>
 
         {/* Bottom Toolbar */}
-        <div className="h-14 border-t border-border flex items-center justify-between px-4 bg-surface shrink-0">
+        <div className={`h-14 border-t border-border flex items-center justify-between px-4 bg-surface shrink-0 ${stacked ? 'order-5' : ''}`}>
           <div className="flex items-center gap-2">
             {/* Toggles: a second click closes the drawer (Escape does too). */}
             <button
               type="button"
               aria-expanded={isSettingsOpen}
               onClick={() => (isSettingsOpen ? setIsSettingsOpen(false) : handleOpenSettings())}
-              className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              className={`p-2 touch:size-11 touch:grid touch:place-items-center rounded-lg transition-colors cursor-pointer ${
                 isSettingsOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
               }`}
               title="Visual options & settings"
@@ -489,6 +473,8 @@ export default function CroissantApp() {
               <Settings size={20} />
             </button>
             <button
+              // Keep the caret in the cell, which is what the keyboard types into.
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 const kv = (window as any).mathVirtualKeyboard;
                 if (kv) {
@@ -497,7 +483,7 @@ export default function CroissantApp() {
                 }
               }}
               aria-pressed={isKeyboardOpen}
-              className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              className={`p-2 touch:size-11 touch:grid touch:place-items-center rounded-lg transition-colors cursor-pointer ${
                 isKeyboardOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-primary hover:bg-primary/10'
               }`}
               title="Virtual math keyboard"
@@ -509,7 +495,7 @@ export default function CroissantApp() {
               data-samples-toggle
               aria-expanded={samplesOpen}
               onClick={() => setSamplesOpen((open) => !open)}
-              className={`flex items-center gap-1.5 px-2 py-2 rounded-lg transition-colors text-sm font-medium cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 px-2 py-2 touch:min-h-11 touch:min-w-11 rounded-lg transition-colors text-sm font-medium cursor-pointer ${
                 samplesOpen ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-primary hover:bg-primary/10'
               }`}
               title="Replace the page with a sample graph"
@@ -517,14 +503,14 @@ export default function CroissantApp() {
             >
               <BookOpen size={18} />
               {/* Icon only in a narrow sidebar, so the bar keeps one line. */}
-              {sidebarWidth >= 360 && <span>Samples</span>}
+              {sidebarWidth >= 370 && <span>Samples</span>}
             </button>
           </div>
 
           <button
             onClick={toggleAstExplorer}
             aria-pressed={showInspector && mainView === 'graph'}
-            className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors font-medium text-sm cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3 py-1.5 touch:min-h-11 rounded-lg transition-colors font-medium text-sm cursor-pointer ${
               // A split AST kept behind the CAS is not shown, so not pressed.
               showInspector && mainView === 'graph'
                 ? 'bg-primary/20 text-primary ring-1 ring-primary/50'
@@ -540,13 +526,20 @@ export default function CroissantApp() {
             onChoose={loadSample}
             onClose={closeSamples}
             leaving={samplesPresence.leaving}
+            stacked={stacked}
             replaceCount={pageEmpty ? 0 : expressions.length}
           />
         )}
       </aside>
 
       {/* Main Area */}
-      <main className="flex-1 relative bg-background flex flex-col min-w-0" ref={containerRef}>
+      <main
+        ref={containerRef}
+        style={stacked && !cellsHidden ? { height: `${graphShare}%` } : undefined}
+        className={`relative bg-background flex flex-col min-w-0 ${
+          stacked ? `order-1 min-h-0 ${cellsHidden ? 'flex-1' : ''}` : 'flex-1'
+        }`}
+      >
         {mainView === 'sandbox' ? (
           <div className={`w-full h-full overflow-y-auto bg-background ${viewEnter}`}>
             <AlgebraSandbox />
@@ -582,8 +575,9 @@ export default function CroissantApp() {
 
             {/* Draggable Vertical Splitter Handle */}
             <div
-              onPointerDown={handlePointerDownAstResize}
-              className="h-2 w-full bg-surface-hover hover:bg-primary/40 active:bg-primary cursor-row-resize z-30 transition-colors flex items-center justify-center border-y border-border/80"
+              onPointerDown={resizeAst}
+              onMouseDown={keepSelection}
+              className="relative touch:before:absolute touch:before:inset-x-0 touch:before:-top-4 touch:before:-bottom-2 touch:before:content-[''] h-2 touch:h-5 shrink-0 touch-none w-full bg-surface-hover hover:bg-primary/40 active:bg-primary cursor-row-resize z-30 transition-colors flex items-center justify-center border-y border-border/80"
               title="Drag up or down to resize AST panel height"
             >
               <div className="w-10 h-0.5 rounded-full bg-border" />
@@ -617,10 +611,23 @@ export default function CroissantApp() {
           </div>
         )}
       </main>
+      {stacked && !cellsHidden && (
+        <div
+          onPointerDown={resizeGraph}
+          onMouseDown={keepSelection}
+          className="relative z-10 touch:before:absolute touch:before:inset-x-0 touch:before:-top-2 touch:before:-bottom-3 touch:before:content-[''] order-2 h-5 w-full shrink-0 touch-none bg-surface-hover hover:bg-primary/40 active:bg-primary cursor-row-resize transition-colors flex items-center justify-center border-y border-border/80"
+          title="Drag up or down to resize the graph"
+        >
+          <div className="w-10 h-0.5 rounded-full bg-text-secondary/40" />
+        </div>
+      )}
 
       {/* Floating On-Screen Keyboard Close Tab (Seamless matching keyboard frame style) */}
-      {keyboardTabPresence.mounted && (
+      {/* Not when stacked: the bottom bar, with its keyboard button, stays in reach. */}
+      {!stacked && keyboardTabPresence.mounted && (
         <button
+          // Without this, Safari spends the first tap on leaving the cell.
+          onMouseDown={keepSelection}
           onClick={() => {
             const kv = (window as any).mathVirtualKeyboard;
             if (kv) kv.hide();
@@ -629,7 +636,7 @@ export default function CroissantApp() {
           className={`fixed left-6 z-[9999] bg-surface text-text-primary border-t border-x border-border/80 shadow-[0_-5px_6px_rgb(0_0_0/0.08)] rounded-t-xl px-4 py-1.5 flex items-center justify-center gap-2 font-semibold hover:bg-surface-hover hover:border-primary/50 transition-colors cursor-pointer text-xs ${
             keyboardTabPresence.leaving ? 'pop pop-from-bottom pop-closed' : 'pop pop-from-bottom pop-delay'
           }`}
-          style={{ bottom: keyboardHeight }}
+          style={{ bottom: closeTabBottom(keyboardHeight, window.innerHeight) }}
           title="Close virtual math keyboard (Esc)"
         >
           <X size={15} className="text-primary shrink-0" />
