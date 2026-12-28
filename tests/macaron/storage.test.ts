@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyDocument, migrateDocument, updateDocument } from '../../src/apps/macaron/model/day';
-import { ConflictError, isDocument, loadDocument, saveDocument } from '../../src/apps/macaron/model/storage';
+import { ConflictError, isDocument, loadDocument, loadRaw, saveDocument } from '../../src/apps/macaron/model/storage';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -65,6 +65,30 @@ describe('Macaron storage', () => {
     const next = updateDocument(original, { type: 'add', id: 'a', title: 'Unsaved' });
     await expect(saveDocument(next, original)).rejects.toThrow('Quota exceeded');
     expect(db.stored).toEqual(original);
+  });
+
+  it('saves a restored backup over whatever is stored', async () => {
+    const original = emptyDocument('2026-12-14');
+    const db = fakeIndexedDB(updateDocument(original, { type: 'add', id: 'a', title: 'Other tab' }));
+    const backup = updateDocument(original, { type: 'add', id: 'b', title: 'Backup' });
+    await expect(saveDocument(backup, original)).rejects.toBeInstanceOf(ConflictError);
+    await saveDocument(backup, original, true);
+    expect(db.stored).toEqual(backup);
+  });
+
+  it('refuses to load a document it cannot use, and still hands it over for an export', async () => {
+    const original = emptyDocument('2026-12-14');
+    const damaged = { ...original, day: { ...original.day, date: '2026/12/14' } };
+    const db = fakeIndexedDB(damaged);
+    await expect(loadDocument()).rejects.toMatchObject({ problem: 'unreadable' });
+    expect(await loadRaw()).toEqual(damaged);
+    expect(db.stored).toEqual(damaged);
+  });
+
+  it('loads a document that needs a safe repair as it is stored, so the repaired one can be saved over it', async () => {
+    const damaged = { ...emptyDocument('2026-12-14'), tasks: [{ id: 'a', title: 'Task', done: false, dueDate: '2026/12/25' }] };
+    fakeIndexedDB(damaged);
+    expect(await loadDocument()).toEqual(damaged);
   });
 
   it('accepts older documents and rejects malformed optional fields', () => {

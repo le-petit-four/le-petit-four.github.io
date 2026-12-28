@@ -5,11 +5,29 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import MacaronApp from '../../src/apps/macaron/MacaronApp';
 
-const storage = vi.hoisted(() => ({
-  loadDocument: vi.fn(async () => null),
-  saveDocument: vi.fn(async () => {}),
-}));
+const storage = vi.hoisted(() => {
+  class StorageError extends Error {
+    readonly problem: string;
+    constructor(problem: string) { super(problem); this.problem = problem; }
+  }
+  return {
+    StorageError,
+    ConflictError: class extends StorageError {},
+    loadDocument: vi.fn(async (): Promise<unknown> => null),
+    loadRaw: vi.fn(async (): Promise<unknown> => undefined),
+    saveDocument: vi.fn(async () => {}),
+  };
+});
 vi.mock('../../src/apps/macaron/model/storage', () => storage);
+/** Makes a part of the page throw while rendering, as an unforeseen fault in a saved document would. */
+const fault = vi.hoisted(() => ({ on: false }));
+vi.mock('../../src/apps/macaron/components/QuickCapture', async importActual => {
+  const actual = await importActual<typeof import('../../src/apps/macaron/components/QuickCapture')>();
+  return { QuickCapture: (props: Parameters<typeof actual.QuickCapture>[0]) => {
+    if (fault.on) throw new Error('Render fault');
+    return actual.QuickCapture(props);
+  } };
+});
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
@@ -757,4 +775,46 @@ it('closes the next pop-up by itself after one was used from the keyboard', asyn
     expect(host!.textContent).not.toContain('Undo capture');
     await act(async () => {});
   } finally { vi.useRealTimers(); }
+});
+
+it('asks before the home link drops changes that could not be saved', async () => {
+  await mount();
+  storage.saveDocument.mockRejectedValue(new Error('Quota exceeded'));
+  enterTitle('Only on this page');
+  await act(async () => {});
+  expect(document.querySelector('[role="alert"]')!.textContent).toContain('could not be saved');
+  act(() => document.querySelector<HTMLAnchorElement>('a[title="Back to Petit Four"]')!.click());
+  expect(document.querySelector('dialog')!.textContent).toContain('Leave with unsaved changes?');
+  click('Stay here');
+  expect(host!.textContent).toContain('Only on this page');
+  storage.saveDocument.mockResolvedValue(undefined);
+});
+
+it('offers an export of what is stored when the saved document cannot be read', async () => {
+  const damaged = { version: 2, tasks: 'none' };
+  storage.loadDocument.mockRejectedValueOnce(new storage.StorageError('unreadable'));
+  storage.loadRaw.mockResolvedValueOnce(damaged);
+  const exported: Blob[] = [];
+  const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { exported.push(blob as Blob); return 'blob:macaron'; });
+  await mount();
+  expect(host!.textContent).toContain('could not be read');
+  await act(async () => { [...document.querySelectorAll('button')].find(b => b.textContent === 'Export what is saved')!.click(); });
+  expect(JSON.parse(await exported[0].text())).toEqual(damaged);
+  createObjectURL.mockRestore();
+});
+
+it('says so when there is nothing stored to export', async () => {
+  storage.loadDocument.mockRejectedValueOnce(new storage.StorageError('unreadable'));
+  await mount();
+  await act(async () => { [...document.querySelectorAll('button')].find(b => b.textContent === 'Export what is saved')!.click(); });
+  expect(host!.textContent).toContain('Nothing saved could be read.');
+});
+
+it('shows a way to export instead of a blank page when rendering fails', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  fault.on = true;
+  try { await mount(); } finally { fault.on = false; }
+  expect(host!.textContent).toContain('Macaron ran into a problem');
+  expect([...document.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Export what is saved', 'Reload']);
+  errors.mockRestore();
 });

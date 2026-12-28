@@ -6,14 +6,15 @@ import { useMacaron } from '../../src/apps/macaron/hooks/useMacaron';
 import { emptyDocument, updateDocument, type StoredDocument } from '../../src/apps/macaron/model/day';
 
 /** One stored document shared by every mounted "tab", refusing stale writes as IndexedDB does. */
-const store = vi.hoisted(() => ({ value: null as unknown }));
+const store = vi.hoisted(() => ({ value: null as unknown, fail: false }));
 vi.mock('../../src/apps/macaron/model/storage', async importActual => {
   const { ConflictError } = await importActual<typeof import('../../src/apps/macaron/model/storage')>();
   return {
     ConflictError,
     loadDocument: async () => structuredClone(store.value),
-    saveDocument: async (doc: unknown, expected: unknown) => {
-      if (JSON.stringify(store.value) !== JSON.stringify(expected)) throw new ConflictError();
+    saveDocument: async (doc: unknown, expected: unknown, overwrite = false) => {
+      if (store.fail) throw new Error('Quota exceeded');
+      if (!overwrite && JSON.stringify(store.value) !== JSON.stringify(expected)) throw new ConflictError();
       store.value = structuredClone(doc);
     },
   };
@@ -40,6 +41,7 @@ const titles = (tab: { current: Tab }) => tab.current.doc!.tasks.map(t => t.titl
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date(2026, 11, 15, 23, 50));
+  store.fail = false;
   store.value = updateDocument(emptyDocument('2026-12-15'), { type: 'add', id: 'a', title: 'a' }) satisfies StoredDocument;
 });
 afterEach(() => {
@@ -93,4 +95,51 @@ it('keeps the page when the store was emptied', async () => {
   store.value = null;
   await focus();
   expect(titles(tab)).toEqual(['a']);
+});
+
+it('restores a backup during a conflict, over what the other tab stored', async () => {
+  const one = await openTab(), two = await openTab();
+  await add(one, 'b');
+  await add(two, 'mine');
+  expect(two.current.conflict).toBe(true);
+  const backup = updateDocument(emptyDocument('2026-12-15'), { type: 'add', id: 'z', title: 'backup' });
+  let saved: boolean | undefined;
+  await act(async () => { saved = await two.current.replace(backup); });
+  await settle();
+  expect(saved).toBe(true);
+  expect(two.current.error).toBeNull();
+  expect(titles(two)).toEqual(['backup']);
+  expect((store.value as { tasks: { title: string }[] }).tasks.map(t => t.title)).toEqual(['backup']);
+  await add(two, 'c');
+  expect(two.current.error).toBeNull();
+});
+
+it('does not report a backup as restored when it could not be saved', async () => {
+  const tab = await openTab();
+  store.fail = true;
+  let saved: boolean | undefined;
+  await act(async () => { saved = await tab.current.replace(emptyDocument('2026-12-15')); });
+  await settle();
+  expect(saved).toBe(false);
+  expect(tab.current.error).toBe('save');
+  expect((store.value as { tasks: unknown[] }).tasks).toHaveLength(1);
+});
+
+it('repairs a stored document that has a bad date, saves the repair and says so', async () => {
+  store.value = { ...(store.value as object), tasks: [{ id: 'a', title: 'a', done: false, dueDate: '2026/12/25' }] };
+  const tab = await openTab();
+  expect(tab.current.repaired).toBe(true);
+  expect(tab.current.error).toBeNull();
+  expect(tab.current.doc!.tasks[0]).toEqual({ id: 'a', title: 'a', done: false });
+  expect((store.value as { tasks: object[] }).tasks[0]).toEqual({ id: 'a', title: 'a', done: false });
+});
+
+it('keeps its own page when another tab stored a document it cannot use', async () => {
+  const tab = await openTab();
+  const damaged = { ...(store.value as object), day: { date: 'someday', slots: [], other: [], completions: [], closed: false } };
+  store.value = damaged;
+  await focus();
+  expect(titles(tab)).toEqual(['a']);
+  expect(tab.current.error).toBe('unreadable');
+  expect(store.value).toEqual(damaged);
 });

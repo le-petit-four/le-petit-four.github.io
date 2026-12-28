@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { chooseNewFlavour, emptyDocument, localDate, migrateDocument, rollDay, updateDocument } from '../model/day';
+import { chooseNewFlavour, emptyDocument, localDate, rollDay, updateDocument } from '../model/day';
 import type { Action, MacaronDocument, StoredDocument } from '../model/day';
 import { ConflictError, loadDocument, saveDocument, StorageError, type StorageProblem } from '../model/storage';
+import { readDocument } from '../model/validate';
 
 export function useMacaron() {
   const [doc, setDoc] = useState<MacaronDocument | null>(null);
   const [error, setError] = useState<StorageProblem | null>(null);
   const [saving, setSaving] = useState(false);
+  /** The stored document needed a repair before it could be shown. */
+  const [repaired, setRepaired] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const writes = useRef<Promise<void>>(Promise.resolve());
   const revision = useRef(0);
@@ -30,42 +33,49 @@ export function useMacaron() {
 
   /** Shows the stored document in place of this page's, moved to today. */
   function adopt(stored: StoredDocument | null) {
+    const read = stored ? readDocument(stored) : null;
+    // Nothing of this page's is given up for a document that cannot be used.
+    if (stored && !read) { setError('unreadable'); return; }
     savedDocument.current = stored;
     savedRevision.current = ++revision.current;
     edited.current = false;
     const date = localDate();
-    const next = stored ? rollDay(migrateDocument(stored), date) : emptyDocument(date);
+    const next = read ? rollDay(read.doc, date) : emptyDocument(date);
     latest.current = next;
     setError(null);
     setSaving(false);
-    if (stored && next !== stored) persist(next);
+    if (read?.repaired) setRepaired(true);
+    if (stored && next !== stored) void persist(next);
     else setDoc(next);
   }
 
-  function persist(next: MacaronDocument) {
+  /** Resolves to whether this document reached storage. `overwrite` saves over whatever is stored. */
+  function persist(next: MacaronDocument, overwrite = false): Promise<boolean> {
     latest.current = next;
     setDoc(next);
     setSaving(true);
     const current = ++revision.current;
     // Serialize writes, including after a failed write, so older saves cannot win.
     writes.current = writes.current.catch(() => {}).then(async () => {
-      await saveDocument(next, savedDocument.current);
+      await saveDocument(next, savedDocument.current, overwrite);
       savedDocument.current = next;
     });
-    writes.current.then(() => {
-      if (current !== revision.current) return;
+    return writes.current.then(() => {
+      if (current !== revision.current) return true;
       savedRevision.current = current;
       edited.current = false;
       setError(null);
       setSaving(false);
-    }).catch(async reason => {
-      if (current !== revision.current) return;
+      return true;
+    }, async reason => {
+      if (current !== revision.current) return false;
       const conflict = reason instanceof ConflictError;
       // Every open tab starts the new day. With nothing of the user's to lose, take the other tab's.
-      if (conflict && !edited.current && await loadSaved()) return;
-      if (current !== revision.current) return;
+      if (conflict && !edited.current && await loadSaved()) return false;
+      if (current !== revision.current) return false;
       setError(conflict ? 'conflict' : 'save');
       setSaving(false);
+      return false;
     });
   }
 
@@ -86,7 +96,7 @@ export function useMacaron() {
       const current = latest.current;
       if (!current) return;
       const next = rollDay(current, localDate());
-      if (next !== current) persist(next);
+      if (next !== current) void persist(next);
     };
     /** Catches up with other tabs while this one has nothing unsaved. */
     const sync = async () => {
@@ -122,18 +132,19 @@ export function useMacaron() {
     const today = rollDay(current, localDate());
     const next = updateDocument(today, action.type === "add" || action.type === "already" || action.type === "promoteIdea" ? { ...action, flavour: action.flavour ?? chooseNewFlavour(today, Math.random()) } : action);
     if (next !== today) edited.current = true;
-    if (next !== current) persist(next);
+    if (next !== current) void persist(next);
     return next !== today;
   }
 
   return {
-    doc, error, conflict: error === 'conflict', saving, dispatch,
-    replace: (next: StoredDocument) => {
+    doc, error, conflict: error === 'conflict', saving, repaired, dispatch,
+    /** Replaces everything with a restored backup, whatever another tab stored meanwhile. Resolves to whether it was saved. */
+    replace: (next: MacaronDocument) => {
       edited.current = true;
-      persist(rollDay(migrateDocument(next), localDate()));
+      return persist(rollDay(next, localDate()), true);
     },
     retry: () => {
-      if (latest.current) persist(latest.current);
+      if (latest.current) void persist(latest.current);
       else setLoadAttempt(attempt => attempt + 1);
     },
     /** Settles a conflict with the version another tab saved. */

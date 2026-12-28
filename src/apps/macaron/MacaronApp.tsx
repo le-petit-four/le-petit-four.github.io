@@ -27,7 +27,10 @@ import { button, input, panel, smallButton } from './components/controls';
 import { chooseNewFlavour, collectionDays, getDay, landingPlace, localDate, mainTask, MAX_PLACES, recordPlace, scheduleAction, taskFlavour, type Action, type Flavour, type Task } from './model/day';
 import { Steps } from './components/Steps';
 import { IdeasNotebook } from './components/IdeasNotebook';
-import { isDocument } from './model/storage';
+import { readDocument } from './model/validate';
+import { ErrorBoundary } from '../../shared/ui/ErrorBoundary';
+import { StoredExport } from './components/StoredExport';
+import { downloadJson } from './components/download';
 import { taskTitle } from './components/taskTitle';
 import { useLocale } from '../../shared/i18n/LocaleContext';
 import { localePath } from '../../shared/i18n/locale';
@@ -53,8 +56,24 @@ const id = () => crypto.randomUUID();
 // The page scrolls only near its edges; the default band (20%) reaches the box and moves it away from the pointer.
 const AUTO_SCROLL = { threshold: { x: 0, y: 0.12 } };
 
+/** What is shown when the page itself cannot be: the way to a copy of the saved work stays open. */
+function Recovery() {
+  const m = useMessages();
+  return <main className="flex h-dvh items-center justify-center bg-background p-6 text-text-primary">
+    <div role="alert" className="flex max-w-md flex-wrap items-center gap-2">
+      <p className="w-full">{m.storage.crashed}</p>
+      <StoredExport/>
+      <button className={button} onClick={() => window.location.reload()}>{m.storage.reload}</button>
+    </div>
+  </main>;
+}
+
 export default function MacaronApp() {
-  const { doc, error, conflict, saving, dispatch, retry, replace, takeSaved } = useMacaron();
+  return <ErrorBoundary fallback={<Recovery/>}><MacaronPage/></ErrorBoundary>;
+}
+
+function MacaronPage() {
+  const { doc, error, conflict, saving, repaired, dispatch, retry, replace, takeSaved } = useMacaron();
   const navigate = useNavigate();
   const locale = useLocale();
   const m = useMessages();
@@ -142,6 +161,9 @@ export default function MacaronApp() {
   const unsavedTasks = doc?.tasks.filter(unsavedFor) ?? [];
   const wouldLose = unsavedTasks.length > 0 || !!doc && (saving || !!error);
   useEffect(() => {
+    if (repaired) setNotice({ text: m.storage.repaired, kind: 'info' });
+  }, [repaired]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     if (!wouldLose) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
@@ -191,9 +213,10 @@ export default function MacaronApp() {
   }
 
   if (!doc) return <main className="flex h-dvh items-center justify-center bg-background p-6 text-text-primary">
-    <div role="status">
-      {error ? m.storage.problems[error] : m.loading}
-      {error && <button className={`${button} ml-2`} onClick={retry}>{m.retryLoading}</button>}
+    <div role="status" className="flex max-w-md flex-wrap items-center gap-2">
+      <p className="w-full">{error ? m.storage.problems[error] : m.loading}</p>
+      {error && <button className={button} onClick={retry}>{m.retryLoading}</button>}
+      {error === 'unreadable' && <StoredExport/>}
     </div>
   </main>;
 
@@ -377,37 +400,36 @@ export default function MacaronApp() {
       }),
     });
   }
-  /** Leaving the page drops the drafts, which are only kept while it is open. */
+  /**
+   * Leaving the page drops the drafts, which are only kept while it is open,
+   * and after a failed save or a conflict the page holds the only copy of the
+   * latest changes.
+   */
   function leave(e: MouseEvent) {
-    if (!unsavedTasks.length || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!(unsavedTasks.length || error) || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     ask({
-      title:m.ask.leave, confirmLabel:m.ask.leaveConfirm, cancelLabel:m.ask.stay,
-      description:m.ask.notSaved(unsavedTasks.map(t=>taskTitle(t.title))),
+      title:error ? m.ask.leaveUnsaved : m.ask.leave, confirmLabel:m.ask.leaveConfirm, cancelLabel:m.ask.stay,
+      description:error ? m.ask.leaveUnsavedNote : m.ask.notSaved(unsavedTasks.map(t=>taskTitle(t.title))),
       onConfirm:()=>void navigate(localePath(locale, '/')),
     });
   }
   function exportDocument() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `macaron-${localDate()}.json`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    downloadJson(doc);
   }
   async function importDocument(file: File) {
     try {
-      const data: unknown = JSON.parse(await file.text());
-      if (!isDocument(data)) throw new Error('Invalid backup');
+      const read = readDocument(JSON.parse(await file.text()));
+      if (!read) throw new Error('Invalid backup');
       ask({
         title:m.ask.restore, confirmLabel:m.ask.restoreConfirm,
         description:m.ask.restoreNote,
         onConfirm:()=>{
-        replace(data);
+        // The page shows the backup at once; it is only called restored once it is saved. A failure shows as a save problem.
+        void replace(read.doc).then(saved=>{
+          if (saved) setNotice({ text: read.repaired ? m.storage.restoredRepaired : m.storage.restored, kind: 'done' });
+        });
         setForm(null); setDrafts(new Map()); setSlot(null); setCapturedId(null); setImportError(false);
-        setNotice({ text: m.storage.restored, kind: 'done' });
         },
       });
     } catch { setImportError(true); }

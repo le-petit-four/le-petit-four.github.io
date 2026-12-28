@@ -10,27 +10,28 @@ when it is done.
 
 ## Next
 
-- [ ] **Macaron has no recovery when rendering throws (found by reading,
-  2026-12-20; not reproduced).** There is no error boundary in `src/`.
-  `isDocument` (`model/storage.ts`) only checks that `dueDate`, `plannedDate`
-  and `day.date` are strings, and `format` in `components/calendarDates.ts`
-  throws `RangeError` on an invalid date. Restore a backup with
-  `"dueDate": "2026/12/25"`: it is saved, then every render and reload
-  crashes with Export out of reach. Add a boundary around the Macaron route
-  that still offers *Export backup*, and validate `YYYY-MM-DD` dates (with
-  the backup item below).
 - [ ] **Macaron: the first click in a stale window gives a conflict (found
   by reading, 2026-12-20; timing not measured).** `sync` in
   `hooks/useMacaron.ts` awaits a read on focus, but `dispatch` does not wait
   for it. Change something in window A, then click *Complete* directly in
   window B: B writes against its old copy and shows the conflict banner.
-  `replace` (Restore backup) writes against the same stale copy, so a restore
-  during a conflict cannot succeed, yet `MacaronApp.tsx` still says "Backup
-  restored".
-- [ ] **Macaron navigation after a failed save.** Fail a capture write, then
-  follow the Petit Four link with no editor drafts. `leave` in `MacaronApp.tsx`
-  lets the only unsaved copy go. Guard in-app navigation on save errors and
-  conflicts too, including Back, and keep retry and export reachable.
+  Decided 2026-12-28: the banner stays, since it never changes anything
+  without the person seeing it. Replaying the click on the newer document is
+  welcome only if it can be shown safe (no silent loss, no surprising
+  result); until then the fix to look for is making the stale window catch
+  up before it accepts the click.
+- [ ] **Macaron: Back after a failed save drops the only copy.** The Petit
+  Four link now asks first (2026-12-28), but `BrowserRouter` in `src/App.tsx`
+  cannot block the browser's Back. Agreed 2026-12-28: guard it as far as
+  the architecture allows. To try: a data router (`createBrowserRouter`)
+  with `useBlocker`, keeping the language routes and the lazy apps as they
+  are.
+- [ ] **Macaron: a day this device has not reached shows in two ways.** Open
+  a document whose `day.date` is tomorrow here (another time zone, or a
+  backup from a device ahead). Its record is kept and comes back when the
+  date arrives (`tests/macaron/otherDate.test.ts`), but meanwhile the
+  Collection shows tomorrow's box while the box view of tomorrow shows an
+  empty plan. Decide what a "future record" should show before sync.
 - [ ] **Macaron closed box consistency.** Complete a task, close today and
   rename it in Tasks. Today shows the new name while Collection keeps the
   recorded one. Use the snapshot for closed today in `MacaronApp.tsx`.
@@ -43,23 +44,20 @@ when it is done.
   today's Showcase and picker. Neither shows its existing plan. Show the
   Work on date and make moving it to a different date explicit.
 
-- [ ] **Macaron portable backups and recovery (before broad early releases).**
-  Reject cyclic task parent links before restore (`mainTask` stops at a
-  cycle, but such a document is still damaged)
-  and validate the migrated document before replacing local work. A v1 file
-  with `plans: {}` currently passes validation but produces invalid v2 data.
-  JSON text export/restore already exists and is now visible in the local-only
-  warning. Exercise round trips across browser profiles, site origins and
-  document versions; validate malformed/unsupported files and provide a
-  non-destructive recovery/export path if a stored document cannot load.
-  Consider a plain-text/Markdown interchange format separately from the
-  lossless versioned JSON backup.
+- [ ] **Macaron portable backups (before broad early releases).** Done
+  2026-12-28: one strict reader with safe repair (`model/validate.ts`), and
+  an export of what is stored when it cannot be shown. Left: restore a real
+  file in the browser across profiles and site origins (so far only covered
+  by tests), and consider a plain-text/Markdown interchange format separately
+  from the lossless versioned JSON backup.
 - [ ] **Petit Four accounts and project/workspace saving (design first).**
   Plan optional account-backed storage and cross-device sync for Macaron,
   with a broader saved-workspace model for Petit Four (including Croissant).
-  Keep offline local work and portable backups available; define ownership,
-  privacy, migrations, conflict handling and recovery before choosing a
-  backend or sign-in provider.
+  Keep offline local work and portable backups available. Direction agreed
+  2026-12-28: Supabase with sign-in accounts, after the Macaron validation,
+  recovery, stale-window and failed-save items above; the order and the
+  open questions (sign-in providers, privacy policy, account deletion,
+  unmergeable conflicts) are in `docs/roadmap.md`.
 
 - [ ] **Macaron checks still to do by hand.** Dragging in the box, panel
   focus, saving across a reload and the phone layout were checked in the

@@ -52,7 +52,7 @@ src/
   index.css            theme tokens and global styles, shared by every page
   site/                the Petit Four landing page
   shared/              used by more than one part: logos/, motion/, i18n/,
-                       ui/ (header brand, bottom sheet), theme.ts, ime.ts
+                       ui/ (header brand, bottom sheet, error boundary), theme.ts, ime.ts
   apps/croissant/      the grapher: CroissantApp.tsx (the page), engine/
                        (no React), components/, hooks/, messages/
   apps/macaron/        daily planning page, model, storage, components and
@@ -216,7 +216,7 @@ Do not assume these exist, whatever the docs or roadmap say:
   drops the language. `useLocation()` inside a route has no language in it, so
   a page keeps its state when the language changes.
 - **Macaron's saved document is people's only copy.** A changed or new field
-  in `src/apps/macaron/model/day.ts` also needs `isDocument` (`storage.ts`),
+  in `src/apps/macaron/model/day.ts` also needs `isDocument` (`model/validate.ts`),
   and a shape old documents do not have needs a version bump and migration.
 - **American spelling**, except `flavour` and the code names built on it:
   it is a field of Macaron's saved document. See `docs/brand.md`.

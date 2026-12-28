@@ -211,10 +211,24 @@ buttons do, and the brand row scrolls away. Another view opens at its top.
 - **Future plans** are stored per date (`plans`) and dropped once their date
   arrives. A future date's box only holds unfinished tasks whose *Work on*
   date is that date.
-- **Validation.** A stored document or backup is checked by `isDocument`
-  before use. A stored document that fails is left untouched and the page
-  offers to retry loading. Version 1 documents and backups are migrated on
-  load and on restore.
+- **Validation.** A document from storage or a backup file comes in through
+  `readDocument` (`model/validate.ts`) and nowhere else; a document from
+  another device will too. It checks the shape (`isDocument`), migrates
+  version 1, checks the result as the current version, then checks that the
+  document is sound: dates are real `YYYY-MM-DD` dates (a cleared task date
+  is an empty string), task ids are unique and steps form a tree.
+- **Repair.** Two faults are repaired without asking, because nothing a
+  person could use is lost: a task date that is not a date is removed, and
+  tasks that are each other's steps become main tasks. The repaired document
+  is saved and the page says that damaged details were removed. Anything
+  else (a day without a real date, two tasks with one id) is refused: a
+  backup file is not restored, and a stored document is left untouched while
+  the page offers *Retry loading* and *Export what is saved*, the stored
+  value as it is.
+- **When the page cannot be shown.** An error while rendering shows the same
+  export and *Reload* instead of a blank page (`ErrorBoundary` in
+  `src/shared/ui/`). The export reads storage itself and needs nothing from
+  the page.
 - **Several tabs.** On focus, and before starting a new day, a tab with
   nothing unsaved takes the version another tab stored. Writes are queued in
   order, and each first checks that the stored document is the one this page
@@ -224,8 +238,14 @@ buttons do, and the brand row scrolls away. Another view opens at its top.
   *Load other version*. Other failures keep the page's work and offer *Retry
   save*. An emptied store is never taken over the page's own copy.
 - **Backups** are the whole document as JSON (`macaron-<date>.json`).
-  Restoring validates the file, asks before replacing everything, migrates it
-  and moves it to today's date.
+  Restoring reads the file through `readDocument`, asks before replacing
+  everything and moves it to today's date. It saves over whatever is stored,
+  so it also ends a conflict, and says "Backup restored" only once it is
+  saved; a failure shows as a save problem.
+- **Leaving.** The Petit Four link asks first while an editor has unsaved
+  edits, and after a failed save or a conflict, when the page holds the only
+  copy. Closing the tab warns in the same cases. The browser's Back is not
+  guarded (TODO.md).
 - **Changing the shape** of the document means a version bump and a
   migration that keeps task ids, parent links, placements and snapshots, so
   old backups still restore.
