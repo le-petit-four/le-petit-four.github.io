@@ -39,6 +39,18 @@ function texts(value: unknown): string[] {
 }
 
 describe('Macaron in other languages', () => {
+  it('changes language without a question while a save has failed, since the page and its changes stay', async () => {
+    storage.saveDocument.mockRejectedValue(new Error('Quota exceeded'));
+    // A document from an earlier day is moved to today on load, which is a save.
+    await open('/macaron', updateDocument(emptyDocument('2026-01-01'), { type: 'add', id: 'a', title: 'Kept' }));
+    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).toBeTruthy());
+    await follow('Français');
+    expect(location.pathname).toBe('/fr/macaron');
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(document.querySelector('[role="alert"]')).toBeTruthy();
+    storage.saveDocument.mockResolvedValue(undefined);
+  });
+
   it('spaces French punctuation so it cannot wrap away from its word', () => {
     for (const text of texts(macaronMessages.fr)) {
       expect(text).not.toMatch(/[^\u00a0\u202f][;?!»]/);

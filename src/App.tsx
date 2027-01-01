@@ -1,5 +1,5 @@
-import { lazy, Suspense, useLayoutEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Landing from './site/Landing';
 import { siteMessages } from './site/messages';
 import { LocaleContext, useLocale } from './shared/i18n/LocaleContext';
@@ -62,12 +62,20 @@ function LocalizedRoutes() {
   );
 }
 
+/**
+ * A data router, which a page needs to ask before the browser's Back drops
+ * unsaved work (`useBlocker`). It has one route for every address: the pages
+ * are still chosen by `LocalizedRoutes`.
+ */
 function App() {
-  return (
-    <BrowserRouter>
-      <LocalizedRoutes />
-    </BrowserRouter>
-  );
+  const [router, setRouter] = useState<ReturnType<typeof createBrowserRouter> | null>(null);
+  // Made here, not with the module, so it reads the address when the app starts and stops listening when it ends.
+  useLayoutEffect(() => {
+    const created = createBrowserRouter([{ path: '*', element: <LocalizedRoutes /> }]);
+    setRouter(created);
+    return () => created.dispose();
+  }, []);
+  return router && <RouterProvider router={router} />;
 }
 
 export default App;

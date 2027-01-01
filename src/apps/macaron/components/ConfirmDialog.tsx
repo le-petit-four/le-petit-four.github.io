@@ -17,6 +17,8 @@ export interface Question {
   /** The task, step or note in question. */
   subject?: { title: string; flavour?: Flavour; done?: boolean; started?: boolean; parentId?: string };
   onConfirm: () => void;
+  /** The question was closed without confirming. */
+  onCancel?: () => void;
 }
 
 export function ConfirmDialog({ question, onCancel, onConfirm }: {

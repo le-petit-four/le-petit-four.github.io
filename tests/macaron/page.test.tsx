@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import MacaronApp from '../../src/apps/macaron/MacaronApp';
 
 const storage = vi.hoisted(() => {
@@ -32,6 +32,7 @@ vi.mock('../../src/apps/macaron/components/QuickCapture', async importActual => 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
+let router: ReturnType<typeof createMemoryRouter> | undefined;
 
 afterEach(() => {
   act(() => root?.unmount());
@@ -45,7 +46,10 @@ async function mount() {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(<MemoryRouter><MacaronApp /></MemoryRouter>); });
+  // The page is reached from the landing page, so Back has somewhere to go.
+  router = createMemoryRouter([{ path: '/', element: <p>Landing page</p> }, { path: '/macaron', element: <MacaronApp /> }],
+    { initialEntries: ['/', '/macaron'], initialIndex: 1 });
+  await act(async () => { root?.render(<RouterProvider router={router!} />); });
 }
 
 function click(text: string) {
@@ -817,4 +821,31 @@ it('shows a way to export instead of a blank page when rendering fails', async (
   expect(host!.textContent).toContain('Macaron ran into a problem');
   expect([...document.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Export what is saved', 'Reload']);
   errors.mockRestore();
+});
+
+it('asks before the browser’s Back drops changes that could not be saved, and goes back only on a yes', async () => {
+  await mount();
+  storage.saveDocument.mockRejectedValue(new Error('Quota exceeded'));
+  enterTitle('Only on this page');
+  await act(async () => {});
+  await act(async () => { await router!.navigate(-1); });
+  expect(document.querySelector('dialog')!.textContent).toContain('Leave with unsaved changes?');
+  click('Stay here');
+  expect(document.querySelector('dialog')).toBeNull();
+  expect(router!.state.location.pathname).toBe('/macaron');
+  expect(host!.textContent).toContain('Only on this page');
+  await act(async () => { await router!.navigate(-1); });
+  click('Leave without saving');
+  await act(async () => {});
+  expect(router!.state.location.pathname).toBe('/');
+  expect(host!.textContent).toBe('Landing page');
+  storage.saveDocument.mockResolvedValue(undefined);
+});
+
+it('goes back without a question when everything is saved', async () => {
+  await mount();
+  enterTitle('Saved');
+  await act(async () => {});
+  await act(async () => { await router!.navigate(-1); });
+  expect(host!.textContent).toBe('Landing page');
 });

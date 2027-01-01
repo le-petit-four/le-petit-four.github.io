@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useBlocker } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion';
@@ -33,7 +33,7 @@ import { StoredExport } from './components/StoredExport';
 import { downloadJson } from './components/download';
 import { taskTitle } from './components/taskTitle';
 import { useLocale } from '../../shared/i18n/LocaleContext';
-import { localePath } from '../../shared/i18n/locale';
+import { splitLocalePath } from '../../shared/i18n/locale';
 import { AppBrand, HEADER_MARK, headerRow } from '../../shared/ui/AppBrand';
 import { isImeKey } from '../../shared/ime';
 import { LanguageSwitcher } from '../../shared/i18n/LanguageSwitcher';
@@ -74,7 +74,6 @@ export default function MacaronApp() {
 
 function MacaronPage() {
   const { doc, error, conflict, saving, repaired, dispatch, retry, replace, takeSaved } = useMacaron();
-  const navigate = useNavigate();
   const locale = useLocale();
   const m = useMessages();
   const [view, setView] = useState<View>('box');
@@ -160,6 +159,25 @@ function MacaronPage() {
   const unsavedFor = (task: Task) => !!doc && hasUnsavedEdits(task, drafts.get(task.id), doc.categories ?? {}, taskFlavour(doc, task));
   const unsavedTasks = doc?.tasks.filter(unsavedFor) ?? [];
   const wouldLose = unsavedTasks.length > 0 || !!doc && (saving || !!error);
+  /**
+   * Leaving the page (its home link, the browser's Back, any other link)
+   * drops the drafts, which are only kept while it is open, and after a
+   * failed save or a conflict the page holds the only copy of the latest
+   * changes. A change of language is the same page and keeps both.
+   */
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    !!doc && (unsavedTasks.length > 0 || !!error) &&
+    splitLocalePath(currentLocation.pathname).path !== splitLocalePath(nextLocation.pathname).path);
+  const leaving = blocker.state === 'blocked';
+  useEffect(() => {
+    if (!leaving) return;
+    ask({
+      title:error ? m.ask.leaveUnsaved : m.ask.leave, confirmLabel:m.ask.leaveConfirm, cancelLabel:m.ask.stay,
+      description:error ? m.ask.leaveUnsavedNote : m.ask.notSaved(unsavedTasks.map(t=>taskTitle(t.title))),
+      onConfirm:()=>blocker.proceed?.(),
+      onCancel:()=>blocker.reset?.(),
+    });
+  }, [leaving]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (repaired) setNotice({ text: m.storage.repaired, kind: 'info' });
   }, [repaired]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -263,7 +281,8 @@ function MacaronPage() {
     questionTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
     setQuestion(next);
   }
-  function dismissQuestion() {
+  function dismissQuestion(confirmed = false) {
+    if (!confirmed) question?.onCancel?.();
     setQuestion(null);
     // The menu item may already have unmounted, so use the page heading
     // if the original trigger is no longer available.
@@ -400,20 +419,6 @@ function MacaronPage() {
       }),
     });
   }
-  /**
-   * Leaving the page drops the drafts, which are only kept while it is open,
-   * and after a failed save or a conflict the page holds the only copy of the
-   * latest changes.
-   */
-  function leave(e: MouseEvent) {
-    if (!(unsavedTasks.length || error) || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    ask({
-      title:error ? m.ask.leaveUnsaved : m.ask.leave, confirmLabel:m.ask.leaveConfirm, cancelLabel:m.ask.stay,
-      description:error ? m.ask.leaveUnsavedNote : m.ask.notSaved(unsavedTasks.map(t=>taskTitle(t.title))),
-      onConfirm:()=>void navigate(localePath(locale, '/')),
-    });
-  }
   function exportDocument() {
     downloadJson(doc);
   }
@@ -532,7 +537,7 @@ function MacaronPage() {
       <header className="sticky top-0 max-sm:-top-[57px] z-20 border-b border-border bg-surface">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-3 px-4 sm:px-6">
           <div className={headerRow}>
-            <AppBrand name="Macaron" mark={<MacaronIcon width={HEADER_MARK}/>} title={m.home} onClick={leave}/>
+            <AppBrand name="Macaron" mark={<MacaronIcon width={HEADER_MARK}/>} title={m.home}/>
           </div>
           <nav aria-label={m.viewsLabel}
             className="order-last flex w-full flex-wrap gap-1 border-t border-border py-2 sm:order-none sm:ml-auto sm:w-auto sm:border-t-0 sm:py-0">
@@ -706,8 +711,8 @@ function MacaronPage() {
         </div>}
       </div>
     </div>
-    {question && <ConfirmDialog question={question} onCancel={dismissQuestion}
-      onConfirm={()=>{question.onConfirm();dismissQuestion();}}/>}
+    {question && <ConfirmDialog question={question} onCancel={()=>dismissQuestion()}
+      onConfirm={()=>{question.onConfirm();dismissQuestion(true);}}/>}
     <DragOverlay className="pointer-events-none" modifiers={[centerOnPointer]} dropAnimation={prefersReducedMotion() ? null : landOnPastry}>{dragTask && <div data-drag-preview className="drop-shadow-lg" style={{ width: lifted.width }}>
       <BoxMacaron overhead={lifted.overhead} step={!!dragTask.parentId} done={dragTask.done} started={dragTask.started} flavour={flavourFor(dragTask)}/>
     </div>}</DragOverlay>

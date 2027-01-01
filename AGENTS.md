@@ -209,6 +209,10 @@ Do not assume these exist, whatever the docs or roadmap say:
   once already.
 - **Keep row callbacks stable.** `ExpressionRow` is memoized; pass callbacks
   that take the cell id rather than new inline closures per render.
+- **The router is a data router with one route** (`src/App.tsx`), so a page
+  can ask before Back drops unsaved work (`useBlocker`); the pages are still
+  chosen by `LocalizedRoutes`. A test of a page that blocks needs
+  `createMemoryRouter`, not `MemoryRouter`.
 - **A new route** needs adding to `PAGES` and `PAGE_META` in
   `src/shared/i18n/pageMeta.ts`, or a direct visit to it returns HTTP 404.
   Titles come from there too; pages do not set `document.title`.

@@ -20,12 +20,6 @@ when it is done.
   welcome only if it can be shown safe (no silent loss, no surprising
   result); until then the fix to look for is making the stale window catch
   up before it accepts the click.
-- [ ] **Macaron: Back after a failed save drops the only copy.** The Petit
-  Four link now asks first (2026-12-28), but `BrowserRouter` in `src/App.tsx`
-  cannot block the browser's Back. Agreed 2026-12-28: guard it as far as
-  the architecture allows. To try: a data router (`createBrowserRouter`)
-  with `useBlocker`, keeping the language routes and the lazy apps as they
-  are.
 - [ ] **Macaron: a day this device has not reached shows in two ways.** Open
   a document whose `day.date` is tomorrow here (another time zone, or a
   backup from a device ahead). Its record is kept and comes back when the

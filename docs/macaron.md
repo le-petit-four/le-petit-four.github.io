@@ -242,10 +242,13 @@ buttons do, and the brand row scrolls away. Another view opens at its top.
   everything and moves it to today's date. It saves over whatever is stored,
   so it also ends a conflict, and says "Backup restored" only once it is
   saved; a failure shows as a save problem.
-- **Leaving.** The Petit Four link asks first while an editor has unsaved
-  edits, and after a failed save or a conflict, when the page holds the only
-  copy. Closing the tab warns in the same cases. The browser's Back is not
-  guarded (TODO.md).
+- **Leaving.** While an editor has unsaved edits, and after a failed save or
+  a conflict, when the page holds the only copy, leaving for another page of
+  the site asks first: the Petit Four link, the browser's Back and Forward
+  (`useBlocker` in `MacaronApp.tsx`). A change of language is the same page
+  and does not ask. Closing the tab, reloading, or going Back out of the
+  site can only show the browser's own warning (`beforeunload`), which
+  phones often skip.
 - **Changing the shape** of the document means a version bump and a
   migration that keeps task ids, parent links, placements and snapshots, so
   old backups still restore.
