@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { findCategory, type Flavour, type Task } from '../model/day';
 import { DatePicker } from './DatePicker';
 import { FlavourPicker } from './FlavourPicker';
@@ -10,12 +9,13 @@ export type TaskDetails = Partial<Pick<Task, 'notes' | 'dueDate' | 'plannedDate'
   title: string; difficulty?: Task['difficulty'] | ''; estimateMinutes?: number | null; flavour?: Flavour;
 };
 
-export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onSave, onCancel }: {
+export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onSave, onCancel, saveLabel, cancelLabel }: {
   task: Task; categories: Record<string, Flavour>; savedFlavour: Flavour; draft?: EditorDraft;
+  saveLabel?: string; cancelLabel?: string;
   onDraft: (draft: EditorDraft) => void; onSave: (details: TaskDetails) => void; onCancel: () => void;
 }) {
   const m = useMessages();
-  const [changes, setChanges] = useState<EditorDraft>(() => draft ?? {});
+  const changes = draft ?? {};
   const current = taskFields(task);
   const fields: Fields = { ...current, ...changes };
   const { title, notes, dueDate, plannedDate, project, category, firstStep, difficulty, estimate } = fields;
@@ -23,7 +23,6 @@ export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onS
   const knownCategory = findCategory(categories, category);
   function change(patch: EditorDraft) {
     const next = { ...changes, ...patch };
-    setChanges(next);
     onDraft(next);
   }
   const adjust = (delta: number) => {
@@ -115,8 +114,8 @@ export function TaskEditor({ task, categories, savedFlavour, draft, onDraft, onS
       </div>
     </div>
     <div className="flex gap-2">
-      <button type="submit" className={primary} disabled={!title.trim()}>{m.save}</button>
-      <button type="button" className={button} onClick={onCancel}>{m.cancel}</button>
+      <button type="submit" className={primary} disabled={!title.trim()}>{saveLabel ?? m.save}</button>
+      <button type="button" className={button} onClick={onCancel}>{cancelLabel ?? m.cancel}</button>
     </div>
   </form>;
 }

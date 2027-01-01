@@ -6,11 +6,12 @@ import { useMacaron } from '../../src/apps/macaron/hooks/useMacaron';
 import { emptyDocument, updateDocument, type StoredDocument } from '../../src/apps/macaron/model/day';
 
 /** One stored document shared by every mounted "tab", refusing stale writes as IndexedDB does. */
-const store = vi.hoisted(() => ({ value: null as unknown, fail: false }));
+const store = vi.hoisted(() => ({ value: null as unknown, fail: false, watchers: new Set<() => void>() }));
 vi.mock('../../src/apps/macaron/model/storage', async importActual => {
   const { ConflictError } = await importActual<typeof import('../../src/apps/macaron/model/storage')>();
   return {
     ConflictError,
+    watchStore: (changed: () => void) => { store.watchers.add(changed); return () => { store.watchers.delete(changed); }; },
     loadDocument: async () => structuredClone(store.value),
     saveDocument: async (doc: unknown, expected: unknown, overwrite = false) => {
       if (store.fail) throw new Error('Quota exceeded');
@@ -73,6 +74,31 @@ it('catches up with another tab on focus, then saves on top of it', async () => 
   await add(two, 'c');
   expect(two.current.error).toBeNull();
   expect((store.value as { tasks: unknown[] }).tasks).toHaveLength(3);
+});
+
+/** What the browser does after a save: tell every window that watches. */
+const announce = () => act(() => { store.watchers.forEach(changed => changed()); });
+
+it('is up to date before it is clicked once another tab has saved, without a focus', async () => {
+  const one = await openTab(), two = await openTab();
+  await add(one, 'b');
+  announce();
+  await settle();
+  expect(titles(two)).toEqual(['a', 'b']);
+  await add(two, 'c');
+  expect(two.current.error).toBeNull();
+  expect((store.value as { tasks: unknown[] }).tasks).toHaveLength(3);
+});
+
+it('ends on the last of several quick saves by another tab', async () => {
+  const one = await openTab(), two = await openTab();
+  await add(one, 'b');
+  // The read for this save is still under way when the next one is announced.
+  announce();
+  store.value = updateDocument(store.value as Parameters<typeof updateDocument>[0], { type: 'add', id: 'c', title: 'c' });
+  announce();
+  await settle();
+  expect(titles(two)).toEqual(['a', 'b', 'c']);
 });
 
 it('keeps unsaved work in a real conflict until the user takes the other version', async () => {
@@ -142,4 +168,38 @@ it('keeps its own page when another tab stored a document it cannot use', async 
   expect(titles(tab)).toEqual(['a']);
   expect(tab.current.error).toBe('unreadable');
   expect(store.value).toEqual(damaged);
+});
+
+it('says what another tab changed until that is dismissed, and nothing about its own changes', async () => {
+  const one = await openTab(), two = await openTab();
+  await add(two, 'own');
+  announce();
+  await settle();
+  expect(two.current.updates).toEqual([]);
+  expect(one.current.updates).toEqual([{ kind: 'added', id: 'own', title: 'own' }]);
+  await add(two, 'more');
+  announce();
+  await settle();
+  expect(one.current.updates.map(c => c.kind)).toEqual(['added', 'added']);
+  act(() => one.current.dismissUpdates());
+  expect(one.current.updates).toEqual([]);
+});
+
+it('does not report the start of a new day', async () => {
+  const one = await openTab(), two = await openTab();
+  vi.setSystemTime(new Date(2026, 11, 16, 0, 1));
+  await focus();
+  announce();
+  await settle();
+  for (const tab of [one, two]) expect(tab.current.updates).toEqual([]);
+});
+
+it('does not report a version the person asked to load', async () => {
+  const one = await openTab(), two = await openTab();
+  await add(one, 'b');
+  await add(two, 'mine');
+  await act(async () => { await two.current.takeSaved(); });
+  await settle();
+  expect(titles(two)).toEqual(['a', 'b']);
+  expect(two.current.updates).toEqual([]);
 });

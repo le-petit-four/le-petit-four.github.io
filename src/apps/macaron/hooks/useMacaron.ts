@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { chooseNewFlavour, emptyDocument, localDate, rollDay, updateDocument } from '../model/day';
 import type { Action, MacaronDocument, StoredDocument } from '../model/day';
-import { ConflictError, loadDocument, saveDocument, StorageError, type StorageProblem } from '../model/storage';
+import { addChanges, compareDocuments, type Change } from '../model/compare';
+import { ConflictError, loadDocument, saveDocument, StorageError, watchStore, type StorageProblem } from '../model/storage';
 import { readDocument } from '../model/validate';
 
 export function useMacaron() {
@@ -10,6 +11,8 @@ export function useMacaron() {
   const [saving, setSaving] = useState(false);
   /** The stored document needed a repair before it could be shown. */
   const [repaired, setRepaired] = useState(false);
+  /** What other tabs changed on this page since the person last dismissed it. */
+  const [updates, setUpdates] = useState<Change[]>([]);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const writes = useRef<Promise<void>>(Promise.resolve());
   const revision = useRef(0);
@@ -31,7 +34,7 @@ export function useMacaron() {
     return () => { active = false; };
   }, [loadAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Shows the stored document in place of this page's, moved to today. */
+  /** Shows the stored document in place of this page's, moved to today, and says what that changed. */
   function adopt(stored: StoredDocument | null) {
     const read = stored ? readDocument(stored) : null;
     // Nothing of this page's is given up for a document that cannot be used.
@@ -41,7 +44,12 @@ export function useMacaron() {
     edited.current = false;
     const date = localDate();
     const next = read ? rollDay(read.doc, date) : emptyDocument(date);
+    const before = latest.current;
     latest.current = next;
+    if (before) {
+      const found = compareDocuments(before, next);
+      if (found.length) setUpdates(list => addChanges(list, found));
+    }
     setError(null);
     setSaving(false);
     if (read?.repaired) setRepaired(true);
@@ -99,7 +107,7 @@ export function useMacaron() {
       if (next !== current) void persist(next);
     };
     /** Catches up with other tabs while this one has nothing unsaved. */
-    const sync = async () => {
+    const catchUp = async () => {
       const started = revision.current;
       if (latest.current && started === savedRevision.current) {
         try {
@@ -112,6 +120,17 @@ export function useMacaron() {
       }
       roll();
     };
+    let running = false, again = false;
+    /** One at a time: of two reads that overlap, the older could win. */
+    const sync = async () => {
+      again = true;
+      if (running) return;
+      running = true;
+      while (again) { again = false; await catchUp(); }
+      running = false;
+    };
+    // Told at once, a window in the background is up to date before it is clicked.
+    const unwatch = watchStore(() => void sync());
     const onFocus = () => void sync();
     const onVisible = () => { if (document.visibilityState === 'visible') void sync(); };
     const timer = window.setInterval(() => {
@@ -120,6 +139,7 @@ export function useMacaron() {
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      unwatch();
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisible);
@@ -137,10 +157,13 @@ export function useMacaron() {
   }
 
   return {
-    doc, error, conflict: error === 'conflict', saving, repaired, dispatch,
+    doc, error, conflict: error === 'conflict', saving, repaired, dispatch, updates,
+    currentDocument: () => latest.current,
+    dismissUpdates: () => setUpdates([]),
     /** Replaces everything with a restored backup, whatever another tab stored meanwhile. Resolves to whether it was saved. */
     replace: (next: MacaronDocument) => {
       edited.current = true;
+      setUpdates([]);
       return persist(rollDay(next, localDate()), true);
     },
     retry: () => {
@@ -150,7 +173,10 @@ export function useMacaron() {
     /** Settles a conflict with the version another tab saved. */
     takeSaved: async () => {
       await writes.current.catch(() => {});
-      return loadSaved();
+      const loaded = await loadSaved();
+      // The person asked for that version: it is not news.
+      if (loaded) setUpdates([]);
+      return loaded;
     },
   };
 }

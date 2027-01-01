@@ -29,7 +29,7 @@ function CalendarDay({date,doc,selected,onSelect,flavourFor}: {date:string;doc:M
   </button>;
 }
 
-export function Calendar({ doc, onEdit, onDelete, onOpenDay, selectedId, unsavedFor, flavourFor = task=>taskFlavour(doc,task) }: { doc: MacaronDocument; onEdit: (task: Task) => void; onDelete: (task: Task) => void; onOpenDay: (date: string) => void; selectedId?: string; unsavedFor?: (task: Task) => boolean; flavourFor?: (task: Task)=>Flavour }) {
+export function Calendar({ doc, onEdit, onDelete, onOpenDay, selectedId, unsavedFor, changedFor, flavourFor = task=>taskFlavour(doc,task) }: { doc: MacaronDocument; onEdit: (task: Task) => void; onDelete: (task: Task) => void; onOpenDay: (date: string) => void; selectedId?: string; unsavedFor?: (task: Task) => boolean; changedFor?: (task: Task) => boolean; flavourFor?: (task: Task)=>Flavour }) {
   const m = useMessages();
   const locale = useLocale();
   const [month,setMonth]=useState(()=>new Date(doc.day.date.slice(0,7)+'-01T12:00:00'));
@@ -38,7 +38,7 @@ export function Calendar({ doc, onEdit, onDelete, onOpenDay, selectedId, unsaved
   const planned=doc.tasks.filter(t=>!t.done && !day.closed && (day.slots.includes(t.id)||day.other.includes(t.id)));
   const due=doc.tasks.filter(t=>!t.done && t.dueDate===selected);
   const available=doc.tasks.filter(t=>!t.done && !planned.includes(t) && !due.includes(t));
-  const row=(t:Task)=><TaskRow key={t.id} task={t} stepOf={doc.tasks.find(p=>p.id===t.parentId)?.title} selected={selectedId===t.id} unsaved={unsavedFor?.(t)} flavour={flavourFor(t)} onEdit={()=>onEdit(t)} onDelete={()=>onDelete(t)}/>;
+  const row=(t:Task)=><TaskRow key={t.id} task={t} stepOf={doc.tasks.find(p=>p.id===t.parentId)?.title} selected={selectedId===t.id} unsaved={unsavedFor?.(t)} changed={changedFor?.(t)} flavour={flavourFor(t)} onEdit={()=>onEdit(t)} onDelete={()=>onDelete(t)}/>;
   return <section className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
     <div className="rounded-2xl border border-border bg-surface p-4">
       <MonthHeading month={month} onMonth={setMonth}/>

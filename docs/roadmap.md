@@ -10,9 +10,9 @@ choices are in [its own page](macaron.md). Bugs and limitations are in
 - **Saving work.** Macaron's prototype saves locally. Croissant still needs
   named, saved graphs. Extract shared storage when both apps need it.
 - **Moving work around.** Files in and out, and a link that opens a graph.
-  Macaron's backup file through the system share sheet (AirDrop, messages,
-  email) is the first step between devices: no server, but it replaces the
-  other copy, it does not merge.
+  Macaron's backup file goes through the system share sheet (AirDrop,
+  messages, email), the first step between devices: no server, but it
+  replaces the other copy, it does not merge.
 - **Croissant in another page.** A graph embedded in an article, first for
   the owner's blog (a separate project at `peter-hunt.github.io`, not part
   of this repository). Proposed order (2026-12-28, not yet designed): the
@@ -22,35 +22,16 @@ choices are in [its own page](macaron.md). Bugs and limitations are in
 - **Undo for whole-page changes.** Loading a sample over existing cells
   cannot be undone today.
 - **The same data on two devices.** Optional accounts and sync on Supabase
-  (direction agreed 2026-12-28). The order:
-  1. The fixes sync depends on: Macaron's validation, recovery, stale-window
-     and failed-save items in [TODO.md](../TODO.md). A damaged document
-     would otherwise reach every device.
-  2. Sharing the backup file (above).
-  3. A sync engine in `src/shared/` that knows no backend: a remote copy
-     with a revision number, written only if the revision is the one this
-     device last saw, as `saveDocument` already does between tabs. What
-     a refusal does is open. Between tabs the owner prefers the conflict
-     banner, which changes nothing unseen (2026-12-28). Two devices used
-     offline would meet it far more often, so a merge may be needed there:
-     fetch the remote document and replay this device's unsynced actions on
-     it (`updateDocument` is a pure reducer whose actions do nothing when
-     they no longer apply). It has to be shown safe first: positional
-     actions (`move`, `plan` with a slot), `roll` and two devices on
-     different dates need tests, and the person should see what was merged.
-  4. Supabase behind it: sign-in, and a table of many documents for each
-     owner (`owner, app, doc_id, rev, body`) with row-level security.
-     Macaron uses one document; Croissant's saved graphs use many.
-
-  Signed out, everything works as it does today. Still to decide: the
-  sign-in providers (see the email constraint below), the privacy policy
-  and account deletion, and how a conflict between devices is settled.
+  (direction agreed 2026-12-28). The design, its open questions and the
+  build order are in [sync.md](sync.md) (agreed 2027-01-01, not built). Signed out,
+  everything works as it does today.
 - **Languages.** English, Simplified Chinese and French as the first group.
   The routes, the switcher, the landing page and Macaron are built but
   unlisted. Next: listing the languages, then Croissant. A fluent reader
   reviews each language.
 - **Macaron.** A daily planning box and dated record of effort. The first
-  version is built; refine it through use. See [Macaron](macaron.md) for how
+  version is built; refine it through use, first by making it less work to
+  organize tasks (TODO.md). See [Macaron](macaron.md) for how
   it behaves and why.
 - **Brainstorming.** Macaron has a lightweight Ideas notebook. A relationship
   graph, freeform board or separate app needs the owner's agreement first.

@@ -141,9 +141,28 @@ planning from Tasks & categories), an offered action (Undo, capture) or the reas
 nothing happened. Every other result shows where it happens and is only
 announced to screen readers (`Notice` in `MacaronApp.tsx`).
 
+**Changes from another tab.** When the page takes what another tab saved, a
+strip in the header says so ("Updated from another tab: 2 tasks added, 1
+completed"), in sight wherever the page is scrolled to. *Show* lists every
+change. It stays until dismissed, and later updates join its list, so each
+thing is told once, as it ended up (`addChanges`). Cards of changed tasks
+carry a dot for as long. If a draft in the details panel would replace a
+detail the other tab changed, the panel says which. Each field remembers its
+value when editing began. A matching value settles it, and dismissing the
+notice leaves unresolved warnings in place. If the task disappears, its
+draft stays editable above quick capture. Save it as a new, independent task
+or confirm discarding it. Leaving still asks first.
+
+The list comes from
+comparing the two documents (`model/compare.ts`), so a new field or action
+that people can see needs a case there. The start of a new day, and a version
+or backup the person chose to load, are not reported.
+
 **Deleting.** *Delete task* (the trash button on every listed open task and
 focus card, or the details panel)
-opens its own confirmation and never touches another task's draft. A
+opens its own confirmation and never touches another task's draft. Changes
+to the item, its steps or linked ideas invalidate an outstanding deletion
+confirmation. Unrelated edits can still arrive. A
 completed task cannot be deleted. Deleting a parent keeps its steps as
 separate tasks in the color they had.
 
@@ -178,9 +197,9 @@ they are typed, searchable by all three. *Make task* creates one linked task
 from a note, once. Removing a note keeps its task.
 
 **Storage notice.** A banner above every view says that work is saved only in
-this browser profile and offers *Export backup* and *Restore backup*; on
-phones the explanation folds behind *Why it matters*. The
-footer shows whether the latest change is saved.
+this browser profile and offers *Export backup*, *Share backup* where the
+device can, and *Restore backup*; on phones the explanation folds behind *Why
+it matters*. The footer shows whether the latest change is saved.
 
 **Header and views.** The header stays at the top; on phones only its view
 buttons do, and the brand row scrolls away. Another view opens at its top.
@@ -211,6 +230,14 @@ buttons do, and the brand row scrolls away. Another view opens at its top.
 - **Future plans** are stored per date (`plans`) and dropped once their date
   arrives. A future date's box only holds unfinished tasks whose *Work on*
   date is that date.
+- **A future date with a record.** A document used in a time zone ahead, or
+  before the clock went back, has a box in `collection` for a date this
+  device has not reached (`aheadRecord`). Its box shows that record under a
+  note, can be planned like any future date, and lets an accomplishment be
+  taken back after asking. Changes go into the record, not `plans`, so there is
+  one copy, and it becomes the live box when the date arrives. Preview and
+  arrival use the same placement rules. Only a completion on that date can
+  keep a finished task in the box.
 - **Validation.** A document from storage or a backup file comes in through
   `readDocument` (`model/validate.ts`) and nowhere else; a document from
   another device will too. It checks the shape (`isDocument`), migrates
@@ -229,7 +256,8 @@ buttons do, and the brand row scrolls away. Another view opens at its top.
   export and *Reload* instead of a blank page (`ErrorBoundary` in
   `src/shared/ui/`). The export reads storage itself and needs nothing from
   the page.
-- **Several tabs.** On focus, and before starting a new day, a tab with
+- **Several tabs.** When another tab has saved (`watchStore` in
+  `model/storage.ts`), on focus, and before starting a new day, a tab with
   nothing unsaved takes the version another tab stored. Writes are queued in
   order, and each first checks that the stored document is the one this page
   last loaded or saved. If it is not, the write is refused. When the only
@@ -237,7 +265,9 @@ buttons do, and the brand row scrolls away. Another view opens at its top.
   otherwise it keeps its changes in memory and offers *Export this page* and
   *Load other version*. Other failures keep the page's work and offer *Retry
   save*. An emptied store is never taken over the page's own copy.
-- **Backups** are the whole document as JSON (`macaron-<date>.json`).
+- **Backups** are the whole document as JSON (`macaron-<date>.json`). Where
+  the device can share a file, *Share backup* sends the same text as
+  `macaron-<date>.txt`, since browsers do not all share JSON files.
   Restoring reads the file through `readDocument`, asks before replacing
   everything and moves it to today's date. It saves over whatever is stored,
   so it also ends a conflict, and says "Backup restored" only once it is

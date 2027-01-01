@@ -8,6 +8,7 @@ import { TaskMenu } from './TaskMenu';
 import { cardDragStart, LANDING_MS } from './cardDrag';
 import { useHoldGesture } from './useHoldGesture';
 import { trayDragOffset, trayResizeDirection } from './trayResize';
+import { ChangedMark } from './UpdateNotice';
 import { taskTitle } from './taskTitle';
 import { useMessages } from '../messages';
 
@@ -19,6 +20,8 @@ interface BoxProps {
   flavourFor: (task: Task) => Flavour;
   /** Whether the details panel keeps a draft of this task that was not saved. */
   unsavedFor?: (task: Task) => boolean;
+  /** Whether another tab changed this task. */
+  changedFor?: (task: Task) => boolean;
   overhead?: boolean;
   future?: boolean;
   /** A task is being dragged somewhere on the page. */
@@ -38,7 +41,7 @@ interface BoxProps {
   onOther: (id: string) => void;
 }
 
-function Place({ day, task, index, selectedId, recommendedId, flavourFor, unsavedFor, overhead, future, landing, stepOf, onStart, onPick, onSelect, onUndo, onMove, onComplete, onEdit, onDelete, onReturn, onOther }: Omit<BoxProps, 'tasks'> & { task?: Task; index: number; stepOf?: string }) {
+function Place({ day, task, index, selectedId, recommendedId, flavourFor, unsavedFor, changedFor, overhead, future, landing, stepOf, onStart, onPick, onSelect, onUndo, onMove, onComplete, onEdit, onDelete, onReturn, onOther }: Omit<BoxProps, 'tasks'> & { task?: Task; index: number; stepOf?: string }) {
   const m = useMessages();
   const drop = useDroppable({ id: `place-${index}`, disabled: day.closed });
   const drag = useDraggable({ id: task?.id ?? `empty-${index}`, disabled: day.closed || !task });
@@ -57,6 +60,7 @@ function Place({ day, task, index, selectedId, recommendedId, flavourFor, unsave
     {!task ? <button type="button" disabled={day.closed} onClick={() => onPick(index)} aria-label={m.box.choosePlace(index + 1)} className="flex w-full flex-1 flex-col items-center justify-center gap-2 rounded-xl text-sm text-text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
       <span className="grid size-16 place-items-center rounded-full border border-dashed border-current"><Plus size={22}/></span>{day.closed ? m.box.available : m.chooseTask}
     </button> : <>
+      {changedFor?.(task) && <ChangedMark/>}
       <button type="button" disabled={day.closed} tabIndex={-1} aria-hidden="true" onClick={() => onEdit(task.id)} className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-primary" title={m.task.editHint}/>
       <button type="button" data-drag-handle="movable" data-box-task={task.id}
         aria-label={(task.done ? m.task.accomplished : future ? m.task.drag : m.task.completeOrDrag)(taskTitle(task.title))}

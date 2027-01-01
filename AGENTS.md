@@ -256,6 +256,7 @@ also check it in the running app; passing tests have missed real UI bugs here.
   their reasons. Work out new designs with the owner when picked up.
 - `docs/macaron.md` : Macaron's design tenets, current behavior, storage
   rules and earlier choices with their reasons.
+- `docs/sync.md` : design for accounts and sync on Supabase; no sync code yet.
 - `docs/brand.md` : names (site "Petit Four", grapher "Croissant", to-do app
   "Macaron"), colors, type, motion and marks.
 - `docs/math-editing.md` : the editing rules in a math cell and MathLive's

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { emptyDocument, localDate, updateDocument } from '../../src/apps/macaron/model/day';
 import MacaronApp from '../../src/apps/macaron/MacaronApp';
 
 const storage = vi.hoisted(() => {
@@ -16,6 +17,7 @@ const storage = vi.hoisted(() => {
     loadDocument: vi.fn(async (): Promise<unknown> => null),
     loadRaw: vi.fn(async (): Promise<unknown> => undefined),
     saveDocument: vi.fn(async () => {}),
+    watchStore: vi.fn((_changed: () => void) => () => {}),
   };
 });
 vi.mock('../../src/apps/macaron/model/storage', () => storage);
@@ -848,4 +850,165 @@ it('goes back without a question when everything is saved', async () => {
   await act(async () => {});
   await act(async () => { await router!.navigate(-1); });
   expect(host!.textContent).toBe('Landing page');
+});
+
+it('shows what another tab changed, marks the card, and warns before a draft replaces it', async () => {
+  const date = localDate();
+  const doc = updateDocument(emptyDocument(date), { type: 'add', id: 'a', title: 'Call bank' });
+  storage.loadDocument.mockResolvedValueOnce(doc);
+  await mount();
+  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Edit Call bank"]')!.click());
+  const field = document.querySelector<HTMLInputElement>('aside form input[required]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Call my bank');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const other = updateDocument(updateDocument(doc, { type: 'edit', id: 'a', title: 'Call the bank' }), { type: 'add', id: 'b', title: 'Buy flowers' });
+  storage.loadDocument.mockResolvedValueOnce(other);
+  await act(async () => { storage.watchStore.mock.lastCall![0](); });
+  const notice = document.querySelector('section[aria-label="Changes from another tab"]')!;
+  expect(notice.textContent).toContain('Updated from another tab: 1 task added, 1 other change.');
+  expect(notice.querySelector('ul')!.hidden).toBe(true);
+  click('Show');
+  expect([...notice.querySelectorAll('li')].map(l => l.textContent)).toEqual(['Renamed “Call bank” to “Call the bank”.', 'Added “Buy flowers”.']);
+  const marked = () => [...document.querySelectorAll('[data-drag-card]')].filter(c => c.textContent!.includes('Changed in another tab')).length;
+  expect(marked()).toBe(2);
+  expect(document.querySelector('aside [role="status"]')!.textContent).toBe('Also changed in another tab: Title. Saving here replaces that change.');
+  expect(document.querySelector<HTMLInputElement>('aside form input[required]')!.value).toBe('Call my bank');
+  act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')!.click());
+  expect(document.querySelector('section[aria-label="Changes from another tab"]')).toBeNull();
+  expect(marked()).toBe(0);
+});
+
+describe('drafts and confirmations across tabs', () => {
+  const original = () => updateDocument(emptyDocument(localDate()), { type: 'add', id: 'a', title: 'Call bank' });
+  const renamed = () => updateDocument(original(), { type: 'edit', id: 'a', title: 'Call tomorrow', notes: 'Extension 123' });
+  const incoming = async (doc: ReturnType<typeof original>) => {
+    storage.loadDocument.mockResolvedValueOnce(doc);
+    await act(async () => { storage.watchStore.mock.lastCall![0](); });
+  };
+  const edit = (title = 'Call bank') => act(() => document.querySelector<HTMLButtonElement>(`[aria-label="Edit ${title}"]`)!.click());
+  const title = () => document.querySelector<HTMLInputElement>('aside form input[required]')!;
+  const warning = () => document.querySelector('aside [role="status"]')?.textContent;
+
+  it('protects a deleted task’s draft on Back and recovers all its details in a single save', async () => {
+    storage.loadDocument.mockResolvedValueOnce(original());
+    await mount();
+    edit();
+    typeInto(title(), 'My draft');
+    await incoming(renamed());
+    await incoming(emptyDocument(localDate()));
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    await act(async () => { await router!.navigate(-1); });
+    expect(document.querySelector('dialog')?.textContent).toContain('Leave with unsaved edits?');
+    click('Stay here');
+    click('Save as new task');
+    await act(async () => {});
+    expect(storage.saveDocument).toHaveBeenCalledTimes(1);
+    expect(storage.saveDocument).toHaveBeenCalledWith(expect.objectContaining({
+      tasks: [expect.objectContaining({ id: expect.not.stringMatching(/^a$/), title: 'My draft', notes: 'Extension 123', done: false })],
+    }), expect.anything(), false);
+    expect(host!.textContent).not.toContain('Save as new task');
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  });
+
+  it('requires confirmation to discard a missing task’s draft', async () => {
+    storage.loadDocument.mockResolvedValueOnce(original());
+    await mount();
+    edit();
+    typeInto(title(), 'My draft');
+    await incoming(emptyDocument(localDate()));
+    click('Discard draft');
+    act(() => document.querySelector<HTMLButtonElement>('dialog button:last-child')!.click());
+    expect(host!.textContent).not.toContain('Save as new task');
+    expect(storage.saveDocument).not.toHaveBeenCalled();
+  });
+
+  it('retains warnings after an addition absorbs a rename and after dismissing the notice', async () => {
+    await mount();
+    await incoming(original());
+    edit();
+    typeInto(title(), 'My draft');
+    await incoming(renamed());
+    expect(warning()).toContain('Title');
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')!.click());
+    expect(warning()).toContain('Title');
+    typeInto(title(), 'Call tomorrow');
+    expect(warning()).toBeUndefined();
+    await incoming(original());
+    expect(title().value).toBe('Call bank');
+  });
+
+  it('uses the value at the first edit of each field and releases matching incoming values', async () => {
+    storage.loadDocument.mockResolvedValueOnce(original());
+    await mount();
+    edit();
+    typeInto(title(), 'Local title');
+    await incoming(updateDocument(original(), { type: 'edit', id: 'a', title: 'Call bank', notes: 'Extension 123' }));
+    typeInto(document.querySelector<HTMLTextAreaElement>('aside textarea')!, 'Extension 456');
+    expect(warning()).toBeUndefined();
+    await incoming(updateDocument(original(), { type: 'edit', id: 'a', title: 'Local title', notes: 'Extension 789' }));
+    expect(warning()).toContain('Notes');
+    expect(warning()).not.toContain('Title');
+    await incoming(renamed());
+    expect(title().value).toBe('Call tomorrow');
+    expect(warning()).toBeUndefined();
+  });
+
+  it('rejects a stale delete and allows a fresh confirmation', async () => {
+    storage.loadDocument.mockResolvedValueOnce(original());
+    await mount();
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Delete Call bank"]')!.click());
+    await incoming(renamed());
+    click('Confirm delete');
+    await act(async () => {});
+    expect(storage.saveDocument).not.toHaveBeenCalled();
+    expect(host!.textContent).toContain('Review it before trying again');
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Delete Call tomorrow"]')!.click());
+    click('Confirm delete');
+    await act(async () => {});
+    expect(storage.saveDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not offer to recover a step the person removed here', async () => {
+    const withStep = updateDocument(original(), { type: 'step', id: 's', parentId: 'a', title: 'Find number' });
+    storage.loadDocument.mockResolvedValueOnce(withStep);
+    await mount();
+    edit('Find number');
+    typeInto(title(), 'My draft');
+    edit();
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Steps"] [aria-label="More options for Find number"]')!.click());
+    click('Remove step');
+    act(() => document.querySelector<HTMLButtonElement>('dialog button:last-child')!.click());
+    await act(async () => {});
+    expect(storage.saveDocument).toHaveBeenCalledTimes(1);
+    expect(host!.textContent).not.toContain('Save as new task');
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  });
+
+  it('allows unrelated work to arrive during confirmation', async () => {
+    storage.loadDocument.mockResolvedValueOnce(original());
+    await mount();
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Delete Call bank"]')!.click());
+    await incoming(updateDocument(original(), { type: 'add', id: 'b', title: 'Keep me' }));
+    click('Confirm delete');
+    await act(async () => {});
+    expect(storage.saveDocument).toHaveBeenCalledWith(expect.objectContaining({
+      tasks: [expect.objectContaining({ id: 'b' })],
+    }), expect.anything(), false);
+  });
+});
+
+it('does not undo a capture another tab has since edited', async () => {
+  await mount();
+  enterTitle('Return books');
+  await act(async () => {});
+  const [saved] = storage.saveDocument.mock.lastCall as unknown as [ReturnType<typeof emptyDocument>];
+  const edited = updateDocument(saved, { type: 'edit', id: saved.tasks[0].id, title: 'Return books', notes: 'Before 5' });
+  storage.loadDocument.mockResolvedValueOnce(edited);
+  await act(async () => { storage.watchStore.mock.lastCall![0](); });
+  click('Undo capture');
+  await act(async () => {});
+  expect(storage.saveDocument).toHaveBeenCalledTimes(1);
+  expect(host!.textContent).toContain('Review it before trying again');
 });

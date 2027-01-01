@@ -10,7 +10,9 @@ import { centerOnPointer, landOnPastry, liftedPastry, placeFirst } from './compo
 import { BoxMacaron } from './components/BoxMacaron';
 import { QuickCapture } from './components/QuickCapture';
 import { TaskRow } from './components/TaskRow';
-import { draftFlavour, hasUnsavedEdits, type EditorDraft } from './components/editorDraft';
+import { draftFlavour, draftConflicts } from './components/editorDraft';
+import { useDrafts } from './hooks/useDrafts';
+import { TaskEditor } from './components/TaskEditor';
 import { DetailsPanel, type Form } from './components/DetailsPanel';
 import { TodayView, TaskPicker } from './components/TodayView';
 import { FilterSelect } from './components/FilterSelect';
@@ -21,16 +23,19 @@ import { PastBox, PastRow } from './components/PastBox';
 import { DatePicker } from './components/DatePicker';
 import { formatDate, shortDate, shortDateWithYear } from './components/calendarDates';
 import { CategoryManager } from './components/CategoryManager';
+import { UpdateNotice } from './components/UpdateNotice';
+import { fieldNames } from './components/changeText';
+import { changedTask } from './model/compare';
 import { StorageNotice } from './components/StorageNotice';
 import { dragActivation } from './components/useHoldGesture';
 import { button, input, panel, smallButton } from './components/controls';
-import { chooseNewFlavour, collectionDays, getDay, landingPlace, localDate, mainTask, MAX_PLACES, recordPlace, scheduleAction, taskFlavour, type Action, type Flavour, type Task } from './model/day';
+import { aheadRecord, chooseNewFlavour, collectionDays, getDay, landingPlace, localDate, mainTask, MAX_PLACES, recordPlace, scheduleAction, taskFlavour, type Action, type Flavour, type MacaronDocument, type Task } from './model/day';
 import { Steps } from './components/Steps';
 import { IdeasNotebook } from './components/IdeasNotebook';
 import { readDocument } from './model/validate';
 import { ErrorBoundary } from '../../shared/ui/ErrorBoundary';
 import { StoredExport } from './components/StoredExport';
-import { downloadJson } from './components/download';
+import { canShareBackup, downloadJson, shareBackup } from './components/download';
 import { taskTitle } from './components/taskTitle';
 import { useLocale } from '../../shared/i18n/LocaleContext';
 import { splitLocalePath } from '../../shared/i18n/locale';
@@ -73,7 +78,7 @@ export default function MacaronApp() {
 }
 
 function MacaronPage() {
-  const { doc, error, conflict, saving, repaired, dispatch, retry, replace, takeSaved } = useMacaron();
+  const { doc, error, conflict, saving, repaired, dispatch, retry, replace, takeSaved, updates, dismissUpdates, currentDocument } = useMacaron();
   const locale = useLocale();
   const m = useMessages();
   const [view, setView] = useState<View>('box');
@@ -86,6 +91,7 @@ function MacaronPage() {
   const [question, setQuestion] = useState<Question | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const keyboardCovers = useKeyboardInset();
+  const capturedSubject = useRef<string | null>(null);
   const [capturedId, setCapturedId] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
@@ -94,6 +100,7 @@ function MacaronPage() {
   const [status, setStatus] = useState<Status>('open');
   const [importError, setImportError] = useState(false);
   const [viewDate, setViewDate] = useState<string | null>(null);
+  const [canShare] = useState(canShareBackup);
   const [overhead, setOverhead] = useState(false);
   const [feedbackHover, setFeedbackHover] = useState(false);
   const pickerPanel = useRef<HTMLDivElement>(null);
@@ -113,7 +120,7 @@ function MacaronPage() {
   const inspectorPanel = useRef<HTMLElement>(null);
   const restoreFocus = useRef(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: dragActivation }));
-  const [drafts, setDrafts] = useState(()=>new Map<string, EditorDraft>());
+  const { drafts, missing, unsavedFor, unsavedTasks, changeDraft, discardDraft, clearDrafts } = useDrafts(doc);
   const selectedId = form?.kind === 'edit' ? form.id : undefined;
 
   useEffect(() => {
@@ -156,8 +163,6 @@ function MacaronPage() {
     // A focused button that goes away with its pop-up sends no blur: let the next pop-up close by itself.
     if (!popup) setFeedbackHover(false);
   }, [popup]);
-  const unsavedFor = (task: Task) => !!doc && hasUnsavedEdits(task, drafts.get(task.id), doc.categories ?? {}, taskFlavour(doc, task));
-  const unsavedTasks = doc?.tasks.filter(unsavedFor) ?? [];
   const wouldLose = unsavedTasks.length > 0 || !!doc && (saving || !!error);
   /**
    * Leaving the page (its home link, the browser's Back, any other link)
@@ -198,6 +203,8 @@ function MacaronPage() {
     if (doc && view === 'box' && viewDate && viewDate > doc.day.date && (action.type === 'plan' || action.type === 'return' || action.type === 'other' || action.type === 'move' || action.type === 'capacity')) {
       applied=dispatch({type:'forDay',date:viewDate,action});
     } else applied=dispatch(action);
+    // Deleted here, not by another tab: there is no draft to recover.
+    if (applied && action.type === 'delete') discardDraft(action.id);
     if (applied && message) {
       if(action.type !== 'add') setCapturedId(null);
       setNotice({ text: message, kind: show ? 'done' : 'quiet',
@@ -210,7 +217,7 @@ function MacaronPage() {
     setNotice({ text, kind: 'info', undoId });
   }
   function finishForm(discard = false) {
-    if (discard && selectedId) setDrafts(current=>{const next=new Map(current);next.delete(selectedId);return next;});
+    if (discard && selectedId) discardDraft(selectedId);
     restoreFocus.current = true;
     setForm(null);
   }
@@ -242,6 +249,11 @@ function MacaronPage() {
   const day = view === 'box' && viewDate ? getDay(doc, viewDate) : doc.day;
   const future = day.date > doc.day.date;
   const past = day.date < doc.day.date;
+  const changedIds = new Set(updates.map(changedTask));
+  const formTask = tasks.find(t => t.id === selectedId);
+  const selectedDraft = formTask && drafts.get(formTask.id);
+  const replaced = formTask && selectedDraft ? draftConflicts(formTask, selectedDraft, doc.categories ?? {}, taskFlavour(doc, formTask)) : [];
+  const ahead = !!aheadRecord(doc, day.date);
   const dayTasks: Task[] = past ? [
     ...(day.snapshot ?? []),
     ...day.completions.filter(c => !day.snapshot?.some(t => t.id === c.taskId))
@@ -254,7 +266,7 @@ function MacaronPage() {
     // A step shows its main task's color, including an unsaved one.
     const main = past ? task : mainTask(tasks, task);
     if (main !== task) return flavourFor(main);
-    const draft = task.id===selectedId && !past ? drafts.get(task.id) : undefined;
+    const draft = task.id===selectedId && !past ? drafts.get(task.id)?.changes : undefined;
     return draftFlavour(task, draft, doc.categories ?? {}, savedFlavourFor(task));
   };
   function switchDay(delta: number) {
@@ -276,10 +288,25 @@ function MacaronPage() {
   const pickerTasks = [...(past ? tasks.filter(t => !t.done) : available), ...(past ? [] : other.filter(t => !t.done))].filter(t => t.title.toLowerCase().includes(pickerSearch.toLowerCase()));
   const extras = day.completions.filter(c => !c.planned);
   const capturedTask = tasks.find(t => t.id === capturedId);
-  const formTask = tasks.find(t => t.id === selectedId);
-  function ask(next: Question) {
+  function ask(next: Question, select?: (value: MacaronDocument) => unknown) {
     questionTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    setQuestion(next);
+    // A dialog can outlive its subject. Check the latest adopted copy even before React repaints.
+    if (!select || !doc) { setQuestion(next); return; }
+    const original = JSON.stringify(select(doc));
+    setQuestion({ ...next, onConfirm: () => {
+      const latest = currentDocument();
+      if (!latest || original !== JSON.stringify(select(latest))) {
+        explain(m.updates.reviewAgain);
+        return;
+      }
+      next.onConfirm();
+    } });
+  }
+  function deletionSubject(taskId: string) {
+    return (value: MacaronDocument) => [
+      value.tasks.filter(t => t.id === taskId || t.parentId === taskId),
+      value.ideas.filter(i => i.taskId === taskId),
+    ];
   }
   function dismissQuestion(confirmed = false) {
     if (!confirmed) question?.onCancel?.();
@@ -303,13 +330,12 @@ function MacaronPage() {
         : m.ask.deleteAlone,
       onConfirm:()=>{
         if(!act({type:'delete',id:taskId},m.task.deleted)) return;
-        if(selectedId===taskId) finishForm(true);
-        else setDrafts(current=>{const next=new Map(current);next.delete(taskId);return next;});
+        if(selectedId===taskId) finishForm();
         if(skip===taskId)setSkip(null);
       },
-    });
+    }, deletionSubject(taskId));
   }
-  /** Past records change only after the user confirms the date. */
+  /** The records of other days change only after the user confirms the date. */
   function requestMark(task: Task, done: boolean) {
     const date=day.date, completion=day.completions.find(c=>c.taskId===task.id);
     if(!done&&!completion) return;
@@ -320,7 +346,7 @@ function MacaronPage() {
       onConfirm:()=>act({type:'amend',date,action:done
         ? {type:'complete',id:task.id,completionId:id()}
         : {type:'undo',completionId:completion!.id}}, done?m.task.recorded:m.task.recordRemoved),
-    });
+    }, value => [getDay(value, date), value.tasks.find(t => t.id === task.id)]);
   }
   function requestRecord(title: string, place: number, task?: Task) {
     const date=day.date;
@@ -331,7 +357,7 @@ function MacaronPage() {
       onConfirm:()=>act({type:'amend',date,place:place<0?undefined:place,action:task
         ? {type:'complete',id:task.id,completionId:id()}
         : {type:'already',id:id(),completionId:id(),title,flavour}}, m.task.recorded),
-    });
+    }, value => [getDay(value, date), value.tasks.find(t => t.id === task?.id)]);
   }
   const doneOn = (taskId: string) => collectionDays(doc).find(box=>box.completions.some(c=>c.taskId===taskId))?.date;
   const freePlace = day.slots.indexOf(null);
@@ -355,6 +381,8 @@ function MacaronPage() {
     if (skip === task.id) setSkip(null);
   }
   function undo(completionId: string) {
+    const recorded = future && tasks.find(t => t.id === day.completions.find(c => c.id === completionId)?.taskId);
+    if (recorded) { requestMark(recorded, false); return; }
     act({ type: 'undo', completionId }, m.task.completionUndone);
   }
   function cycle() {
@@ -422,6 +450,9 @@ function MacaronPage() {
   function exportDocument() {
     downloadJson(doc);
   }
+  async function shareDocument() {
+    if (await shareBackup(doc) === 'failed') explain(m.storage.shareFailed);
+  }
   async function importDocument(file: File) {
     try {
       const read = readDocument(JSON.parse(await file.text()));
@@ -434,14 +465,16 @@ function MacaronPage() {
         void replace(read.doc).then(saved=>{
           if (saved) setNotice({ text: read.repaired ? m.storage.restoredRepaired : m.storage.restored, kind: 'done' });
         });
-        setForm(null); setDrafts(new Map()); setSlot(null); setCapturedId(null); setImportError(false);
+        setForm(null); clearDrafts(); setSlot(null); setCapturedId(null); setImportError(false);
         },
-      });
+      }, value => value);
     } catch { setImportError(true); }
   }
   function capture(title: string) {
     const taskId = id();
     act({ type: 'add', id: taskId, title }, m.capture.captured(taskTitle(title)), true);
+    const latest = currentDocument();
+    capturedSubject.current = latest && JSON.stringify(deletionSubject(taskId)(latest));
     setCapturedId(taskId);
     setFreshId(taskId);
   }
@@ -468,7 +501,7 @@ function MacaronPage() {
         </button>
         <button className={smallButton} onClick={() => complete(task)}>{m.complete}</button>
       </>}
-      {task.done && doneDate && doneDate < doc!.day.date && <button className={smallButton} onClick={() => openDay(doneDate)}>
+      {task.done && doneDate && doneDate !== doc!.day.date && <button className={smallButton} onClick={() => openDay(doneDate)}>
         {m.box.openDated(shortDate(doneDate, locale))}
       </button>}
     </>;
@@ -478,7 +511,7 @@ function MacaronPage() {
     if (past && mini) return <PastRow key={task.id} task={task} flavourFor={flavourFor} doneOn={doneOn} onMark={requestMark}/>;
     const completion = task.done && !day.closed ? day.completions.find(c => c.taskId === task.id) : undefined;
     const doneDate = task.done ? doneOn(task.id) : undefined;
-    return <TaskRow key={task.id} overhead={mini} task={task} stepOf={stepOf(task)} selected={selectedId===task.id} unsaved={unsavedFor(task)}
+    return <TaskRow key={task.id} overhead={mini} task={task} stepOf={stepOf(task)} selected={selectedId===task.id} unsaved={unsavedFor(task)} changed={changedIds.has(task.id)}
       onDelete={!task.done ? ()=>requestDelete(task.id) : undefined}
       onUndo={completion && (() => undo(completion.id))}
       doneNote={doneDate ? (doneDate === doc!.day.date ? m.doneToday : m.doneOn(shortDate(doneDate, locale))) : undefined}
@@ -501,16 +534,20 @@ function MacaronPage() {
       onRename={(t,title)=>act({type:'edit',id:t.id,title})}
       onMove={(t,direction)=>act({type:'stepMove',id:t.id,direction})}
       onRemove={t=>ask({title:m.ask.removeStep,subject:{...t,flavour:savedFlavourFor(t)},danger:true,confirmLabel:m.ask.removeStepConfirm,cancelLabel:m.ask.removeStepKeep,
-        description:m.ask.removeStepNote,onConfirm:()=>act({type:'delete',id:t.id},m.steps.removed)})}/>;
+        description:m.ask.removeStepNote,onConfirm:()=>act({type:'delete',id:t.id},m.steps.removed)}, deletionSubject(t.id))}/>;
   }
   const inspector = (form || view==='box' && !past && !future) ? <DetailsPanel
-    form={form} task={formTask} closed={day.closed} next={next} canCycle={recommendations.length>=2}
-    categories={doc.categories??{}} draft={formTask && drafts.get(formTask.id)}
+    form={form?.kind === 'edit' && !formTask ? null : form} task={formTask} closed={day.closed} next={next} canCycle={recommendations.length>=2}
+    categories={doc.categories??{}} draft={selectedDraft?.changes}
     panelRef={inspectorPanel} headingRef={detailsHeading} recommendedHeadingRef={focusHeading}
     flavourFor={flavourFor} savedFlavourFor={savedFlavourFor} steps={renderSteps}
+    replaced={replaced.length ? fieldNames(replaced, m, locale) : undefined}
     onClose={()=>finishForm()}
-    onDraft={(task,draft)=>setDrafts(current=>new Map(current).set(task.id,draft))}
-    onSave={(task,details)=>{act({type:'edit',id:task.id,...details},m.task.updated);finishForm(true);}}
+    onDraft={changeDraft}
+    onSave={(task, details) => {
+      if (currentDocument() !== doc) { explain(m.updates.reviewAgain); return; }
+      if (act({type:'edit',id:task.id,...details},m.task.updated)) finishForm(true);
+    }}
     onDiscard={()=>finishForm(true)}
     onDelete={requestDelete}
     onAlreadyDone={title=>{act({type:'already',id:id(),completionId:id(),title},m.task.accomplished(taskTitle(title)),true);finishForm();}}
@@ -523,7 +560,7 @@ function MacaronPage() {
   }
   function openDay(date: string) { setForm(null); setViewDate(date); setView('box'); setSlot(null); setSkip(null); }
   const showToday = () => { setForm(null); setViewDate(null); setSlot(null); setSkip(null); };
-  const dayCount = future ? planned.length + other.length : day.completions.length;
+  const dayCount = future ? planned.length + other.filter(t => !t.done).length : day.completions.length;
   const dayCountLabel = (future ? m.day.plannedCount : m.day.accomplishedCount)(dayCount);
   const todayTasks = (t: Task) => day.slots.includes(t.id) || day.other.includes(t.id) || day.completions.some(c=>c.taskId===t.id);
   const statusMatches = (t: Task) => status === 'all' || status === 'completed' && t.done || status === 'open' && !t.done || status === 'today' && todayTasks(t);
@@ -548,10 +585,27 @@ function MacaronPage() {
             </button>)}
           </nav>
         </div>
+        {updates.length > 0 && <UpdateNotice changes={updates} onDismiss={dismissUpdates}/>}
       </header>
       <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-5 sm:px-6">
+        {missing.map(({ task, changes }) => {
+          function dismiss() {
+            discardDraft(task.id);
+            if (task.id === selectedId) setForm(null);
+          }
+          return <section key={task.id} className={panel + ' border-framboise'}>
+            <p role="alert" className="mb-3 break-words">{m.updates.missing(taskTitle(task.title))}</p>
+            <TaskEditor task={task} draft={changes} categories={doc.categories ?? {}} savedFlavour={taskFlavour(doc, task)}
+              onDraft={changes => changeDraft(task, changes)} saveLabel={m.updates.recover} cancelLabel={m.updates.discard}
+              onCancel={() => ask({ title: m.updates.discard, description: m.updates.discardNote, danger: true,
+                confirmLabel: m.updates.discard, onConfirm: dismiss })}
+              onSave={details => {
+                if (act({ type: 'recover', task, edits: { type: 'edit', id: id(), ...details } }, m.task.updated, true)) dismiss();
+              }}/>
+          </section>;
+        })}
         <QuickCapture onAdd={capture}/>
-        <StorageNotice importError={importError} onExport={exportDocument} onImport={file=>void importDocument(file)}/>
+        <StorageNotice importError={importError} onExport={exportDocument} onShare={canShare ? ()=>void shareDocument() : undefined} onImport={file=>void importDocument(file)}/>
         {error && <div role="alert" className="rounded-lg border border-framboise p-3 text-sm">
           {m.storage.problems[error]}{conflict ? <>
             <button className={`${button} ml-2`} onClick={exportDocument}>{m.storage.exportPage}</button>
@@ -599,7 +653,7 @@ function MacaronPage() {
         </div>
         <div className={view!=='box'&&form?'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]':''}>
           <div key={view} className="min-w-0 animate-in fade-in duration-200 motion-reduce:animate-none">
-          {view === 'box' && <TodayView day={day} past={past} future={future}
+          {view === 'box' && <TodayView day={day} past={past} future={future} ahead={ahead}
             returning={!past && !!dragTask && !dragTask.done && (day.slots.includes(dragTask.id) || day.other.includes(dragTask.id))}
             staying={!!dragTask?.done}
             biting={!!dragTask && !dragTask.done && !day.other.includes(dragTask.id)}
@@ -609,7 +663,7 @@ function MacaronPage() {
             overhead={overhead} onToggleOverhead={()=>setOverhead(v=>!v)}
             onAlreadyDone={past ? ()=>openPicker(-1) : !day.closed && !future ? ()=>openForm({kind:'already'}) : undefined}
             box={past ? <PastBox day={day} tasks={dayTasks} overhead={overhead} landing={dragTask && landingOn(dragTask, overId)} flavourFor={flavourFor} doneOn={doneOn}
-              onMark={requestMark} onAdd={openPicker}/> : <TodayBox key={day.date} day={day} tasks={dayTasks} flavourFor={flavourFor} unsavedFor={unsavedFor} overhead={overhead} future={future}
+              onMark={requestMark} onAdd={openPicker}/> : <TodayBox key={day.date} day={day} tasks={dayTasks} flavourFor={flavourFor} unsavedFor={unsavedFor} changedFor={t=>changedIds.has(t.id)} overhead={overhead} future={future}
               dragging={!!dragTask} landing={dragTask && landingOn(dragTask, overId)}
               onResize={resize} onStart={(taskId,started)=>act({type:'start',id:taskId,started})}
               onPick={openPicker}
@@ -655,7 +709,7 @@ function MacaronPage() {
             {!tasks.length && <p className="mt-4 text-sm text-text-secondary">{m.tasks.empty}</p>}
             {!!tasks.length && !tasks.some(t => matches(t) && statusMatches(t)) && <p className="mt-4 text-sm text-text-secondary">{m.tasks.noMatch}</p>}
           </section>}
-          {view === 'calendar' && <Calendar selectedId={selectedId} unsavedFor={unsavedFor} flavourFor={flavourFor} doc={doc}
+          {view === 'calendar' && <Calendar selectedId={selectedId} unsavedFor={unsavedFor} changedFor={t=>changedIds.has(t.id)} flavourFor={flavourFor} doc={doc}
             onEdit={t => openForm({kind:'edit',id:t.id})} onDelete={t => requestDelete(t.id)}
             onOpenDay={openDay}/>}
           {view === 'collection' && <Collection doc={doc} selectedDate={selectedBox} onSelect={setSelectedBox} onOpenDay={openDay}/>}
@@ -665,7 +719,7 @@ function MacaronPage() {
             onPromote={noteId=>act({type:'promoteIdea',id:noteId,taskId:id(),untitled:m.ideas.untitled},m.ideas.promoted)}
             onRemove={note=>ask({title:m.ask.removeNote,subject:{title:note.title||m.ideas.untitled},danger:true,confirmLabel:m.ask.removeNoteConfirm,cancelLabel:m.ask.removeNoteKeep,
               description:note.taskId?m.ask.removeNoteLinked:m.ask.removeNoteText,
-              onConfirm:()=>act({type:'removeIdea',id:note.id},m.ideas.removed)})}/>}
+              onConfirm:()=>act({type:'removeIdea',id:note.id},m.ideas.removed)}, value => value.ideas.find(i => i.id === note.id))}/>}
           </div>
           {view!=='box' && inspector}
         </div>
@@ -704,7 +758,14 @@ function MacaronPage() {
             </button>}
             <button className={smallButton} onClick={()=>{openForm({kind:'edit',id:capturedTask.id});setCapturedId(null);}}>{m.capture.edit}</button>
             {!day.slots.includes(capturedTask.id)&&!day.other.includes(capturedTask.id)&&!form&&<button className={smallButton}
-              onClick={()=>{act({type:'delete',id:capturedTask.id},m.capture.undone);setCapturedId(null);}}>
+              onClick={() => {
+                const latest = currentDocument();
+                if (!latest || capturedSubject.current !== JSON.stringify(deletionSubject(capturedTask.id)(latest))) {
+                  explain(m.updates.reviewAgain);
+                  return;
+                }
+                act({type:'delete',id:capturedTask.id},m.capture.undone);
+              }}>
               {m.capture.undo}
             </button>}
           </div>}

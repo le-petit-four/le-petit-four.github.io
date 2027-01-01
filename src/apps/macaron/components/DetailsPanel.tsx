@@ -20,7 +20,7 @@ export type Form = { kind: 'already' } | { kind: 'edit'; id: string };
 export function DetailsPanel({
   form, task, closed, next, canCycle, categories, draft,
   panelRef, headingRef, recommendedHeadingRef,
-  flavourFor, savedFlavourFor, steps,
+  flavourFor, savedFlavourFor, steps, replaced,
   onClose, onDraft, onSave, onDiscard, onDelete, onAlreadyDone, onEditNext, onCycle,
 }: {
   form: Form | null;
@@ -37,6 +37,8 @@ export function DetailsPanel({
   flavourFor: (task: Task) => Flavour;
   savedFlavourFor: (task: Task) => Flavour;
   steps: (task: Task) => ReactNode;
+  /** Names the details another tab changed that saving the draft would replace. */
+  replaced?: string;
   /** Closes the panel and keeps any draft. */
   onClose: () => void;
   onDraft: (task: Task, draft: EditorDraft) => void;
@@ -68,6 +70,7 @@ export function DetailsPanel({
 
         {steps(task)}
         <div className="mt-5 border-t border-border pt-4">
+          {replaced && <p role="status" className="mb-3 rounded-lg border border-framboise p-2 text-sm">{m.updates.draftReplaces(replaced)}</p>}
           <TaskEditor key={'edit-' + task.id} task={task} categories={categories}
             savedFlavour={task.parentId ? flavourFor(task) : savedFlavourFor(task)} draft={draft}
             onDraft={next => onDraft(task, next)} onSave={details => onSave(task, details)} onCancel={onDiscard}/>

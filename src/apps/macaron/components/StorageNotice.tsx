@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, HardDrive, Upload } from 'lucide-react';
+import { Download, HardDrive, Share, Upload } from 'lucide-react';
 import { useMessages } from '../messages';
 
 // The shared button style, a size smaller on phones.
@@ -12,9 +12,11 @@ const backupButton = 'flex items-center gap-1 touch:min-h-11 rounded-lg border b
  * takes the full width with the buttons below, and the explanation folds
  * behind a toggle so the daily box stays near the top of the page.
  */
-export function StorageNotice({ importError, onExport, onImport }: {
+export function StorageNotice({ importError, onExport, onShare, onImport }: {
   importError: boolean;
   onExport: () => void;
+  /** Omitted where the device cannot share a file. */
+  onShare?: () => void;
   onImport: (file: File) => void;
 }) {
   const m = useMessages();
@@ -39,6 +41,7 @@ export function StorageNotice({ importError, onExport, onImport }: {
     </div>
     <div className="flex flex-wrap gap-1">
       <button className={backupButton} onClick={onExport}><Download size={15}/>{m.storage.exportBackup}</button>
+      {onShare && <button className={backupButton} onClick={onShare}><Share size={15}/>{m.storage.shareBackup}</button>}
       <button className={backupButton} onClick={() => backupInput.current?.click()}><Upload size={15}/>{m.storage.restoreBackup}</button>
       <input ref={backupInput} aria-label={m.storage.file} type="file"
         accept="application/json,text/plain,.json,.txt" className="hidden"

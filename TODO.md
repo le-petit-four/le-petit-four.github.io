@@ -10,22 +10,6 @@ when it is done.
 
 ## Next
 
-- [ ] **Macaron: the first click in a stale window gives a conflict (found
-  by reading, 2026-12-20; timing not measured).** `sync` in
-  `hooks/useMacaron.ts` awaits a read on focus, but `dispatch` does not wait
-  for it. Change something in window A, then click *Complete* directly in
-  window B: B writes against its old copy and shows the conflict banner.
-  Decided 2026-12-28: the banner stays, since it never changes anything
-  without the person seeing it. Replaying the click on the newer document is
-  welcome only if it can be shown safe (no silent loss, no surprising
-  result); until then the fix to look for is making the stale window catch
-  up before it accepts the click.
-- [ ] **Macaron: a day this device has not reached shows in two ways.** Open
-  a document whose `day.date` is tomorrow here (another time zone, or a
-  backup from a device ahead). Its record is kept and comes back when the
-  date arrives (`tests/macaron/otherDate.test.ts`), but meanwhile the
-  Collection shows tomorrow's box while the box view of tomorrow shows an
-  empty plan. Decide what a "future record" should show before sync.
 - [ ] **Macaron closed box consistency.** Complete a task, close today and
   rename it in Tasks. Today shows the new name while Collection keeps the
   recorded one. Use the snapshot for closed today in `MacaronApp.tsx`.
@@ -48,10 +32,29 @@ when it is done.
   Plan optional account-backed storage and cross-device sync for Macaron,
   with a broader saved-workspace model for Petit Four (including Croissant).
   Keep offline local work and portable backups available. Direction agreed
-  2026-12-28: Supabase with sign-in accounts, after the Macaron validation,
-  recovery, stale-window and failed-save items above; the order and the
-  open questions (sign-in providers, privacy policy, account deletion,
-  unmergeable conflicts) are in `docs/roadmap.md`.
+  2026-12-28: Supabase with sign-in accounts. Agreed design, what is
+  still open and the order: `docs/sync.md`.
+- [ ] **Macaron: organizing takes too much work (owner, 2027-01-01; design
+  first).** From daily use: sorting tasks is a lot of thinking, going to
+  Tasks & categories to organize them is tiring, and it is not clear where
+  things are edited without exploring the site. Look at organizing a task
+  where it already is (its category, flavor and date from the card or at
+  capture) before adding more to the categories page. Agree the design with
+  the owner first.
+- [ ] **Macaron: a first-visit introduction (owner, 2027-01-01).** A short
+  tutorial when an account is created, and a hint that offers signing in to
+  save the data, with saving only on this device as an equal choice. Comes
+  with accounts (`docs/sync.md`). Simplify first: a tutorial should not have
+  to explain what the page could make plain. Consider it for people without an
+  account too.
+- [ ] **Macaron: a recovered draft can open out of sight.** When another tab
+  deletes the task being edited, the details panel closes and the draft moves
+  to a panel above quick capture. If the page is scrolled down, only the
+  footer's "Unsaved edits" shows it. Decide whether to scroll there, or keep
+  the draft where it was being typed.
+- [ ] **Macaron: try sharing a backup on real devices.** The share sheet is
+  covered by tests only. Check a phone (AirDrop or messages) and restoring
+  the received file.
 
 - [ ] **Macaron checks still to do by hand.** Dragging in the box, panel
   focus, saving across a reload and the phone layout were checked in the

@@ -1,3 +1,7 @@
+import { plural } from '../../../shared/i18n/locale';
+
+const count = (n: number, one: string, other: string) => `${n} ${plural('en', n, { one, other })}`;
+
 /**
  * Macaron's interface text. English sets the shape: the other languages have
  * the type of this object. A message with a value in it is a function, so each
@@ -63,6 +67,8 @@ export const en = {
     less: 'Show less',
     more: 'Why it matters',
     exportBackup: 'Export backup',
+    shareBackup: 'Share backup',
+    shareFailed: 'The backup could not be shared. Use Export backup instead.',
     restoreBackup: 'Restore backup',
     file: 'Restore Macaron backup file',
     importFailed: 'Could not read this Macaron backup. Your current tasks are unchanged.',
@@ -91,6 +97,46 @@ export const en = {
     },
   },
 
+  /** What another tab changed on this page. */
+  updates: {
+    label: 'Changes from another tab',
+    fromTab: (added: number, completed: number, removed: number, other: number) => `Updated from another tab: ${[
+      added && count(added, 'task added', 'tasks added'), completed && `${completed} completed`,
+      removed && count(removed, 'task deleted', 'tasks deleted'), other && count(other, 'other change', 'other changes'),
+    ].filter(Boolean).join(', ')}.`,
+    show: 'Show',
+    hide: 'Hide',
+    dismiss: 'Dismiss',
+    mark: 'Changed in another tab',
+    reviewAgain: `This item changed. Review it before trying again.`,
+    missing: (title: string) => `“${title}” was removed. You can save your draft as a new task.`,
+    recover: `Save as new task`,
+    discard: `Discard draft`,
+    discardNote: `Your unsaved edits will be lost.`,
+    draftReplaces: (fields: string) => `Also changed in another tab: ${fields}. Saving here replaces that change.`,
+    mainTask: 'Main task',
+    added: (title: string) => `Added “${title}”.`,
+    removed: (title: string) => `Deleted “${title}”.`,
+    renamed: (was: string, title: string) => `Renamed “${was}” to “${title}”.`,
+    edited: (title: string, fields: string) => `Edited “${title}”: ${fields}.`,
+    completed: (title: string, date: string) => `Completed “${title}” on ${date}.`,
+    reopened: (title: string) => `“${title}” is no longer marked done.`,
+    started: (title: string) => `Started “${title}”.`,
+    notStarted: (title: string) => `“${title}” is no longer marked started.`,
+    planned: (title: string, date: string) => `Placed “${title}” in the focus box of ${date}.`,
+    bite: (title: string, date: string) => `Added “${title}” to the small bites of ${date}.`,
+    returned: (title: string) => `Returned “${title}” to the showcase.`,
+    stepsArranged: (title: string) => `Rearranged the steps of “${title}”.`,
+    arranged: (date: string) => `Rearranged the focus box of ${date}.`,
+    resized: (date: string) => `Changed the size of the focus box of ${date}.`,
+    closed: (date: string) => `Closed ${date}.`,
+    resumed: (date: string) => `Reopened ${date}.`,
+    category: (name: string) => `Changed the category “${name}”.`,
+    noteAdded: (title: string) => `Added the note “${title}”.`,
+    noteEdited: (title: string) => `Edited the note “${title}”.`,
+    noteRemoved: (title: string) => `Removed the note “${title}”.`,
+  },
+
   day: {
     past: 'Past day',
     planned: 'Planned day',
@@ -106,6 +152,7 @@ export const en = {
     reopen: 'Reopen today',
     reopened: 'Today reopened.',
     pastNote: 'A past box. Correct what was done, or add something you missed.',
+    aheadNote: 'This day has not come on this device, but it already has a record, perhaps from a device in another time zone. You can plan it and correct the record. It becomes your box when the day comes.',
     closedNote: 'Today’s box is closed. You can still capture tasks for later.',
   },
 

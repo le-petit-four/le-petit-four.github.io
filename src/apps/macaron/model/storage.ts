@@ -7,6 +7,21 @@ const DATABASE = 'petit-four';
 const STORE = 'documents';
 const KEY = 'macaron';
 
+/** Open while this tab watches the store. Its own messages do not come back to it. */
+let channel: BroadcastChannel | null = null;
+
+/** Calls `changed` when another tab has saved, also while this one is in the background. */
+export function watchStore(changed: () => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => {};
+  const opened = new BroadcastChannel(`${DATABASE}/${KEY}`);
+  opened.onmessage = () => changed();
+  channel = opened;
+  return () => {
+    opened.close();
+    if (channel === opened) channel = null;
+  };
+}
+
 /** What went wrong with the store. Its wording is in `messages/`. */
 export type StorageProblem = 'load' | 'blocked' | 'unreadable' | 'save' | 'conflict';
 
@@ -94,7 +109,7 @@ export async function saveDocument(doc: MacaronDocument, expected: StoredDocumen
         tx.abort();
       } else store.put(doc, KEY);
     };
-    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.oncomplete = () => { db.close(); channel?.postMessage('saved'); resolve(); };
     tx.onabort = tx.onerror = () => {
       db.close();
       reject(conflict ? new ConflictError() : tx.error ?? new StorageError('save'));

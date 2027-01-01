@@ -84,9 +84,14 @@ export function emptyDocument(date: string): MacaronDocument {
   return { version: 2, tasks: [], day: newDay(date), collection: [], ideas: [] };
 }
 
+/** A box as the collection keeps it, with a copy of its placed tasks. */
+function archive(doc: MacaronDocument, day: Day): Day {
+  return { ...day, closed: true, snapshot: doc.tasks.filter(t => day.slots.includes(t.id) || day.other.includes(t.id)).map(t => ({ ...t, flavour: taskFlavour(doc,t) })) };
+}
+
 function closeDay(doc: MacaronDocument): MacaronDocument {
   if (doc.day.closed) return doc;
-  const closed = { ...doc.day, closed: true, snapshot: doc.tasks.filter(t => doc.day.slots.includes(t.id) || doc.day.other.includes(t.id)).map(t => ({ ...t, flavour: taskFlavour(doc,t) })) };
+  const closed = archive(doc, doc.day);
   return {
     ...doc,
     day: closed,
@@ -99,7 +104,10 @@ function closeDay(doc: MacaronDocument): MacaronDocument {
  * where they were; legacy tasks without a planned date stay too. */
 function resumeDay(day: Day, tasks: Task[]): Day {
   const { snapshot: _snapshot, ...live } = day;
-  const valid = (id: string) => tasks.some(t => t.id === id && (t.done || !t.plannedDate || t.plannedDate === day.date));
+  const completedHere = new Set(day.completions.map(c => c.taskId));
+  const valid = (id: string) => completedHere.has(id) || tasks.some(t =>
+    t.id === id && !t.done && (t.plannedDate === day.date ||
+      (!t.plannedDate && !day.snapshot?.find(old => old.id === id)?.plannedDate)));
   const slots = day.slots.map(id => id !== null && valid(id) ? id : null);
   const other = day.other.filter(valid);
   const missing = tasks.filter(t => !t.done && t.plannedDate === day.date && !slots.includes(t.id) && !other.includes(t.id)).map(t => t.id);
@@ -178,9 +186,27 @@ export function collectionDays(doc: MacaronDocument): Day[] {
   return [...byDate.values()].sort((a,b)=>b.date.localeCompare(a.date));
 }
 
+/**
+ * The record of a date this device has not reached: the document was used
+ * where that date had come (another time zone), or the clock went back. It
+ * becomes that day's box again when the date arrives.
+ */
+export function aheadRecord(doc: MacaronDocument, date: string): Day | undefined {
+  return date > doc.day.date ? doc.collection.find(box => box.date === date) : undefined;
+}
+
+/** Keeps a changed future box where it lives: with its record if it has one, else with the plans. */
+function keepFuture(doc: MacaronDocument, day: Day): Pick<MacaronDocument, 'collection' | 'plans'> {
+  return aheadRecord(doc, day.date)
+    ? { collection: doc.collection.map(box => box.date === day.date ? archive(doc, day) : box), plans: doc.plans }
+    : { collection: doc.collection, plans: [...(doc.plans ?? []).filter(p => p.date !== day.date), day] };
+}
+
 export function getDay(doc: MacaronDocument, date: string): Day {
   if (date === doc.day.date) return doc.day;
   if (date < doc.day.date) return doc.collection.find(d => d.date === date) ?? { ...newDay(date, doc.day.slots.length), closed: true };
+  const record = aheadRecord(doc, date);
+  if (record) return resumeDay(record, doc.tasks);
   const plan = doc.plans?.find(d => d.date === date) ?? newDay(date, doc.day.slots.length);
   const eligible = doc.tasks.filter(t => !t.done && t.plannedDate === date).map(t => t.id);
   const slots = plan.slots.map(id => id && eligible.includes(id) ? id : null);
@@ -250,22 +276,25 @@ export type PlanningAction =
   | { type: 'capacity'; size: number }
   | { type: 'move'; from: number; to: number };
 
-/** A correction to a past day's record. */
+/** A correction to the record of another day. */
 export type RecordAction =
   | { type: 'complete'; id: string; completionId: string }
   | { type: 'already'; id: string; completionId: string; title: string; flavour?: Flavour }
   | { type: 'undo'; completionId: string };
 
+type EditAction = { type: 'edit'; id: string; title: string; notes?: string; dueDate?: string; estimateMinutes?: number | null; project?: string; difficulty?: Task['difficulty'] | ''; firstStep?: string; plannedDate?: string; category?: string; flavour?: Flavour };
+
 export type Action =
   | { type: 'roll'; date: string }
   | { type: 'add'; id: string; title: string; flavour?: Flavour }
+  | { type: 'recover'; task: Task; edits: EditAction }
   | { type: 'categoryFlavour'; category: string; flavour: Flavour }
   | { type: 'start'; id: string; started: boolean }
   | { type: 'step'; id: string; parentId: string; title: string }
   | { type: 'stepMove'; id: string; direction: -1 | 1 }
   | { type: 'ideaEdit'; id: string; title: string; body: string; topic: string }
   | { type: 'forDay'; date: string; action: PlanningAction }
-  | { type: 'edit'; id: string; title: string; notes?: string; dueDate?: string; estimateMinutes?: number | null; project?: string; difficulty?: Task['difficulty'] | ''; firstStep?: string; plannedDate?: string; category?: string; flavour?: Flavour }
+  | EditAction
   | { type: 'delete'; id: string }
   | PlanningAction
   | { type: 'idea'; id: string; title: string }
@@ -277,9 +306,19 @@ export type Action =
   | { type: 'reopen' }
   | { type: 'close' };
 
+/** Takes back an accomplishment of a date this device has not reached. Nothing new can be done there yet. */
+function amendAhead(doc: MacaronDocument, date: string, action: RecordAction): MacaronDocument {
+  if (!aheadRecord(doc, date) || action.type !== 'undo') return doc;
+  const ahead = getDay(doc, date);
+  const updated = updateDocument({ ...doc, day: ahead }, action);
+  if (updated.day === ahead) return doc;
+  return { ...doc, tasks: updated.tasks, ...keepFuture({ ...doc, tasks: updated.tasks }, updated.day) };
+}
+
 /** Corrects a past day's record. The box stays closed and its plan stays as it was. */
 function amendDay(doc: MacaronDocument, date: string, action: RecordAction, place?: number): MacaronDocument {
-  if (date >= doc.day.date) return doc;
+  if (date > doc.day.date) return amendAhead(doc, date, action);
+  if (date === doc.day.date) return doc;
   const past = getDay(doc, date);
   const taskId = action.type === 'undo' ? past.completions.find(c => c.id === action.completionId)?.taskId : action.id;
   if (!taskId) return doc;
@@ -318,7 +357,7 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
       if (updated.day === future) return doc;
       const validToday = (taskId: string | null) => taskId !== null && updated.tasks.some(t => t.id === taskId && (t.done || !t.plannedDate || t.plannedDate === day.date));
       const currentDay = day.closed ? day : { ...day, slots: day.slots.map(k => validToday(k) ? k : null), other: day.other.filter(validToday) };
-      return { ...doc, tasks: updated.tasks, day: currentDay, plans: [...(doc.plans ?? []).filter(p => p.date !== action.date), updated.day] };
+      return { ...doc, tasks: updated.tasks, day: currentDay, ...keepFuture({ ...doc, tasks: updated.tasks }, updated.day) };
     }
     case 'amend': return amendDay(doc, action.date, action.action, action.place);
     case 'categoryFlavour': {
@@ -380,6 +419,15 @@ export function updateDocument(doc: MacaronDocument, action: Action): MacaronDoc
       const slots = [...day.slots];
       [slots[from], slots[to]] = [slots[to], slots[from]];
       return { ...doc, day: { ...day, slots, completions: day.completions.map(c => slots.includes(c.taskId) ? { ...c, place: slots.indexOf(c.taskId) } : c) } };
+    }
+    case 'recover': {
+      // Create one open, independent task. Never recreate a completion or a parent link.
+      const { task, edits } = action;
+      if (tasks.some(t => t.id === edits.id) || !edits.title.trim()) return doc;
+      const { parentId: _parent, started: _started, plannedDate, ...original } = task;
+      const copy = { ...original, id: edits.id, done: false };
+      return updateDocument({ ...doc, tasks: [...tasks, copy] },
+        { ...edits, plannedDate: edits.plannedDate ?? plannedDate });
     }
     case 'add': {
       const title = action.title.trim();

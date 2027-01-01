@@ -9,11 +9,12 @@ import { BoxMacaron } from './BoxMacaron';
 import { TaskMenu } from './TaskMenu';
 import { cardDragStart } from './cardDrag';
 import { taskTitle } from './taskTitle';
+import { ChangedMark } from './UpdateNotice';
 import { shortDateWithYear } from './calendarDates';
 import { useMessages } from '../messages';
 import { useLocale } from '../../../shared/i18n/LocaleContext';
 
-export function TaskRow({ task, fresh, children, onEdit, onComplete, draggable = true, flavour, selected = false, onDelete, onUndo, doneNote, overhead = false, stepOf, unsaved = false }: {
+export function TaskRow({ task, fresh, children, onEdit, onComplete, draggable = true, flavour, selected = false, onDelete, onUndo, doneNote, overhead = false, stepOf, unsaved = false, changed = false }: {
   task: Task; fresh?: boolean; children?: ReactNode; onEdit: () => void; onComplete?: () => void; draggable?: boolean; flavour?: Flavour; selected?: boolean; onDelete?: () => void;
   /** Takes back today's completion. */
   onUndo?: () => void;
@@ -23,6 +24,8 @@ export function TaskRow({ task, fresh, children, onEdit, onComplete, draggable =
   stepOf?: string;
   /** The details panel keeps a draft of this task that was not saved. */
   unsaved?: boolean;
+  /** Another tab changed this task. */
+  changed?: boolean;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -33,6 +36,7 @@ export function TaskRow({ task, fresh, children, onEdit, onComplete, draggable =
   const gesture = useHoldGesture(!task.done ? onComplete : undefined);
   useEffect(() => { if (drag.isDragging) gesture.cancel(); }, [drag.isDragging]); // eslint-disable-line react-hooks/exhaustive-deps
   return <li ref={card} data-drag-card data-lifted={drag.isDragging || undefined} onPointerDown={cardDragStart(drag.listeners)} className={`relative flex min-w-0 select-none items-center gap-2 rounded-xl border bg-surface p-2 ${onDelete || onUndo || children ? "pr-10" : "pr-2"} transition-colors duration-200 motion-reduce:transition-none ${selected ? 'border-primary ring-2 ring-primary/50 bg-primary/5' : fresh ? 'border-crust' : task.done ? 'border-pistache/30 hover:border-pistache' : 'border-border hover:border-crust'}`}>
+    {changed && <ChangedMark/>}
     <button type="button" tabIndex={-1} aria-hidden="true" title={m.task.editHint} onClick={onEdit} className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-primary"/>
     <button type="button" data-drag-handle={draggable && !task.done ? 'movable' : 'fixed'}
       aria-label={(task.done ? m.task.accomplished : !onComplete ? m.task.drag : m.task.complete)(taskTitle(task.title))}

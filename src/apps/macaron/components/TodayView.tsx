@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { Lock, Plus } from 'lucide-react';
+import { Info, Lock, Plus } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import type { Completion, Day, Flavour, Task } from '../model/day';
 import { BoxMacaron } from './BoxMacaron';
@@ -81,13 +81,15 @@ export function TaskPicker({ title, onCreate, panelRef, inputRef, search, onSear
  * panel come in ready-made, as they share state with the rest of the page.
  */
 export function TodayView({
-  day, past, future, returning, staying, biting, showcaseTasks, taskSearch, onTaskSearch, onShowAllTasks,
+  day, past, future, ahead, returning, staying, biting, showcaseTasks, taskSearch, onTaskSearch, onShowAllTasks,
   smallBites, extras, dayTasks, renderTask, overhead, onToggleOverhead, onAlreadyDone,
   box, picker, inspector,
 }: {
   day: Day;
   past: boolean;
   future: boolean;
+  /** This date has not come here, but something is already recorded on it. */
+  ahead: boolean;
   /** A planned macaron is being dragged, so the showcase can take it back. */
   returning: boolean;
   /** A completed macaron is being dragged: it cannot leave the box. */
@@ -116,6 +118,9 @@ export function TodayView({
   return <>
     {day.closed && <p className="mb-3 text-sm text-text-secondary">
       {past ? m.day.pastNote : m.day.closedNote}
+    </p>}
+    {ahead && <p role="note" className="mb-3 flex items-start gap-2 rounded-xl border border-crust/40 bg-crust/5 px-3 py-2 text-sm">
+      <Info size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true"/>{m.day.aheadNote}
     </p>}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(230px,0.75fr)_minmax(0,1.8fr)]">
       <Showcase enabled={!day.closed} returning={returning} staying={staying}

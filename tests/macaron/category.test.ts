@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDocument, findCategory, updateDocument, type Flavour, type Task } from '../../src/apps/macaron/model/day';
-import { draftFlavour, pickedFlavour } from '../../src/apps/macaron/components/editorDraft';
+import { draftFlavour, pickedFlavour, trackDraft } from '../../src/apps/macaron/components/editorDraft';
 
 const categories: Record<string, Flavour> = { Work: 'pistache' };
 const task: Task = { id: 'a', title: 'A', flavour: 'framboise', done: false };
@@ -32,4 +32,12 @@ describe('categories', () => {
     const draft = { category: 'Work', flavour: 'citron' as Flavour, flavourCategory: 'Work' };
     expect(pickedFlavour(task, draft, categories)).toBe('citron');
   });
+});
+
+it('keeps a picked color that the task already has when the draft joins a category of another color', () => {
+  const task = { id: 'a', title: 'a', done: false, flavour: 'framboise' as Flavour };
+  const joined = trackDraft(task, { category: 'Work', flavour: 'framboise', flavourCategory: 'Work' }, 'framboise');
+  expect(pickedFlavour(task, joined.changes, { Work: 'citron' })).toBe('framboise');
+  // Leaving the category again leaves nothing to save.
+  expect(trackDraft(task, { ...joined.changes, category: '' }, 'framboise', joined)).toMatchObject({ changes: {}, base: {} });
 });

@@ -50,3 +50,42 @@ export function hasUnsavedEdits(task: Task, draft: EditorDraft | undefined, cate
   return (Object.keys(current) as (keyof Fields)[]).some(key => draft[key] !== undefined && draft[key] !== current[key])
     || (pickedFlavour(task, draft, categories) ?? saved) !== saved;
 }
+
+type DraftValues = Fields & { flavour: Flavour };
+type Field = keyof DraftValues;
+
+export interface TrackedDraft {
+  /** Last available task, including untouched details needed after a deletion. */
+  task: Task;
+  changes: EditorDraft;
+  base: Partial<DraftValues>;
+}
+
+/** Record a field's value when editing that field begins. Matching the live value releases it. */
+export function trackDraft(task: Task, changes: EditorDraft, saved: Flavour, previous?: TrackedDraft): TrackedDraft {
+  const current = { ...taskFields(task), flavour: saved };
+  const base = { ...previous?.base };
+  const next = { ...changes };
+  function track<K extends Field>(key: K) {
+    // Joining a category brings its color, so a pick of the color the task already has still counts.
+    const joining = key === 'flavour' && next.category !== undefined;
+    if (next[key] === undefined || next[key] === current[key] && !joining) {
+      delete next[key];
+      delete base[key];
+      if (key === 'flavour') delete next.flavourCategory;
+    } else if (base[key] === undefined || (key === 'flavour' && previous?.changes.flavourCategory !== next.flavourCategory)) {
+      base[key] = current[key];
+    }
+  }
+  for (const key of Object.keys(current) as Field[]) track(key);
+  return { task, changes: next, base };
+}
+
+/** Dismissing or combining notices cannot settle an outstanding edit. */
+export function draftConflicts(task: Task, draft: TrackedDraft, categories: Record<string, Flavour>, saved: Flavour): Field[] {
+  const current = { ...taskFields(task), flavour: saved };
+  return (Object.keys(draft.base) as Field[]).filter(key => {
+    const local = key === 'flavour' ? pickedFlavour(task, draft.changes, categories) : draft.changes[key];
+    return local !== undefined && local !== current[key] && current[key] !== draft.base[key];
+  });
+}

@@ -8,5 +8,7 @@ import { zhCn } from './zhCn';
 // change at once, with no state in which the text is still loading.
 export const macaronMessages: Record<Locale, MacaronMessages> = { en, 'zh-cn': zhCn, fr };
 
+export type { MacaronMessages };
+
 /** Macaron's text in the language of the page. */
 export const useMessages = () => macaronMessages[useLocale()];
